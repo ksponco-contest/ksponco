@@ -1,0 +1,40 @@
+import { readFileSync, existsSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { project } from "../../src/lib/geo/projection.ts";
+const raw = JSON.parse(readFileSync("data/park/osm_raw.json"));
+const dome = raw.elements.find((e) => e.type === "way" && e.id === 75956855);
+// Shift before accumulating the shoelace sum to preserve precision.
+const anchor = dome.geometry[0];
+let twiceArea = 0,
+  x = 0,
+  y = 0;
+for (let i = 1; i < dome.geometry.length; i++) {
+  const a = project(dome.geometry[i - 1], anchor),
+    b = project(dome.geometry[i], anchor);
+  const cross = a[0] * b[1] - b[0] * a[1];
+  twiceArea += cross;
+  x += (a[0] + b[0]) * cross;
+  y += (a[1] + b[1]) * cross;
+}
+const { unproject } = await import("../../src/lib/geo/projection.ts");
+const origin = unproject([x / (3 * twiceArea), y / (3 * twiceArea)], anchor);
+function localize(e) {
+  if (e.lat != null) e.point = project(e, origin);
+  if (e.geometry) e.geometry = e.geometry.map((p) => p && project(p, origin));
+  e.members?.forEach(localize);
+}
+raw.elements.forEach(localize);
+const result = spawnSync(
+  existsSync(".venv/bin/python") ? ".venv/bin/python" : "python3",
+  ["scripts/park/assemble.py"],
+  {
+    input: JSON.stringify({
+      origin,
+      elements: raw.elements,
+      timestamp: raw.osm3s.timestamp_osm_base,
+    }),
+    stdio: ["pipe", "inherit", "inherit"],
+  },
+);
+if (result.error) throw result.error;
+process.exitCode = result.status ?? 1;
