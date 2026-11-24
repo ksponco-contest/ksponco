@@ -645,6 +645,70 @@ footer {
 .walkBar button {
   background: var(--bg);
 }
+.interiorAction {
+  justify-content: center;
+  width: 100%;
+  margin: 4px 0 12px;
+  font-weight: 600;
+}
+.interiorBar {
+  position: absolute;
+  z-index: 14;
+  bottom: 30px;
+  left: calc(50% + var(--side) / 2);
+  transform: translateX(-50%);
+  display: grid;
+  gap: 10px;
+  width: min(560px, calc(100% - var(--side) - 24px));
+  padding: 12px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.interiorHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.interiorHead div {
+  display: grid;
+  gap: 2px;
+}
+.interiorBar strong {
+  font-size: 15px;
+  color: var(--ink);
+}
+.interiorBar small {
+  font-size: 11px;
+}
+.interiorBar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 8px 11px;
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.seatList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.seatList button {
+  font-size: 13px;
+  font-weight: 550;
+}
+.seatList button[aria-checked="true"] {
+  background: var(--accent);
+  color: white;
+}
 @media (max-width: 767px) {
   main {
     --side: 0px;
@@ -690,6 +754,18 @@ footer {
   }
   .sheet-0 {
     --sheet: 36px;
+  }
+  .interiorBar {
+    top: 112px;
+    bottom: auto;
+    width: calc(100% - 24px);
+    padding: 10px;
+    gap: 8px;
+  }
+  .seatList {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
   .sheet-2 {
     --sheet: calc(100dvh - 170px);

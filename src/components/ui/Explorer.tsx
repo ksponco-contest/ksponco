@@ -26,6 +26,7 @@ import { VisitPanel, type Mode } from "@/features/visit/Panel";
 import { subscribeFeeds, useVisit } from "@/features/visit/client";
 import { buildingPoi } from "@/lib/geo/facility";
 import { usePark, layerNames } from "@/stores/parkStore";
+import { InteriorBar } from "./InteriorControls";
 import type { ParkData, FacilityData } from "@/types/park";
 const Scene = memo(
   dynamic(() => import("../scene/ParkCanvas"), {
@@ -141,6 +142,7 @@ function LayerBar() {
 }
 function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
   const view = usePark((s) => s.view),
+    interior = usePark((s) => s.interior),
     [mode, setMode] = useState<Mode>("탐색"),
     [query, setQuery] = useState(""),
     [sheet, setSheet] = useState(1),
@@ -216,7 +218,12 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
   return (
     <main
       className={
-        "view-" + view + (collapsed ? " collapsed" : "") + " sheet-" + sheet
+        "view-" +
+        view +
+        (interior ? " inside" : "") +
+        (collapsed ? " collapsed" : "") +
+        " sheet-" +
+        sheet
       }
     >
       <Scene park={park} />
@@ -305,8 +312,17 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
               <PanelLeftClose size={17} />
             )}
           </button>
-          <LayerBar />
-          <Controls home={home} />
+          {interior ? (
+            <InteriorBar
+              id={interior}
+              name={pois.find((p) => p.id === interior)?.name.ko ?? "공연장"}
+            />
+          ) : (
+            <>
+              <LayerBar />
+              <Controls home={home} />
+            </>
+          )}
         </>
       )}
       <footer>

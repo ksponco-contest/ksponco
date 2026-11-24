@@ -24,6 +24,13 @@ interface State {
   eventId: string | null;
   selectedId: string | null;
   hoveredId: string | null;
+  /** 실내 모델로 들어가 있는 공연장 id */
+  interior: string | null;
+  /** 실내에서 보고 있는 좌석 프리셋 번호 */
+  seat: number;
+  sit: (seat: number) => void;
+  enter: (id: string) => void;
+  exit: () => void;
   layers: Record<Layer, boolean>;
   cameraCommand: Command;
   orbit: boolean;
@@ -43,9 +50,16 @@ export const usePark = create<State>((set) => ({
       selectedId: null,
       eventId: null,
       hoveredId: null,
+      interior: null,
       orbit: false,
       cameraCommand: { kind: "home" },
     }),
+  interior: null,
+  seat: 0,
+  sit: (seat) => set({ seat }),
+  enter: (interior) =>
+    set({ interior, seat: 0, orbit: false, hoveredId: null }),
+  exit: () => set({ interior: null }),
   selectedId: null,
   eventId: null,
   hoveredId: null,
@@ -63,7 +77,9 @@ export const usePark = create<State>((set) => ({
   cameraCommand: { kind: "home" },
   orbit: false,
   select: (selectedId, position, eventId) =>
-    set({
+    set((s) => ({
+      // 같은 공연장의 공연·시설 정보를 오가는 동안은 실내에 머문다.
+      interior: s.interior === selectedId ? s.interior : null,
       selectedId,
       eventId: eventId ?? null,
       orbit: false,
@@ -71,7 +87,7 @@ export const usePark = create<State>((set) => ({
       ...(position
         ? { cameraCommand: { kind: "focus" as const, position } }
         : {}),
-    }),
+    })),
   hover: (hoveredId) => set({ hoveredId }),
   command: (cameraCommand) => set({ cameraCommand, orbit: false }),
   toggle: (l) => set((s) => ({ layers: { ...s.layers, [l]: !s.layers[l] } })),

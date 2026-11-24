@@ -48,13 +48,15 @@ function Landmark({ b }: { b: ParkBuilding }) {
     <group
       position={[b.center[0], getElevation(...b.center), b.center[1]]}
       onPointerOver={(e) => {
-        if (usePark.getState().view !== "map") return;
+        if (usePark.getState().view !== "map" || usePark.getState().interior)
+          return;
         e.stopPropagation();
         if (e.pointerType !== "touch") usePark.getState().hover(b.id);
       }}
       onPointerOut={() => usePark.getState().hover(null)}
       onClick={(e) => {
-        if (usePark.getState().view !== "map") return;
+        if (usePark.getState().view !== "map" || usePark.getState().interior)
+          return;
         e.stopPropagation();
         if (e.delta < 5) usePark.getState().select(b.id, b.center);
       }}
@@ -107,14 +109,22 @@ export function Buildings({ buildings }: { buildings: ParkBuilding[] }) {
           receiveShadow
           geometry={batch.geometry}
           onPointerMove={(e) => {
-            if (usePark.getState().view !== "map") return;
+            if (
+              usePark.getState().view !== "map" ||
+              usePark.getState().interior
+            )
+              return;
             e.stopPropagation();
             const b = hit(e);
             if (b && e.pointerType !== "touch") usePark.getState().hover(b.id);
           }}
           onPointerOut={() => usePark.getState().hover(null)}
           onClick={(e) => {
-            if (usePark.getState().view !== "map") return;
+            if (
+              usePark.getState().view !== "map" ||
+              usePark.getState().interior
+            )
+              return;
             e.stopPropagation();
             const b = hit(e);
             if (b && e.delta < 5) usePark.getState().select(b.id, b.center);

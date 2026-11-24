@@ -1,5 +1,12 @@
 "use client";
-import { Component, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  Component,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { DirectionalLight, Object3D } from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
@@ -12,6 +19,7 @@ import { Surroundings } from "./Surroundings";
 import { Trees } from "./Trees";
 import { Buildings } from "./Buildings";
 import { Camera, Labels } from "./Camera";
+import { Interior } from "./Interior";
 import { usePark } from "@/stores/parkStore";
 import type { ParkData } from "@/types/park";
 class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -95,6 +103,7 @@ export default function ParkCanvas({ park }: { park: ParkData }) {
   );
   const view = usePark((s) => s.view);
   const hovered = usePark((s) => s.hoveredId);
+  const interior = usePark((s) => s.interior);
   useEffect(() => {
     const m = matchMedia("(min-width:1024px)");
     const update = () => setDesktop(m.matches);
@@ -105,7 +114,14 @@ export default function ParkCanvas({ park }: { park: ParkData }) {
     <div
       className="mapcanvas"
       style={{
-        cursor: view === "pick" ? "crosshair" : hovered ? "pointer" : "grab",
+        cursor:
+          view === "pick"
+            ? "crosshair"
+            : interior
+              ? "default"
+              : hovered
+                ? "pointer"
+                : "grab",
       }}
     >
       <Boundary>
@@ -113,9 +129,14 @@ export default function ParkCanvas({ park }: { park: ParkData }) {
           dpr={[1, 2]}
           shadows={desktop}
           camera={{ fov: 48, near: 5, far: 16000, position: [0, 1800, 1600] }}
-          onPointerMissed={() => usePark.getState().select(null)}
+          onPointerMissed={() => {
+            if (!usePark.getState().interior) usePark.getState().select(null);
+          }}
         >
-          <color attach="background" args={["#e4ede7"]} />
+          <color
+            attach="background"
+            args={[interior ? "#1d2127" : "#e4ede7"]}
+          />
           <Environment
             files="/materials/park/daylight.hdr"
             background={view === "walk"}
@@ -142,13 +163,24 @@ export default function ParkCanvas({ park }: { park: ParkData }) {
               shadow-bias={-0.0002}
             />
           )}
-          <Surroundings />
-          <Terrain park={park} />
-          <Trees points={park.decorativeTrees.points} />
-          <Buildings buildings={park.buildings} />
-          <Fixtures park={park} />
-          {view === "walk" ? <Walker park={park} /> : <Camera park={park} />}
-          {view === "map" && (
+          {/* 실내에 있는 동안 공원은 숨기기만 해서 나올 때 다시 만들지 않는다. */}
+          <group visible={!interior}>
+            <Surroundings />
+            <Terrain park={park} />
+            <Trees points={park.decorativeTrees.points} />
+            <Buildings buildings={park.buildings} />
+            <Fixtures park={park} />
+          </group>
+          {interior ? (
+            <Suspense fallback={null}>
+              <Interior id={interior} />
+            </Suspense>
+          ) : view === "walk" ? (
+            <Walker park={park} />
+          ) : (
+            <Camera park={park} />
+          )}
+          {view === "map" && !interior && (
             <>
               <Labels park={park} />
               <VisitLayers park={park} />

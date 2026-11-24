@@ -34,7 +34,8 @@ export function FacilityInfo({
   const b = park.buildings.find((b) => b.id === p.id),
     d = data.details[p.id],
     coords = unproject(p.position, park.origin),
-    spin = usePark((s) => s.orbit);
+    spin = usePark((s) => s.orbit),
+    inside = usePark((s) => s.interior !== null);
   return (
     <>
       <details>
@@ -98,13 +99,15 @@ export function FacilityInfo({
           <p>{f.answer}</p>
         </details>
       ))}
-      <button
-        className="orbit"
-        aria-pressed={spin}
-        onClick={usePark.getState().spin}
-      >
-        <RotateCw size={15} /> {spin ? "회전 멈추기" : "시설 주변 회전"}
-      </button>
+      {!inside && (
+        <button
+          className="orbit"
+          aria-pressed={spin}
+          onClick={usePark.getState().spin}
+        >
+          <RotateCw size={15} /> {spin ? "회전 멈추기" : "시설 주변 회전"}
+        </button>
+      )}
     </>
   );
 }

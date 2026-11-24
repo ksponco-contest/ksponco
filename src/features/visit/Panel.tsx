@@ -20,6 +20,7 @@ import {
 import { usePark } from "@/stores/parkStore";
 
 import { FacilityInfo } from "@/components/ui/FacilityInfo";
+import { InteriorButton } from "@/components/ui/InteriorControls";
 import type { ParkData, FacilityData, Poi, Vec2 } from "@/types/park";
 export const kinds = {
   venue: "공연장",
@@ -291,6 +292,7 @@ export function VisitPanel({
         <Metadata feed={data.events} name="events" />
         {p && (
           <>
+            <InteriorButton p={p} />
             <RoutePlanner key={p.id} park={park} p={p} />
             <button className="row" onClick={() => choose(p)}>
               공연장 정보
@@ -308,6 +310,7 @@ export function VisitPanel({
         {back}
         <h2>{p.name.ko}</h2>
         <p className="lead">{kinds[p.kind]}</p>
+        <InteriorButton p={p} />
         <RoutePlanner key={p.id} p={p} park={park} />
         {reading && condition && (
           <section>
