@@ -7,6 +7,9 @@ from shapely.geometry import Point, Polygon, LineString
 from shapely.ops import polygonize, unary_union
 from guide import alignment, guide_surfaces
 from facilities import attach_csv
+from relief import bake
+from landscape import mapped_details
+import math
 
 
 def parts(g, kind):
@@ -86,7 +89,11 @@ def poi(id, kind, name, pos, source="osm", confidence="measured", en=None, alias
     )
 
 
-region = boundary.buffer(22)
+RENAMED = {
+    75956850: "서울백제어린이박물관",  # OSM: 몽촌역사관
+    76425931: "국립스포츠박물관",  # OSM: 서울올림픽기념관
+}
+region = boundary
 for i, (t, g, typ) in features.items():
     if t.get("railway") == "station" and t.get("name") in (
         "올림픽공원",
@@ -104,6 +111,14 @@ for i, (t, g, typ) in features.items():
         continue
     center = coord(g.centroid.coords[0])
     name = t.get("name")
+    # OSM still carries the pre-renovation names; current names follow the
+    # agency site and the Naver map labels at the same footprint (2026-11).
+    renamed = RENAMED.get(i)
+    if renamed:
+        name = renamed
+    if i == 9229376:
+        # Stadium building with an inner ring under the named velodrome area.
+        name = features[75956859][0]["name"]
     if "building" in t and g.centroid.within(region):
         for j, poly in enumerate(parts(g, "Polygon")):
             venue = venues.get(i)
@@ -137,8 +152,8 @@ for i, (t, g, typ) in features.items():
             )
             label = dict(
                 ko=venue[1] if venue else name,
-                en=t.get("name:en"),
-                aliases=[name] if venue else [],
+                en=None if renamed else t.get("name:en"),
+                aliases=[name] if venue else ([t["name"]] if renamed else []),
             )
             b = dict(
                 id=ident,
@@ -150,10 +165,20 @@ for i, (t, g, typ) in features.items():
                 confidence="measured" if height_source == "osm-height" else "estimated",
                 source="osm",
             )
+            landmark_model = {
+                16563734: "peace-gate",
+                9229376: "velodrome",
+                75956856: "swimming",
+            }.get(i)
+            if landmark_model:
+                b["modelUrl"] = "/models/park/" + landmark_model + ".glb"
+            if i == 9229376:
+                b.update(height=15, category="sports")
             if name:
                 b["name"] = label
             if venue:
                 b["venueId"] = venue[0]
+                b["modelUrl"] = "/models/park/" + venue[0] + ".glb"
                 poi(
                     ident,
                     "venue",
@@ -221,12 +246,19 @@ def guide_poi(id, kind, name, pdf, confidence="aligned", aliases=()):
 # The agency parking diagram and the PDF share the illustrated base.
 # Read the parking symbol at each agency-numbered sector in PDF points.
 for code, pdf in {
-    "P1A": (548,568), "P1B": (581,547), "P2": (619,500),
-    "P4": (437,279), "P5": (574,368), "P6": (562,487),
-    "P7": (490,539), "P8": (211,617), "P9": (129,578),
-    "P10": (106,504), "P11": (675,465),
+    "P1A": (548, 568),
+    "P1B": (581, 547),
+    "P2": (619, 500),
+    "P4": (437, 279),
+    "P5": (574, 368),
+    "P6": (562, 487),
+    "P7": (490, 539),
+    "P8": (211, 617),
+    "P9": (129, 578),
+    "P10": (106, 504),
+    "P11": (675, 465),
 }.items():
-    guide_poi("parking_"+code,"parking",code+" 주차장",pdf)
+    guide_poi("parking_" + code, "parking", code + " 주차장", pdf)
 for name, xy in [
     ("북1문", (278, 218)),
     ("북2문", (437, 215)),
@@ -282,7 +314,11 @@ def layer(kind, source, g):
             dict(
                 kind=kind,
                 source=source,
-                confidence="aligned" if source == "guide-map" else "measured",
+                confidence={
+                    "guide-map": "aligned",
+                    "manual": "estimated",
+                    "osm": "measured",
+                }[source],
                 polygons=[ring(p.exterior.coords) for p in polys],
                 holes=[[ring(h.coords) for h in p.interiors] for p in polys],
             )
@@ -290,26 +326,156 @@ def layer(kind, source, g):
 
 
 layer("ground", "osm", boundary)
-for k in ("grass", "plaza", "path"):
+# The guide's path fill runs 10–25 m beside the mapped OSM trails after alignment,
+# which drew every fortress trail twice. OSM footways carry the path network alone.
+# The guide's light paving doubles as the base fill of the southern zone, where the
+# aerial view shows lawns and tree-lined walks. Keep it as paving only around
+# buildings, mapped squares and walkways; the rest becomes ground (grass).
+guide["plaza"] = guide["plaza"].intersection(
+    unary_union(
+        [Polygon(v["footprint"][0]).buffer(30) for v in buildings]
+        + [g.buffer(6) for g in zones["plaza"]]
+        + [LineString(l["points"]).buffer(l["width"] / 2 + 5) for l in lines]
+    )
+)
+for k in ("grass", "plaza"):
     layer(k, "guide-map", guide[k])
 layer("plaza", "osm", unary_union(zones["plaza"]))
 layer("water", "osm", water)
+land, woods, mapped_trees, fixtures = mapped_details(features, boundary)
+for kind, areas in land.items():
+    layer(kind, "osm", unary_union(areas))
 # Decorative trees use a deterministic seed and stand clear of buildings, water and paths.
 exclude = [
     water.buffer(5),
     *[LineString(line["points"]).buffer(line["width"] / 2 + 4) for line in lines],
     *[Polygon(b["footprint"][0]).buffer(5) for b in buildings],
 ]
-canopy = guide["grass"].buffer(-4).difference(unary_union(exclude))
+open_lawns = [
+    Point(p["position"]).buffer(58 if "88잔디" in p["name"]["ko"] else 24)
+    for p in pois
+    if p["kind"] == "lawn"
+]
+# Open meadows read from the aerial view (Naver satellite, 2026-11) and converted
+# with a 6-venue affine fit (≤3 px ≈ 7 m residual). Outlines are approximate.
+CLEARINGS = [
+    # North-west meadow around 나홀로나무
+    [(-765, -493), (-678, -546), (-579, -565), (-513, -526), (-499, -437), (-524, -340),
+     (-594, -285), (-680, -285), (-754, -300), (-791, -353), (-785, -426)],
+    # 88잔디마당
+    [(-287, -13), (-225, -44), (-151, -31), (-122, 36), (-140, 109), (-202, 138),
+     (-271, 121), (-295, 60)],
+    # Small meadow north of the fortress
+    [(-463, -565), (-394, -574), (-370, -521), (-407, -478), (-456, -492)],
+]
+clearings = unary_union([Polygon(c) for c in CLEARINGS])
+# The guide's light paving is also its base fill under the southern zone, where the
+# aerial view shows tree-lined walks, so it only thins the planting. Mapped OSM
+# squares, courts, parking and venue forecourts stay open.
+forecourts = [
+    Polygon(v["footprint"][0]).buffer(16)
+    for v in buildings
+    if v.get("modelUrl") and v["id"] not in ("venue_stage", "osm_relation_16563734")
+]
+paved = unary_union(
+    [unary_union(zones["plaza"])] + land["court"] + land["parking"] + forecourts
+)
+# Everything green that is not paved, built, water or an open meadow is wooded.
+# The aerial view shows closed canopy over the fortress slopes, the moat banks and
+# the park rim, so planting covers the whole park rather than the guide's lawns only.
+canopy = (
+    boundary.buffer(-3)
+    .difference(unary_union(exclude + open_lawns + [paved, clearings]))
+)
 a, b, c, d = boundary.bounds
 rng = random.Random(88)
-trees = []
-for _ in range(4400):
-    point = Point(rng.uniform(a, c), rng.uniform(b, d))
-    if canopy.contains(point):
-        trees.append(coord(point.coords[0]))
-    if len(trees) == 530:
-        break
+trees = [coord(p) for p in mapped_trees]
+occupied = {(round(x / 6), round(z / 6)) for x, z in trees}
+step = 7.5
+gz = b
+while gz < d:
+    gx = a
+    while gx < c:
+        x, z = gx + rng.uniform(0, step), gz + rng.uniform(0, step)
+        gx += step
+        # Low-frequency patches leave natural gaps; the fortress and OSM scrub stay dense.
+        patch = math.sin(x / 61 + math.sin(z / 88)) * math.cos(z / 53) + 0.5 * math.sin(
+            (x - z) / 33
+        )
+        pt = Point(x, z)
+        dense = woods.covers(pt) or guide["grass"].covers(pt)
+        limit = -0.55 if dense else 0.3 if guide["plaza"].covers(pt) else -0.15
+        if patch < limit or not canopy.covers(pt):
+            continue
+        cell = (round(x / 6), round(z / 6))
+        if cell not in occupied:
+            trees.append(coord((x, z)))
+            occupied.add(cell)
+    gz += step
+# Paved aprons and planted rows along the approaches to the eastern venues.
+# Their dimensions are approximate, based on the open space in the aerial view.
+arenas = [
+    Polygon(b["footprint"][0])
+    for b in buildings
+    if b.get("modelUrl") and b["id"] not in ("venue_stage", "osm_relation_16563734")
+]
+aprons = (
+    unary_union([g.buffer(14).difference(g) for g in arenas])
+    .intersection(boundary)
+    .difference(water)
+)
+layer("plaza", "manual", aprons)
+campus = unary_union([g.buffer(125) for g in arenas]).intersection(boundary)
+planting = campus.difference(
+    unary_union(exclude + open_lawns + land["parking"] + land["court"] + [aprons])
+)
+for line in lines:
+    if line["kind"] != "footway":
+        continue
+    path = LineString(line["points"])
+    if not campus.intersects(path):
+        continue
+    for dist in range(4, int(path.length) - 1, 11):
+        p = path.interpolate(dist)
+        q = path.interpolate(dist + 1)
+        angle = math.atan2(q.y - p.y, q.x - p.x)
+        for side in [-1, 1]:
+            offset = side * (line["width"] / 2 + 5.5)
+            x = p.x - math.sin(angle) * offset
+            z = p.y + math.cos(angle) * offset
+            cell = (round(x / 5), round(z / 5))
+            if cell not in occupied and planting.covers(Point(x, z)):
+                trees.append(coord((x, z)))
+                occupied.add(cell)
+# Fixtures along mapped approaches supply human-scale cues; their positions are illustrative.
+obstacles = unary_union(
+    [water] + [Polygon(v["footprint"][0]).buffer(1) for v in buildings]
+)
+existing = [Point(f["position"]) for f in fixtures]
+for line in lines:
+    if line["kind"] != "footway":
+        continue
+    path = LineString(line["points"])
+    for dist in range(18, int(path.length) - 3, 38):
+        p = path.interpolate(dist)
+        q = path.interpolate(dist + 1)
+        angle = math.atan2(q.y - p.y, q.x - p.x)
+        pos = Point(p.x - math.sin(angle) * 2.6, p.y + math.cos(angle) * 2.6)
+        if (
+            not boundary.contains(pos)
+            or obstacles.contains(pos)
+            or any(t.distance(pos) < 22 for t in existing)
+        ):
+            continue
+        fixtures.append(
+            dict(
+                kind="bench" if len(existing) % 4 == 0 else "lamp",
+                position=coord(pos.coords[0]),
+                yaw=-angle,
+                source="manual",
+            )
+        )
+        existing.append(pos)
 park = dict(
     version=1,
     origin=raw["origin"],
@@ -320,13 +486,40 @@ park = dict(
     layers=layers,
     lines=lines,
     buildings=buildings,
+    fixtures=fixtures,
     pois=pois,
     decorativeTrees=dict(points=trees, source="manual", confidence="estimated"),
     alignment=report,
     generatedAt=raw["timestamp"],
 )
-for file, data in [("facilities", attach_csv(pois)), ("park", park)]:
+# Only park facilities appear in this edition; transit outside the boundary is omitted.
+park["pois"] = [
+    p for p in pois if p["kind"] != "station" or boundary.covers(Point(p["position"]))
+]
+
+
+def coordinates(x0, z0, cols, rows, step):
+    origin = raw["origin"]
+    unit = raw["unit"]
+    for row in range(rows):
+        for col in range(cols):
+            yield (
+                origin["lat"] + (z0 + row * step) * (unit["lat"] - origin["lat"]),
+                origin["lon"] + (x0 + col * step) * (unit["lon"] - origin["lon"]),
+            )
+
+
+park["terrainMeshes"] = bake(park, coordinates)
+for file, data in [("facilities", attach_csv(park["pois"])), ("park", park)]:
     Path(f"public/data/{file}.json").write_text(
         json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     )
-print(len(buildings), "buildings,", len(lines), "lines,", len(pois), "POIs", report)
+print(
+    len(buildings),
+    "buildings,",
+    len(lines),
+    "lines,",
+    len(park["pois"]),
+    "POIs",
+    report,
+)

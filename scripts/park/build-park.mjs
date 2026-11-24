@@ -24,17 +24,33 @@ function localize(e) {
   e.members?.forEach(localize);
 }
 raw.elements.forEach(localize);
-const result = spawnSync(
-  existsSync(".venv/bin/python") ? ".venv/bin/python" : "python3",
-  ["scripts/park/assemble.py"],
-  {
-    input: JSON.stringify({
-      origin,
-      elements: raw.elements,
-      timestamp: raw.osm3s.timestamp_osm_base,
-    }),
-    stdio: ["pipe", "inherit", "inherit"],
-  },
-);
-if (result.error) throw result.error;
-process.exitCode = result.status ?? 1;
+const payload = JSON.stringify({
+  origin,
+  // Local metre scales from the same projection used for the OSM geometry.
+  unit: unproject([1, 1], origin),
+  elements: raw.elements,
+  timestamp: raw.osm3s.timestamp_osm_base,
+});
+// assemble.py builds the park scene; context.py the surrounding city blocks.
+// walk-network.py reads park.json from disk, so it gets an empty stdin
+// (piping the payload to a reader that never reads it fails with EPIPE).
+for (const [script, input] of [
+  ["assemble.py", payload],
+  ["context.py", payload],
+  ["walk-network.py", ""],
+]) {
+  const result = spawnSync(
+    existsSync(".venv/bin/python") ? ".venv/bin/python" : "python3",
+    ["scripts/park/" + script],
+    {
+      input,
+      stdio: ["pipe", "inherit", "inherit"],
+      maxBuffer: 1 << 30,
+    },
+  );
+  if (result.error) throw result.error;
+  if (result.status) {
+    process.exitCode = result.status;
+    break;
+  }
+}
