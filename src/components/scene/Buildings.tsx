@@ -1,48 +1,83 @@
 import type { ThreeEvent } from "@react-three/fiber";
 import { useMemo, useEffect } from "react";
-import { Edges, Html } from "@react-three/drei";
+import { Html, useGLTF } from "@react-three/drei";
+import { Mesh, MeshStandardMaterial } from "three";
+import { getElevation } from "@/lib/geo/elevation";
 import { building, merge } from "@/lib/geometry/park";
 import { usePark } from "@/stores/parkStore";
 import type { ParkBuilding } from "@/types/park";
-function Venue({ b }: { b: ParkBuilding }) {
-  const geo = useMemo(() => building(b), [b]);
-  useEffect(() => () => geo.dispose(), [geo]);
+function Landmark({ b }: { b: ParkBuilding }) {
+  const { scene } = useGLTF(b.modelUrl!);
+  const model = useMemo(() => {
+    const copy = scene.clone(true);
+    copy.traverse((part) => {
+      if (part instanceof Mesh) {
+        part.castShadow = part.receiveShadow = true;
+        if (part.material instanceof MeshStandardMaterial)
+          part.material = part.material.clone();
+      }
+    });
+    return copy;
+  }, [scene]);
   const selected = usePark((s) => s.selectedId === b.id),
     hovered = usePark((s) => s.hoveredId === b.id);
+  useEffect(() => {
+    model.traverse((part) => {
+      if (
+        part instanceof Mesh &&
+        part.material instanceof MeshStandardMaterial
+      ) {
+        part.material.emissive.set(
+          selected ? "#47240d" : hovered ? "#332c19" : "#000000",
+        );
+      }
+    });
+  }, [model, selected, hovered]);
+  useEffect(
+    () => () =>
+      model.traverse((part) => {
+        if (
+          part instanceof Mesh &&
+          part.material instanceof MeshStandardMaterial
+        )
+          part.material.dispose();
+      }),
+    [model],
+  );
   return (
-    <mesh
-      castShadow
-      receiveShadow
-      geometry={geo}
+    <group
+      position={[b.center[0], getElevation(...b.center), b.center[1]]}
       onPointerOver={(e) => {
+        if (usePark.getState().view !== "map") return;
         e.stopPropagation();
         if (e.pointerType !== "touch") usePark.getState().hover(b.id);
       }}
       onPointerOut={() => usePark.getState().hover(null)}
       onClick={(e) => {
+        if (usePark.getState().view !== "map") return;
         e.stopPropagation();
         if (e.delta < 5) usePark.getState().select(b.id, b.center);
       }}
     >
-      <meshStandardMaterial
-        color={selected ? "#d58045" : hovered ? "#f0ab72" : "#ce916c"}
-      />
-      <Edges threshold={24} color="#a87551" />
+      <primitive object={model} />
       {hovered && (
         <Html
-          position={[b.center[0], b.height + 9, b.center[1]]}
+          position={[0, b.height + 9, 0]}
           center
           style={{ pointerEvents: "none" }}
         >
           <span className="maplabel">{b.name?.ko}</span>
         </Html>
       )}
-    </mesh>
+    </group>
   );
 }
 export function Buildings({ buildings }: { buildings: ParkBuilding[] }) {
-  const shown = usePark((s) => s.layers.buildings);
-  const items = useMemo(() => buildings.filter((b) => !b.venueId), [buildings]);
+  const shown = usePark((s) => s.layers.buildings || s.view === "walk");
+  const items = useMemo(
+    () => buildings.filter((b) => !b.modelUrl),
+    [buildings],
+  );
   const batch = useMemo(() => {
     const ends: number[] = [];
     const geometry = merge(
@@ -72,18 +107,20 @@ export function Buildings({ buildings }: { buildings: ParkBuilding[] }) {
           receiveShadow
           geometry={batch.geometry}
           onPointerMove={(e) => {
+            if (usePark.getState().view !== "map") return;
             e.stopPropagation();
             const b = hit(e);
             if (b && e.pointerType !== "touch") usePark.getState().hover(b.id);
           }}
           onPointerOut={() => usePark.getState().hover(null)}
           onClick={(e) => {
+            if (usePark.getState().view !== "map") return;
             e.stopPropagation();
             const b = hit(e);
             if (b && e.delta < 5) usePark.getState().select(b.id, b.center);
           }}
         >
-          <meshStandardMaterial color="#cfccbc" />
+          <meshStandardMaterial vertexColors roughness={0.82} />
         </mesh>
       )}
       {overlay && active && (
@@ -95,7 +132,11 @@ export function Buildings({ buildings }: { buildings: ParkBuilding[] }) {
           />
           <Html
             center
-            position={[active.center[0], active.height + 8, active.center[1]]}
+            position={[
+              active.center[0],
+              getElevation(...active.center) + active.height + 8,
+              active.center[1],
+            ]}
             style={{ pointerEvents: "none" }}
           >
             <span className="maplabel">
@@ -105,9 +146,9 @@ export function Buildings({ buildings }: { buildings: ParkBuilding[] }) {
         </mesh>
       )}
       {buildings
-        .filter((b) => b.venueId)
+        .filter((b) => b.modelUrl)
         .map((b) => (
-          <Venue key={b.id} b={b} />
+          <Landmark key={b.id} b={b} />
         ))}
     </group>
   );
