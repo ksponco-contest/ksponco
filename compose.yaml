@@ -1,0 +1,40 @@
+x-dev: &dev
+  build:
+    context: .
+    target: dev
+  image: ksponco-dev
+  env_file:
+    - path: .env
+      required: false
+  volumes:
+    - .:/app
+    # Keep Linux-only installs and build caches inside the container.
+    - /app/node_modules
+    - /app/.next
+    - /app/.venv
+
+services:
+  # http://localhost:3000 with hot reload
+  web:
+    <<: *dev
+    ports:
+      - "3000:3000"
+
+  # Rebuild public/data from OSM, the guide map and the CSVs: docker compose run --rm data
+  data:
+    <<: *dev
+    profiles: ["tools"]
+    command: ["npm", "run", "data"]
+
+  # Production build check: docker compose --profile prod up --build prod
+  prod:
+    build:
+      context: .
+      target: prod
+    image: ksponco-prod
+    profiles: ["prod"]
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "3000:3000"

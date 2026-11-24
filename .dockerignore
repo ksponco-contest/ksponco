@@ -1,0 +1,16 @@
+.git
+.claude
+node_modules
+.next
+out
+.venv
+assets
+data
+docs
+**/__pycache__
+.ruff_cache
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.DS_Store
