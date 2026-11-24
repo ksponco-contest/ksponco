@@ -1,11 +1,14 @@
 import { chromium } from "playwright-core";
 import { PerspectiveCamera, Vector3 } from "three";
-import { gzipSync } from "node:zlib";
 import { mkdirSync, readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 const base = process.env.PARK_URL || "http://127.0.0.1:3000";
 mkdirSync("docs/verification", { recursive: true });
-const browser = await chromium.launch({ channel: "chrome", headless: true, args:["--no-proxy-server"] });
+const browser = await chromium.launch({
+  channel: "chrome",
+  headless: true,
+  args: ["--no-proxy-server"],
+});
 try {
   console.log("Chrome", browser.version());
   for (const mobile of [false, true]) {
@@ -30,21 +33,6 @@ try {
       samples.push(await page.locator(".debug").textContent());
     }
     console.log("Steady scene samples", samples);
-    if (!mobile && process.env.PARK_URL) {
-      const paths = await page.evaluate(() =>
-        performance
-          .getEntriesByType("resource")
-          .map((r) => new URL(r.name).pathname)
-          .filter((p) => p.endsWith(".js") || p.startsWith("/data/")),
-      );
-      const sizes = [...new Set(paths)].map((p) => readFileSync("out" + p));
-      console.log(
-        "Initial JS + JSON bytes",
-        sizes.reduce((n, b) => n + b.length, 0),
-        "gzip",
-        sizes.reduce((n, b) => n + gzipSync(b).length, 0),
-      );
-    }
     console.log(
       mobile ? "Mobile viewport" : "Desktop",
       await page.locator(".debug").textContent(),
@@ -59,23 +47,126 @@ try {
       }),
     );
     await page.screenshot({
+      style: ".debug {display:none}",
       path: "docs/verification/" + (mobile ? "mobile" : "desktop") + ".png",
     });
+    await page.evaluate(() => {
+      window.parkTestCanvas = document.querySelector("canvas");
+    });
+    await page
+      .getByRole("navigation")
+      .getByRole("button", { name: "공연", exact: true })
+      .click();
+    await page.locator(".eventRow").first().click();
+    await page.getByRole("link", { name: "공식 공연 안내" }).waitFor();
+    await page.getByRole("button", { name: "도보 경로", exact: true }).click();
+    await page.locator(".routeInput select").waitFor();
+    await page
+      .locator(".routeInput")
+      .getByText(/도보 .+분 예상/)
+      .waitFor();
+    await page
+      .getByRole("button", { name: "주차 레이어", exact: true })
+      .click();
+    await page
+      .getByRole("navigation")
+      .getByRole("button", { name: "혼잡도", exact: true })
+      .click();
+    assert.equal(
+      await page
+        .getByRole("button", { name: "주차 레이어", exact: true })
+        .getAttribute("aria-pressed"),
+      "true",
+    );
+    assert.ok((await page.locator(".observation").count()) > 0);
+    await page
+      .getByRole("navigation")
+      .getByRole("button", { name: "탐색", exact: true })
+      .click();
+    assert.equal(
+      await page.evaluate(
+        () => window.parkTestCanvas === document.querySelector("canvas"),
+      ),
+      true,
+    );
+    await page
+      .getByRole("button", { name: "주차 레이어", exact: true })
+      .click();
+    await page.getByRole("button", { name: "보행 시점" }).click();
+    const marker = page.locator("#walk-position");
+    await page.waitForFunction(() =>
+      document.querySelector("#walk-position")?.hasAttribute("transform"),
+    );
+    await page.waitForTimeout(700);
+    await page.screenshot({
+      style: ".debug{display:none}",
+      path: "docs/verification/" + (mobile ? "walk-mobile" : "walk") + ".png",
+    });
+    const before = await marker.getAttribute("transform");
+    if (mobile) {
+      const forward = await page
+        .getByRole("button", { name: "앞으로", exact: true })
+        .boundingBox();
+      await page.mouse.move(forward.x + 20, forward.y + 18);
+      await page.mouse.down();
+      await page.waitForTimeout(600);
+      await page.mouse.up();
+    } else {
+      await page.keyboard.down("w");
+      await page.waitForTimeout(600);
+      await page.keyboard.up("w");
+    }
+    assert.notEqual(await marker.getAttribute("transform"), before);
+    const moved = await marker.getAttribute("transform");
+    await page.mouse.move(270, 300);
+    await page.mouse.down();
+    await page.mouse.move(340, 280, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForFunction(
+      (prior) =>
+        document.querySelector("#walk-position")?.getAttribute("transform") !==
+        prior,
+      moved,
+    );
+    await page.getByRole("button", { name: "위치 변경" }).click();
+    await page.waitForTimeout(700);
+    const bounds = await page.locator("canvas").boundingBox();
+    await page.mouse.click(
+      bounds.x + bounds.width * 0.5,
+      bounds.y + bounds.height * 0.5,
+    );
+    await marker.waitFor();
+    await page.waitForFunction(() =>
+      document.querySelector("#walk-position")?.hasAttribute("transform"),
+    );
+    assert.notEqual(await marker.getAttribute("transform"), before);
+    await page.getByRole("button", { name: "전체 지도", exact: true }).click();
     if (!mobile) {
       await page
         .locator("button.maplabel")
         .filter({ hasText: "KSPO DOME" })
         .click();
       await page.waitForTimeout(950);
-      await page.screenshot({ path: "docs/verification/venue.png" });
+      await page.locator(".contextScroll h2").waitFor();
+      await page.screenshot({
+        style: ".debug{display:none}",
+        path: "docs/verification/venue.png",
+      });
       await page.getByRole("button", { name: "카메라 초기화" }).click();
     }
-    if (mobile) await page.locator(".handle").click();
-    const panel = page.locator(mobile ? ".sheet" : ".directory");
-    if(!mobile){
+    if (mobile) {
+      await page.locator(".handle").click();
+      await page.locator(".sheet-2").waitFor();
+      await page.locator(".handle").click();
+      await page.locator(".sheet-0").waitFor();
+    }
+    const panel = page.locator(".contextScroll");
+    if (!mobile) {
       await page.locator(".layerButton").click();
-      await page.getByRole("button",{name:"시설 라벨",exact:true}).click();
-      await page.getByRole("button",{name:"레이어 닫기"}).click();
+      await page
+        .getByRole("button", { name: "시설 라벨", exact: true })
+        .click();
+      await page.getByRole("button", { name: "레이어 닫기" }).click();
     }
     for (const name of [
       "KSPO DOME",
@@ -84,32 +175,43 @@ try {
       "우리금융아트홀",
       "88호수 수변무대",
     ]) {
-      await page.getByPlaceholder("시설명 또는 주차구역 검색").fill(name);
+      await page.getByPlaceholder("공연, 시설, 주차장 검색").fill(name);
       await panel.locator(".result").first().click();
-      assert.equal(
-        await page.locator(mobile ? ".sheetBody h2" : ".info h2").textContent(),
-        name,
-      );
-      if(!mobile){
+      assert.equal(await page.locator(".contextScroll h2").textContent(), name);
+      if (!mobile) {
         // After focusing, project the roof centre into the canvas. Click the
         // actual mesh with DOM labels hidden and check that picking reopens it.
         await page.waitForTimeout(1300);
-        await page.getByRole("button",{name:"선택 해제"}).click();
-        const building=JSON.parse(readFileSync("public/data/park.json")).buildings.find(b=>b.name?.ko===name);
-        const rect=await page.locator("canvas").boundingBox();
-        const cam=new PerspectiveCamera(48,rect.width/rect.height,5,16000);
-        cam.position.set(130,235,240);cam.lookAt(0,0,0);cam.updateMatrixWorld();
-        const roof=new Vector3(0,building.height,0).project(cam);
-        await page.mouse.click(rect.x+(roof.x+1)*rect.width/2,rect.y+(1-roof.y)*rect.height/2);
-        assert.equal(await page.locator(".info h2").textContent({timeout:2500}),name);
+        await page.getByRole("button", { name: "선택 해제" }).click();
+        const building = JSON.parse(
+          readFileSync("public/data/park.json"),
+        ).buildings.find((b) => b.name?.ko === name);
+        const rect = await page.locator("canvas").boundingBox();
+        const cam = new PerspectiveCamera(
+          48,
+          rect.width / rect.height,
+          5,
+          16000,
+        );
+        cam.position.set(130, 235, 240);
+        cam.lookAt(0, 0, 0);
+        cam.updateMatrixWorld();
+        const roof = new Vector3(0, building.height, 0).project(cam);
+        await page.mouse.click(
+          rect.x + ((roof.x + 1) * rect.width) / 2,
+          rect.y + ((1 - roof.y) * rect.height) / 2,
+        );
+        assert.equal(
+          await page
+            .locator(".contextScroll h2")
+            .textContent({ timeout: 2500 }),
+          name,
+        );
       }
     }
-    await page.getByPlaceholder("시설명 또는 주차구역 검색").fill("P1A");
+    await page.getByPlaceholder("공연, 시설, 주차장 검색").fill("P1A");
     await panel.locator(".result").first().click();
-    assert.match(
-      await page.locator(mobile ? ".sheetBody" : ".info").innerText(),
-      /최근 기록/,
-    );
+    assert.match(await page.locator(".contextScroll").innerText(), /최근 기록/);
     await page.locator(".layerButton").click();
     const water = page.getByRole("button", { name: "수계", exact: true });
     await water.click();
@@ -120,6 +222,8 @@ try {
         const response = await route.fetch();
         const p = await response.json();
         p.layers = p.layers.filter((l) => l.source === "osm");
+        for (const kind of ["grass", "plaza", "path"])
+          p.terrainMeshes[kind] = { xz: [], index: [] };
         p.pois = p.pois.filter((f) => f.source === "osm");
         p.decorativeTrees.points = [];
         await route.fulfill({ response, json: p });

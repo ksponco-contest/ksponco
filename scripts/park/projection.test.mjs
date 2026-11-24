@@ -49,3 +49,67 @@ test("exported metre axes, venue identities, CSV links and geometry stay consist
     ),
   );
 });
+
+test("park relief surfaces and Blender landmarks ship with the static scene", () => {
+  const park = JSON.parse(readFileSync("public/data/park.json"));
+  const grid = JSON.parse(readFileSync("src/lib/geo/park-heights.json"));
+  assert.equal(grid.heights.length, grid.rows * grid.cols);
+  assert.ok(grid.heights.every(Number.isFinite));
+  assert.ok(Math.max(...grid.heights) - Math.min(...grid.heights) > 10);
+  for (const mesh of Object.values(park.terrainMeshes)) {
+    assert.equal(mesh.index.length % 3, 0);
+    assert.ok(mesh.xz.length > 0 && mesh.xz.every(Number.isFinite));
+    assert.ok(
+      mesh.index.every(
+        (i) => Number.isInteger(i) && i >= 0 && i < mesh.xz.length / 2,
+      ),
+    );
+  }
+  const models = park.buildings.filter((b) => b.modelUrl);
+  assert.equal(models.length, 8);
+  for (const b of models) {
+    const file = readFileSync("public" + b.modelUrl);
+    assert.equal(file.toString("ascii", 0, 4), "glTF");
+    assert.equal(file.readUInt32LE(8), file.length);
+    const gltf = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)));
+    assert.ok(gltf.meshes[0].primitives[0].attributes.COLOR_0 !== undefined);
+  }
+});
+
+import { walkingArea } from "../../src/lib/geo/walking.ts";
+test("pedestrian departures snap to land and avoid the arena, water and park exterior", () => {
+  const park = JSON.parse(readFileSync("public/data/park.json"));
+  const area = walkingArea(park);
+  const lake = park.pois.find((p) => p.id === "landmark_lake").position;
+  for (const p of [
+    [0, 0],
+    lake,
+    [park.bounds.maxX + 50, park.bounds.maxZ + 50],
+  ]) {
+    assert.equal(area.allowed(...p), false);
+    const stop = area.start(p);
+    assert.ok(area.allowed(...stop.position));
+    assert.ok(Number.isFinite(stop.yaw));
+  }
+});
+
+import { pedestrianGraph } from "../../src/lib/geo/route.ts";
+test("venue routes traverse the mapped pedestrian surface from a connected entrance", () => {
+  const data = JSON.parse(readFileSync("public/data/park.json"));
+  const network = JSON.parse(readFileSync("public/data/walk-network.json"));
+  const graph = pedestrianGraph(network),
+    bytes = Buffer.from(network.bits, "base64");
+  for (const venue of data.pois.filter((p) => p.kind === "venue")) {
+    const path = data.pois
+      .filter((p) => p.kind === "gate")
+      .map((g) => graph(g.position, venue.position))
+      .find((p) => p.length > 1);
+    assert.ok(path, venue.name.ko);
+    for (const [x, z] of path) {
+      const i =
+        ((z - network.z) / network.step) * network.cols +
+        (x - network.x) / network.step;
+      assert.ok(bytes[i >> 3] & (1 << (i % 8)));
+    }
+  }
+});
