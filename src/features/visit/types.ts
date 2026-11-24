@@ -1,0 +1,45 @@
+export const feeds = ["events", "operations", "parking", "crowd"] as const;
+export type FeedName = (typeof feeds)[number];
+export interface Entry {
+  id: string;
+  title: string;
+  facilityId?: string;
+  place?: string;
+  start?: string;
+  end?: string;
+  time?: string;
+  age?: string;
+  duration?: string;
+  price?: string;
+  url?: string;
+  polygon?: [number, number][];
+  available?: number;
+  capacity?: number;
+  value?: string;
+  observedAt?: string;
+  method?: "measured" | "estimated";
+}
+export interface Feed {
+  items: Entry[];
+  source: string;
+  updatedAt: string | null;
+  state: "published" | "live" | "stale" | "unavailable" | "error";
+  message?: string;
+}
+export const seoulDate = (date = new Date()) =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+export function timestamp(value: string) {
+  return new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "Asia/Seoul",
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date(value));
+}
