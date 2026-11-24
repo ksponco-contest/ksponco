@@ -1,0 +1,38 @@
+# 방문 정보 서버
+
+프로덕션은 Node.js 24 이상의 Next.js 서버로 실행한다. 같은 도메인이 페이지와 API를 제공한다. 프런트엔드에는 공급자 URL이나 인증 토큰을 전달하지 않는다. 선택적 공급자는 .env.example의 값을 .env.local이나 배포 환경에 설정한다.
+
+| GET 경로 | 원천 및 동작 |
+| --- | --- |
+| /api/park/events | 한국체육산업개발 공식 일정 화면의 JSON 엔드포인트에서 한국 시간 기준 이번 달과 다음 달을 조회한다. 행사 번호로 중복을 제거하고 공식 명칭을 시설 ID로 연결한다. 확인할 수 없는 장소는 원문만 제공한다. |
+| /api/park/operations | 공식 도보·광장 이용 시간. 운영 피드가 설정되면 서버에서 조회한다. 정규 시간에는 현장 통제 여부가 포함되지 않는다. |
+| /api/park/parking | 설정된 관측 피드 또는 기관 CSV의 주차장별 마지막 관측값을 제공한다. CSV 응답 상태는 stale이다. |
+| /api/park/crowd | 공급자가 제공한 구역별 관측·예측. 미연결 상태에는 빈 배열을 반환한다. |
+| /api/park/walk?from=auto&to=venue_kspodome | 지도상 출입문·시설 ID를 받는다. auto는 연결 경로가 있는 가까운 출입문을 선택한다. 반환값은 출발지 ID와 동쪽 X·남쪽 Z 미터 좌표의 점 목록이다. |
+
+모든 정보 응답은 items, source, state, updatedAt을 제공한다. published는 게시된 정보, live는 최근 관측, stale은 지난 자료, unavailable은 미연결, error는 조회 실패다. 정상 응답의 빈 items는 제공된 항목이 없음을 뜻한다. 서버는 같은 프로세스의 중복 요청을 합치며 공연 일정은 최대 5분, 나머지는 30초간 재사용한다. 실패 시 마지막 정상 응답 또는 날짜가 포함된 보관본을 반환한다. 대체 자료가 없으면 503으로 응답한다. 클라이언트는 열린 탭에서 분당 한 번 확인한다.
+
+## 공급자 계약
+
+PARK_PARKING_URL과 PARK_CROWD_URL은 GET으로 JSON 객체를 반환해야 한다. source는 출처 이름, items는 아래 필드를 가진 배열이다. PARK_OPERATIONS_TOKEN, PARK_PARKING_TOKEN, PARK_CROWD_TOKEN을 설정하면 해당 URL에 Bearer 인증 헤더를 전송한다.
+
+| 항목 | 형식 |
+| --- | --- |
+| facilityId | public/data/park.json의 POI ID. 주차는 parking 종류만 허용 |
+| observedAt | 시간대가 포함된 ISO 8601 관측 또는 예측 산출 시각 |
+| method | measured 또는 estimated |
+| value | 원활, 보통, 혼잡, 매우 혼잡 |
+| available, capacity | 선택 필드. 0 이상의 정수인 주차 가능·총 대수 |
+| polygon | 선택 필드. 같은 지도 좌표계의 구역 외곽선. 외곽선이 없으면 해당 지점에만 기호를 표시 |
+
+15분을 초과한 관측이 포함되면 응답 전체를 stale로 표시한다. 예측이 포함된 응답은 live로 표시하지 않는다. 운영 피드는 source, updatedAt, items를 갖고 각 항목에 id, title, value 문자열을 제공한다. 운영 피드 및 주차·혼잡도 피드 URL은 배포 관리자가 설정한다.
+
+## 경로와 위치 정확도
+
+scripts/park/walk-network.py는 기존 지도에서 산책로·광장·포장면을 읽어 건물과 수면을 제외하고 1m 격자의 보행 영역을 생성한다. 경로 API는 연결된 인접 셀만 따라간 뒤 같은 보행 영역 안에서 선을 단순화한다. 표시 길이와 시간은 출입문 인근부터 목적지 인근 보행면까지의 추정치다. 현장 통제, 계단의 접근성, 실제 건물 출입구와 대기 시간은 데이터에 포함되지 않는다.
+
+[공식 공연 일정](https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoListText?mid=a20301010200) · [공원 이용 시간](https://www.ksponco.or.kr/menu.es?mid=a20101000000)
+
+## 검증
+
+`npm test`는 공연장 5곳에 대해 출입문에서 연결된 보행 경로가 있는지 확인한다. `npm run build` 후 `node scripts/park/verify-api.mjs`는 별도의 로컬 테스트 서버에서 공급자 인증, 중복 요청 병합, 실측·예측 구분, 빈 응답, 갱신 실패 시각 보존, 경로 API를 검증한다. `PARK_URL=http://127.0.0.1:3000 node scripts/park/verify-browser.mjs`는 실행 중인 앱에서 공연 선택, 시설 검색, 경로 요청, 지도 객체 클릭, 모바일 패널, 보행 시점 진입·이동과 복귀를 검사한다.

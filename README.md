@@ -1,6 +1,18 @@
 # Olympic Park 3D
 
-서울 올림픽공원의 실제 경계와 건물 외곽선, 한국체육산업개발 종합안내도와 시설 데이터를 함께 탐색하는 정적 3D 지도입니다. KSPO DOME 중심이 원점이며 동쪽이 +X, 남쪽이 +Z입니다.
+서울 올림픽공원의 실제 경계와 건물 외곽선, 한국체육산업개발 종합안내도와 시설 데이터를 함께 탐색하는 방문객용 3D 지도입니다. KSPO DOME 중심이 원점이며 동쪽이 +X, 남쪽이 +Z입니다.
+
+## Docker로 실행 (팀 공용)
+
+Docker Desktop만 있으면 Node·Python 설치 없이 같은 환경에서 실행됩니다. 소스 폴더가 컨테이너에 연결되어 파일을 고치면 바로 반영됩니다.
+
+```sh
+docker compose up            # http://localhost:3000
+docker compose run --rm data # public/data 재생성 (npm run data)
+docker compose --profile prod up --build prod  # 프로덕션 빌드로 실행
+```
+
+`package.json`이나 `requirements.txt`가 바뀌면 `docker compose up --build -V`로 이미지와 의존성 볼륨을 새로 만듭니다. 방문 정보 API 주소는 `.env.example`을 `.env`로 복사해 채우면 컨테이너가 읽습니다. Blender는 이미지에 없으며, 모델 재생성은 로컬 Blender로 합니다. Mac·Windows에서는 Docker 경유 파일 감시가 로컬 실행보다 느릴 수 있습니다. 커밋 규칙은 [CONTRIBUTING.md](CONTRIBUTING.md)를 따릅니다.
 
 ## 로컬 실행
 
@@ -11,7 +23,7 @@ npm ci
 npm run dev
 ```
 
-[로컬 지도](http://localhost:3000)에서 휠로 확대하고 드래그로 회전할 수 있습니다. 우클릭 드래그로 이동합니다. 모바일에서는 두 손가락으로 줌과 이동을 조작하고, 하단 시트 손잡이로 시설 목록을 펼칩니다. 시설명, 영문명, 별칭, 주차구역 ID로 검색할 수 있습니다.
+[로컬 지도](http://localhost:3000)에서 휠로 확대하고 드래그로 회전할 수 있습니다. 시설을 선택하면 카메라 중심이 해당 위치로 이동합니다. 전체 보기에서 공원 경계에 맞춰 최대 축소 거리를 정합니다. 모바일에서는 두 손가락으로 확대·축소하고, 하단 시트 손잡이로 시설 목록을 펼칩니다. 시설명, 영문명, 별칭, 주차구역 ID로 검색할 수 있습니다.
 
 ```sh
 npm test
@@ -20,7 +32,7 @@ npm run lint
 npm run build
 ```
 
-빌드 결과는 `out/`입니다. `/?debug`를 열면 렌더러가 기록한 프레임률, 드로우콜, 삼각형 수가 나타납니다. 로컬 Chrome이 설치되어 있으면 개발 서버 실행 중에 다음 명령으로 데스크톱·모바일 폭에서 검색, 선택, 레이어 전환과 스크린샷을 재검증할 수 있습니다.
+프로덕션은 `npm run build` 후 `npm start`로 실행합니다. 지도 자산은 정적 파일이고 방문 정보와 도보 경로는 Next.js 서버에서 제공합니다. [방문 정보 API와 공급자 설정](docs/visitor-api.md) `/?debug`를 열면 렌더러가 기록한 프레임률, 드로우콜, 삼각형 수가 나타납니다. 로컬 Chrome이 설치되어 있으면 개발 서버 실행 중에 다음 명령으로 데스크톱·모바일 폭에서 검색, 선택, 레이어 전환과 스크린샷을 재검증할 수 있습니다.
 
 ```sh
 node scripts/park/verify-browser.mjs
@@ -40,11 +52,27 @@ npm test
 
 기본 수집 명령은 캐시가 있으면 레이어 개수만 출력합니다. 원본 갱신은 `node scripts/park/fetch-osm.mjs --refresh`로 수행합니다. 갱신 후 좌표 기준점과 시설 식별자를 확인하고 데이터를 다시 빌드합니다.
 
+## 올림픽공원 모형
+
+지형은 캐시된 Mapzen 표고 타일을 40m 간격으로 샘플링한 삼각망입니다. 공원 경계에서 자른 도로·녹지·수계가 같은 표면을 사용합니다. 물과 건물 기단 주변에는 평탄화 처리를 적용했습니다. 높이는 KSPO DOME 지면을 기준으로 표시합니다. [Terrain Tiles 원천](https://registry.opendata.aws/terrain-tiles/)
+
+공연장 5곳과 세계평화의문·벨로드롬·올림픽수영경기장은 건물 윤곽에 맞춘 Blender GLB입니다. 지붕·입면·색상은 모형 표현이며, 상세 실측 도면의 복원 정확도를 제공하지 않습니다. GLB는 저장소에 포함되어 있으며 모델 재생성에만 Blender가 필요합니다.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python scripts/park/model-venues.py
+```
+
 ## 구조
 
 - `src/app`은 정적 페이지와 메타데이터, `src/components/ui`는 시설 탐색·정보 패널과 모바일 시트를 담당합니다.
 - `src/components/scene`은 지면, 수목, 건물, 카메라, 라벨을 나누어 렌더링합니다. 공원 전용 장면을 한 디렉터리에 모았습니다. 선택과 카메라 명령은 `src/stores/parkStore.ts`에서 공유합니다.
 - `scripts/park/build-park.mjs`는 웹과 같은 `src/lib/geo/projection.ts`로 좌표를 변환합니다. PDF 처리·최소제곱 정렬·폴리곤 연산을 같은 Python 환경에서 실행하도록 `guide.py`와 `assemble.py`로 묶었습니다. `facilities.py`는 CP949 CSV의 표시 데이터와 FAQ 연결을 생성합니다.
-- `public/data/park.json`은 미터 단위 장면이고 `facilities.json`은 POI ID로 연결되는 상세 데이터입니다. 혼잡도·이동 경로 레이어와 공연 데이터 연결은 확장 지점만 제공합니다.
+- `public/data/park.json`은 미터 단위 장면이고 `facilities.json`은 POI ID로 연결되는 상세 데이터입니다. `context.json`은 공원 밖 시가지(OSM 건물·도로·수면)로, `npm run data`가 `context.py`로 함께 만듭니다. 공연·혼잡도·주차 오버레이와 도보 경로는 기존 장면 위에 표시합니다.
 
 [데이터 출처 및 정렬 오차](docs/data-sources.md) · [검증 화면](docs/verification/)
+
+## 보행 시점
+
+상단의 **보행 시점**을 누르거나 `/?view=walk`로 진입합니다. 기본 출발점은 KSPO DOME 인근 산책로입니다. **위치 변경**에서 공원의 다른 지점을 선택할 수 있습니다. 화면을 드래그해 시선을 돌리고 WASD·방향키 또는 화면의 이동 버튼으로 걷습니다. **전체 지도**나 Esc로 조감도로 돌아갑니다.
+
+전체 장면과 보행 카메라는 [Blender 원본](data/park/olympic-park.blend)에 들어 있습니다. 공원 지형, 건축, 수목, 산책로 시설을 컬렉션별로 편집할 수 있습니다. 건물, 근거리 수목, 조감도 수관은 각각 `model-venues.py`, `model-trees.py`, `model-crowns.py`로 생성하며, `assemble-blender.py`는 GLB와 지형 데이터로 전체 장면을 구성합니다. 네 스크립트는 저장소 루트에서 각각 새 Blender 세션으로 실행합니다.
