@@ -7,7 +7,8 @@
     "build": "next build",
     "lint": "eslint src scripts/park/*.mjs",
     "test": "node --test scripts/park/*.test.mjs",
-    "data": "node scripts/park/build-park.mjs"
+    "data": "node scripts/park/build-park.mjs",
+    "start": "next start"
   },
   "dependencies": {
     "@radix-ui/react-toggle": "^1.2.1",

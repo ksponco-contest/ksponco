@@ -2,9 +2,12 @@ node_modules/
 .next/
 out/
 .env*
+!.env.example
 assets/
 *.tsbuildinfo
 .DS_Store
 .venv/
 __pycache__/
 .ruff_cache/
+.claude/
+next-env.d.ts
