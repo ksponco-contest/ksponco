@@ -6,24 +6,48 @@ export const layerNames = {
   grass: "녹지",
   water: "수계",
   pois: "시설 라벨",
+  events: "공연",
+  parking: "주차",
+  crowd: "혼잡도",
+  route: "보행 경로",
 } as const;
 type Layer = keyof typeof layerNames;
 type Command =
-  { kind: "home" | "in" | "out" | "north" } | { kind: "focus"; position: Vec2 };
+  | { kind: "route"; points: Vec2[] }
+  | { kind: "home" | "in" | "out" | "north" }
+  | { kind: "focus"; position: Vec2 };
+export type ParkView = "map" | "pick" | "walk";
 interface State {
+  view: ParkView;
+  departure: Vec2;
+  changeView: (view: ParkView, departure?: Vec2) => void;
+  eventId: string | null;
   selectedId: string | null;
   hoveredId: string | null;
   layers: Record<Layer, boolean>;
   cameraCommand: Command;
   orbit: boolean;
-  select: (id: string | null, position?: Vec2) => void;
+  select: (id: string | null, position?: Vec2, eventId?: string) => void;
   hover: (id: string | null) => void;
   command: (c: Command) => void;
   toggle: (l: Layer) => void;
   spin: () => void;
 }
 export const usePark = create<State>((set) => ({
+  view: "map",
+  departure: [50, 112],
+  changeView: (view, departure = [50, 112]) =>
+    set({
+      view,
+      departure,
+      selectedId: null,
+      eventId: null,
+      hoveredId: null,
+      orbit: false,
+      cameraCommand: { kind: "home" },
+    }),
   selectedId: null,
+  eventId: null,
   hoveredId: null,
   layers: {
     buildings: true,
@@ -31,12 +55,17 @@ export const usePark = create<State>((set) => ({
     grass: true,
     water: true,
     pois: true,
+    events: false,
+    parking: false,
+    crowd: false,
+    route: true,
   },
   cameraCommand: { kind: "home" },
   orbit: false,
-  select: (selectedId, position) =>
+  select: (selectedId, position, eventId) =>
     set({
       selectedId,
+      eventId: eventId ?? null,
       orbit: false,
       hoveredId: null,
       ...(position
@@ -48,3 +77,5 @@ export const usePark = create<State>((set) => ({
   toggle: (l) => set((s) => ({ layers: { ...s.layers, [l]: !s.layers[l] } })),
   spin: () => set((s) => ({ orbit: !s.orbit })),
 }));
+
+export const walkKeys = new Set<string>();

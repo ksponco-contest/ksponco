@@ -11,7 +11,15 @@ interface Name {
   aliases?: string[];
 }
 export type LayerKind =
-  "ground" | "grass" | "water" | "plaza" | "path" | "road";
+  | "ground"
+  | "grass"
+  | "water"
+  | "plaza"
+  | "path"
+  | "road"
+  | "court"
+  | "parking"
+  | "paint";
 export interface ParkBuilding extends Provenance {
   id: string;
   name?: Name;
@@ -31,7 +39,12 @@ export interface Poi extends Provenance {
   position: Vec2;
   info?: Record<string, string>;
 }
+export interface TerrainMesh {
+  xz: number[];
+  index: number[];
+}
 export interface ParkData {
+  terrainMeshes: Record<LayerKind | "footway", TerrainMesh>;
   version: 1;
   origin: { lat: number; lon: number };
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
@@ -48,6 +61,12 @@ export interface ParkData {
     width: number;
     points: Vec2[];
   })[];
+  fixtures: {
+    kind: "bench" | "lamp";
+    position: Vec2;
+    yaw: number;
+    source: Source;
+  }[];
   decorativeTrees: Provenance & { points: Vec2[] };
   buildings: ParkBuilding[];
   pois: Poi[];

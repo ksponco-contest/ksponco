@@ -1,8 +1,14 @@
 "use client";
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
+import { DirectionalLight, Object3D } from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
-import { Terrain, CrowdDensityLayer, NavigationRouteLayer } from "./Terrain";
+import { VisitLayers } from "./VisitLayers";
+import { Walker } from "./Walker";
+import { Fixtures } from "./Fixtures";
+import { Environment } from "@react-three/drei";
+import { Terrain } from "./Terrain";
+import { Surroundings } from "./Surroundings";
 import { Trees } from "./Trees";
 import { Buildings } from "./Buildings";
 import { Camera, Labels } from "./Camera";
@@ -45,6 +51,38 @@ function Stats({ report }: { report: (s: string) => void }) {
   });
   return null;
 }
+function WalkSun({ shadows }: { shadows: boolean }) {
+  const light = useRef<DirectionalLight>(null);
+  const [target] = useState(() => new Object3D());
+  useFrame(({ camera }) => {
+    if (!light.current) return;
+    target.position.copy(camera.position);
+    light.current.position.set(
+      camera.position.x + 80,
+      camera.position.y + 115,
+      camera.position.z - 64,
+    );
+  });
+  return (
+    <>
+      <primitive object={target} />
+      <directionalLight
+        ref={light}
+        target={target}
+        intensity={1.75}
+        castShadow={shadows}
+        shadow-mapSize={[1024, 1024]}
+        shadow-camera-left={-85}
+        shadow-camera-right={85}
+        shadow-camera-top={85}
+        shadow-camera-bottom={-85}
+        shadow-camera-far={390}
+        shadow-normalBias={0.045}
+        shadow-bias={-0.0001}
+      />
+    </>
+  );
+}
 function Quality() {
   const setDpr = useThree((s) => s.setDpr);
   return <PerformanceMonitor onDecline={() => setDpr(1)} />;
@@ -55,6 +93,7 @@ export default function ParkCanvas({ park }: { park: ParkData }) {
   const [desktop, setDesktop] = useState(
     () => matchMedia("(min-width:1024px)").matches,
   );
+  const view = usePark((s) => s.view);
   const hovered = usePark((s) => s.hoveredId);
   useEffect(() => {
     const m = matchMedia("(min-width:1024px)");
@@ -63,7 +102,12 @@ export default function ParkCanvas({ park }: { park: ParkData }) {
     return () => m.removeEventListener("change", update);
   }, []);
   return (
-    <div className="mapcanvas" style={{ cursor: hovered ? "pointer" : "grab" }}>
+    <div
+      className="mapcanvas"
+      style={{
+        cursor: view === "pick" ? "crosshair" : hovered ? "pointer" : "grab",
+      }}
+    >
       <Boundary>
         <Canvas
           dpr={[1, 2]}
@@ -71,31 +115,45 @@ export default function ParkCanvas({ park }: { park: ParkData }) {
           camera={{ fov: 48, near: 5, far: 16000, position: [0, 1800, 1600] }}
           onPointerMissed={() => usePark.getState().select(null)}
         >
-          <color attach="background" args={["#e9ede4"]} />
-          <hemisphereLight args={["#fff8e8", "#b4c9bc", 1.8]} />
-          <directionalLight
-            position={[500, 1500, -600]}
-            intensity={2}
-            castShadow={desktop}
-            shadow-mapSize={[1024, 1024]}
-            shadow-camera-left={-1600}
-            shadow-camera-right={1600}
-            shadow-camera-top={1400}
-            shadow-camera-bottom={-1400}
-            shadow-camera-far={4500}
-            shadow-bias={-0.0002}
+          <color attach="background" args={["#e4ede7"]} />
+          <Environment
+            files="/materials/park/daylight.hdr"
+            background={view === "walk"}
+            environmentIntensity={0.65}
+            backgroundIntensity={0.85}
           />
-          <gridHelper
-            args={[12000, 150, "#c6d0c4", "#d8dfd5"]}
-            position-y={-0.6}
-          />
+          {view === "walk" && (
+            <fog attach="fog" args={["#cddfdc", 220, 1600]} />
+          )}
+          <hemisphereLight args={["#fff8e8", "#b1bdad", 1.45]} />
+          {view === "walk" ? (
+            <WalkSun shadows={desktop} />
+          ) : (
+            <directionalLight
+              position={[500, 1500, -600]}
+              intensity={2.25}
+              castShadow={desktop}
+              shadow-mapSize={[1024, 1024]}
+              shadow-camera-left={-1600}
+              shadow-camera-right={1600}
+              shadow-camera-top={1400}
+              shadow-camera-bottom={-1400}
+              shadow-camera-far={4500}
+              shadow-bias={-0.0002}
+            />
+          )}
+          <Surroundings />
           <Terrain park={park} />
           <Trees points={park.decorativeTrees.points} />
           <Buildings buildings={park.buildings} />
-          <CrowdDensityLayer />
-          <NavigationRouteLayer />
-          <Camera park={park} />
-          <Labels park={park} />
+          <Fixtures park={park} />
+          {view === "walk" ? <Walker park={park} /> : <Camera park={park} />}
+          {view === "map" && (
+            <>
+              <Labels park={park} />
+              <VisitLayers park={park} />
+            </>
+          )}
           <Quality />
           {debug && <Stats report={setStats} />}
         </Canvas>

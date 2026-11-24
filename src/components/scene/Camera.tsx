@@ -1,9 +1,37 @@
-import { useEffect, useRef, useState } from "react";
-import { CameraControls, Html } from "@react-three/drei";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CameraControls, CameraControlsImpl, Html } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Box3, Vector3 } from "three";
-import type { ParkData, Poi } from "@/types/park";
+import { Vector3 } from "three";
+import type { ParkData, Poi, Vec2 } from "@/types/park";
 import { usePark } from "@/stores/parkStore";
+import { useVisit } from "@/features/visit/client";
+import { seoulDate } from "@/features/visit/types";
+import { getElevation } from "@/lib/geo/elevation";
+
+function nearestParkPoint([x, z]: Vec2, ring: Vec2[]): Vec2 {
+  let inside = false,
+    best = Infinity;
+  let nearest: Vec2 = [x, z];
+  for (let i = 1; i < ring.length; i++) {
+    const [a, b] = ring[i - 1],
+      [c, d] = ring[i];
+    if (b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a)
+      inside = !inside;
+    const dx = c - a,
+      dz = d - b;
+    const t = Math.max(
+      0,
+      Math.min(1, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1)),
+    );
+    const q: Vec2 = [a + t * dx, b + t * dz],
+      distance = Math.hypot(x - q[0], z - q[1]);
+    if (distance < best) {
+      best = distance;
+      nearest = q;
+    }
+  }
+  return inside ? [x, z] : nearest;
+}
 export function Camera({ park }: { park: ParkData }) {
   const ref = useRef<CameraControls>(null);
   const command = usePark((s) => s.cameraCommand),
@@ -14,29 +42,68 @@ export function Camera({ park }: { park: ParkData }) {
     const c = ref.current;
     if (!c) return;
     const { minX, maxX, minZ, maxZ } = park.bounds;
-    c.setBoundary(
-      new Box3(
-        new Vector3(minX - 170, 0, minZ - 170),
-        new Vector3(maxX + 170, 80, maxZ + 170),
-      ),
-    );
     const x = (minX + maxX) / 2,
       z = (minZ + maxZ) / 2;
+    const aspect = size.width / size.height;
+    const direction = (
+      aspect < 0.9
+        ? new Vector3(0.06, 0.89, 0.46)
+        : new Vector3(0.08, 0.87, 0.49)
+    ).normalize();
+    const right = new Vector3(direction.z, 0, -direction.x).normalize();
+    const up = new Vector3().crossVectors(direction, right);
+    const tan = Math.tan((24 * Math.PI) / 180);
+    // Fit the actual outline, including relief, to both viewport dimensions.
+    const distance =
+      Math.max(
+        ...park.boundary.map(([bx, bz]) => {
+          const v = new Vector3(bx - x, getElevation(bx, bz), bz - z);
+          return (
+            v.dot(direction) +
+            Math.max(
+              Math.abs(v.dot(right)) / (tan * aspect),
+              Math.abs(v.dot(up)) / tan,
+            )
+          );
+        }),
+      ) * 1.06;
+    c.maxDistance = distance;
+    c.mouseButtons.right = 0;
+    c.touches.three = 0;
+    c.touches.two = CameraControlsImpl.ACTION.TOUCH_DOLLY;
     if (command.kind === "home") {
-      const ratio = size.width / size.height;
-      const dist = Math.max(2160, 1800 / ratio);
       c.setLookAt(
-        x + dist * (ratio < 1 ? 0.55 : 0.22),
-        dist * 0.74,
-        z + dist * (ratio < 1 ? 0.42 : 0.68),
+        x + direction.x * distance,
+        direction.y * distance,
+        z + direction.z * distance,
         x,
         0,
         z,
         !initial.current,
       );
+    } else if (command.kind === "route") {
+      const xs = command.points.map((p) => p[0]),
+        zs = command.points.map((p) => p[1]);
+      const west = Math.min(...xs),
+        east = Math.max(...xs),
+        north = Math.min(...zs),
+        south = Math.max(...zs);
+      const cx = (west + east) / 2,
+        cz = (north + south) / 2;
+      const range = Math.max(100, (east - west) / aspect, south - north) * 1.75;
+      c.setLookAt(
+        cx,
+        getElevation(cx, cz) + range,
+        cz + range * 0.35,
+        cx,
+        getElevation(cx, cz),
+        cz,
+        true,
+      );
     } else if (command.kind === "focus") {
-      const [a, b] = command.position;
-      c.setLookAt(a + 130, 235, b + 240, a, 0, b, true);
+      const [a, b] = nearestParkPoint(command.position, park.boundary);
+      const y = getElevation(a, b);
+      c.setLookAt(a + 130, y + 235, b + 240, a, y, b, true);
     } else if (command.kind === "north") c.rotateTo(0, c.polarAngle, true);
     else c.dolly(c.distance * (command.kind === "in" ? 0.3 : -0.42), true);
     initial.current = false;
@@ -50,9 +117,8 @@ export function Camera({ park }: { park: ParkData }) {
       makeDefault
       smoothTime={0.34}
       minDistance={65}
-      maxDistance={8000}
       minPolarAngle={0.12}
-      maxPolarAngle={Math.PI * 0.455}
+      maxPolarAngle={Math.PI * 0.4}
     />
   );
 }
@@ -60,6 +126,31 @@ export function Labels({ park }: { park: ParkData }) {
   const enabled = usePark((s) => s.layers.pois),
     selected = usePark((s) => s.selectedId);
   const buildings = usePark((s) => s.layers.buildings);
+  const layers = usePark((s) => s.layers),
+    data = useVisit((s) => s.data);
+  const marks = useMemo(() => {
+    const result = new Map<string, { title: string; event?: string }>();
+    if (layers.events)
+      for (const e of data.events?.items ?? []) {
+        if (e.facilityId && e.end! >= seoulDate() && !result.has(e.facilityId))
+          result.set(e.facilityId, { title: e.title, event: e.id });
+      }
+    if (layers.parking)
+      for (const p of park.pois.filter((p) => p.kind === "parking"))
+        result.set(p.id, { title: p.name.ko });
+    if (layers.crowd)
+      for (const e of data.crowd?.items ?? [])
+        if (e.facilityId)
+          result.set(e.facilityId, {
+            title:
+              e.title +
+              " · " +
+              (data.crowd?.state === "stale" ? "이전 " : "") +
+              (e.method === "estimated" ? "예측 " : "관측 ") +
+              e.value,
+          });
+    return result;
+  }, [layers, data, park]);
   const [labels, setLabels] = useState<Poi[]>([]);
   const last = useRef(""),
     elapsed = useRef(0);
@@ -75,33 +166,39 @@ export function Labels({ park }: { park: ParkData }) {
     const order = [...park.pois].sort(
       (a, b) =>
         Number(b.id === selected) - Number(a.id === selected) ||
+        Number(marks.has(b.id)) - Number(marks.has(a.id)) ||
         Number(b.id === "venue_kspodome") - Number(a.id === "venue_kspodome") ||
         Number(b.kind === "venue") - Number(a.kind === "venue"),
     );
     for (const p of order) {
       if (
-        !enabled ||
+        (!enabled && !marks.has(p.id)) ||
         (p.kind === "venue" && !buildings) ||
-        (camera.position.y > 650 && p.kind !== "venue" && p.id !== selected)
+        (camera.position.y > 650 &&
+          !marks.has(p.id) &&
+          p.kind !== "venue" &&
+          !["landmark_fort", "landmark_moat", "landmark_lake"].includes(p.id) &&
+          p.id !== selected)
       )
         continue;
       const v = new Vector3(
         p.position[0],
-        (heights.get(p.id) ?? 0) + 8,
+        getElevation(...p.position) + (heights.get(p.id) ?? 0) + 8,
         p.position[1],
       ).project(camera);
       if (Math.abs(v.x) > 0.98 || Math.abs(v.y) > 0.95 || Math.abs(v.z) > 1)
         continue;
       const x = (v.x * size.width) / 2,
         y = (v.y * size.height) / 2,
-        w = 18 + p.name.ko.length * 5.5;
+        w =
+          18 + Math.min(19, (marks.get(p.id)?.title ?? p.name.ko).length) * 5.5;
       if (
         boxes.some((b) => Math.abs(b.x - x) < w + b.w && Math.abs(b.y - y) < 32)
       )
         continue;
       boxes.push({ x, y, w });
       list.push(p);
-      if (list.length >= 19) break;
+      if (list.length >= (camera.position.y > 650 ? 5 : 12)) break;
     }
     const key = list.map((p) => p.id).join("|");
     if (key !== last.current) {
@@ -116,7 +213,9 @@ export function Labels({ park }: { park: ParkData }) {
         <mesh
           position={[
             focus.position[0],
-            (heights.get(focus.id) ?? 0) + 0.5,
+            getElevation(...focus.position) +
+              (heights.get(focus.id) ?? 0) +
+              0.5,
             focus.position[1],
           ]}
           rotation-x={-Math.PI / 2}
@@ -125,26 +224,36 @@ export function Labels({ park }: { park: ParkData }) {
           <meshBasicMaterial color="#b15e2f" />
         </mesh>
       )}
-      {enabled &&
-        labels.map((p) => (
-          <Html
-            key={p.id}
-            center
-            zIndexRange={[8, 1]}
-            position={[
-              p.position[0],
-              (heights.get(p.id) ?? 0) + 8,
-              p.position[1],
-            ]}
+      {labels.map((p) => (
+        <Html
+          key={p.id}
+          center
+          zIndexRange={[8, 1]}
+          position={[
+            p.position[0],
+            getElevation(...p.position) + (heights.get(p.id) ?? 0) + 8,
+            p.position[1],
+          ]}
+        >
+          <button
+            className={
+              "maplabel " +
+              (marks.has(p.id) ? "overlayLabel " : "") +
+              (p.kind === "venue" ? "venue" : "")
+            }
+            onPointerDown={(e) => e.stopPropagation()}
+            onPointerUp={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              usePark
+                .getState()
+                .select(p.id, p.position, marks.get(p.id)?.event);
+            }}
           >
-            <button
-              className={"maplabel " + (p.kind === "venue" ? "venue" : "")}
-              onClick={() => usePark.getState().select(p.id, p.position)}
-            >
-              {p.name.ko}
-            </button>
-          </Html>
-        ))}
+            {marks.get(p.id)?.title ?? p.name.ko}
+          </button>
+        </Html>
+      ))}
     </>
   );
 }

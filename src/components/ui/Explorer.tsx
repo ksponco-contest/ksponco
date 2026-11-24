@@ -1,164 +1,38 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
-  AudioLines,
-  Building2,
-  ChevronRight,
-  ChevronUp,
   Compass,
-  DoorOpen,
-  Focus,
+  Footprints,
   Layers3,
   LocateFixed,
   Map,
-  MapPin,
+  MapPinned,
   Minus,
-  Music2,
   Plus,
-  RotateCw,
   Search,
-  SquareParking,
-  TrainFront,
-  TreeDeciduous,
   X,
+  PanelLeftClose,
+  PanelLeftOpen,
+  AudioLines,
+  SquareParking,
+  Ticket,
+  ChevronDown,
 } from "lucide-react";
-import {Input} from "./Input";
 import * as Toggle from "@radix-ui/react-toggle";
-import { usePark, layerNames } from "@/stores/parkStore";
-import type { ParkData, FacilityData, Poi } from "@/types/park";
+import { WalkPanel } from "./WalkPanel";
+import { Input } from "./Input";
+import { VisitPanel, type Mode } from "@/features/visit/Panel";
+import { subscribeFeeds, useVisit } from "@/features/visit/client";
 import { buildingPoi } from "@/lib/geo/facility";
-import { unproject } from "@/lib/geo/projection";
-const Scene = dynamic(() => import("../scene/ParkCanvas"), {
-  ssr: false,
-  loading: () => <p className="status">3D 장면 준비 중…</p>,
-});
-const kinds = {
-  venue: "공연장",
-  gate: "출입문",
-  parking: "주차장",
-  station: "지하철역",
-  lawn: "잔디마당",
-  plaza: "랜드마크",
-  amenity: "편의시설",
-};
-const icons = {
-  venue: Music2,
-  gate: DoorOpen,
-  parking: SquareParking,
-  station: TrainFront,
-  lawn: TreeDeciduous,
-  plaza: MapPin,
-  amenity: Building2,
-};
-const sources = {
-  osm: "OpenStreetMap",
-  "guide-map": "올림픽공원 종합안내도",
-  "kspo-csv": "한국체육산업개발 CSV",
-  manual: "직접 입력",
-};
-const confidence = {
-  measured: "원본 좌표",
-  aligned: "안내도 정렬",
-  estimated: "위치 추정",
-};
-const normalize = (s: string) => s.toLowerCase().replace(/\s/g, "");
-function Info({
-  p,
-  park,
-  data,
-}: {
-  p: Poi;
-  park: ParkData;
-  data: FacilityData;
-}) {
-  const b = park.buildings.find((b) => b.id === p.id),
-    d = data.details[p.id],
-    coords = unproject(p.position, park.origin),
-    spin = usePark((s) => s.orbit);
-  return (
-    <>
-      <div className="panelTop">
-        <span className="eyebrow">FACILITY DETAILS</span>
-        <button
-          aria-label="선택 해제"
-          onClick={() => usePark.getState().select(null)}
-        >
-          <X size={17} />
-        </button>
-      </div>
-      <h2>{p.name.ko}</h2>
-      <p className="secondary">{p.name.en || p.name.aliases?.join(" · ")}</p>
-      <dl>
-        <dt>분류</dt>
-        <dd>
-          {b
-            ? {
-                concert: "공연장",
-                sports: "체육시설",
-                facility: "시설 건물",
-                other: "일반 건물",
-              }[b.category]
-            : kinds[p.kind]}
-        </dd>
-        <dt>위치</dt>
-        <dd>
-          {coords.lat.toFixed(5)}, {coords.lon.toFixed(5)}
-        </dd>
-        <dt>좌표 출처</dt>
-        <dd>
-          {sources[p.source]} · {confidence[p.confidence]}
-        </dd>
-        {b && (
-          <>
-            <dt>건물 높이</dt>
-            <dd>
-              {b.height} m ·{" "}
-              {b.confidence === "estimated" ? "높이 추정" : "OSM 기록"}
-              {b.heightSource === "levels"
-                ? " (층수 기준)"
-                : b.heightSource === "default"
-                  ? " (용도 기준)"
-                  : ""}
-            </dd>
-          </>
-        )}
-        {Object.entries(d?.info ?? {}).map(([k, v]) => (
-          <div className="dlrow" key={k}>
-            <dt>{k}</dt>
-            <dd>
-              {v.startsWith("https://") ? (
-                <a href={v} target="_blank" rel="noreferrer">
-                  기관 페이지 ↗
-                </a>
-              ) : (
-                v
-              )}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      {d && <small>시설 정보 · 한국체육산업개발 CSV</small>}
-      {d?.faq.map((f) => (
-        <details key={f.question}>
-          <summary>{f.question}</summary>
-          <p>{f.answer}</p>
-          <small>FAQ 제목 일치 · {f.keyword}</small>
-        </details>
-      ))}
-      {(p.kind === "venue" || p.id === "lawn_88잔디마당") && (
-        <p className="coming">공연 정보 연결 예정 · 내부 보기 준비 중</p>
-      )}
-      <button
-        className="orbit"
-        aria-pressed={spin}
-        onClick={usePark.getState().spin}
-      >
-        <RotateCw size={15} /> {spin ? "회전 멈추기" : "시설 주변 회전"}
-      </button>
-    </>
-  );
-}
+import { usePark, layerNames } from "@/stores/parkStore";
+import type { ParkData, FacilityData } from "@/types/park";
+const Scene = memo(
+  dynamic(() => import("../scene/ParkCanvas"), {
+    ssr: false,
+    loading: () => <p className="status">지도 준비 중…</p>,
+  }),
+);
 function Controls({ home }: { home: () => void }) {
   return (
     <div className="controls">
@@ -186,151 +60,68 @@ function Controls({ home }: { home: () => void }) {
     </div>
   );
 }
-function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
-  const [query, setQuery] = useState(""),
-    [category, setCategory] = useState<Poi["kind"]>("venue"),
-    [settings, setSettings] = useState(false),
-    [expanded, setExpanded] = useState(false);
-  const startY = useRef(0),
-    input = useRef<HTMLInputElement>(null);
-  const buildings = useMemo(
-    () => park.buildings.filter((b) => !b.venueId).map(buildingPoi),
-    [park],
-  );
-  const id = usePark((s) => s.selectedId),
+function LayerBar() {
+  const [open, setOpen] = useState(false),
+    ref = useRef<HTMLDivElement>(null),
     layers = usePark((s) => s.layers),
-    selected =
-      park.pois.find((p) => p.id === id) ?? buildings.find((b) => b.id === id);
-  const term = normalize(query);
-  const results = [
-    ...park.pois,
-    ...buildings.filter((b) => b.name.ko !== "이름 미확인 건물"),
-  ]
-    .filter((p) =>
-      term
-        ? [p.name.ko, p.name.en, ...(p.name.aliases ?? [])].some(
-            (n) => n && normalize(n).includes(term),
-          )
-        : p.kind === category || (category === "venue" && p.id === "lawn_88잔디마당"),
-    )
-    .sort(
-      (a, b) =>
-        Number(b.id === "venue_kspodome") - Number(a.id === "venue_kspodome"),
-    );
-  function home() {
-    usePark.getState().select(null);
-    usePark.getState().command({ kind: "home" });
-    setExpanded(false);
-  }
-  function choose(p: Poi) {
-    usePark.getState().select(p.id, p.position);
-    input.current?.blur();
-    setExpanded(false);
-  }
-  const list = (
-    <>
-      <div className="eyebrow">FACILITY DIRECTORY</div>
-      <h2>시설 탐색</h2>
-      <div className="chips">
-        {(Object.keys(kinds) as Poi["kind"][]).map((k) => (
-          <button
-            key={k}
-            aria-pressed={!term && category === k}
-            onClick={() => {
-              setQuery("");
-              setCategory(k);
-            }}
-          >
-            {kinds[k]}
-          </button>
-        ))}
-      </div>
-      <div className="listTitle">
-        {term ? "검색 결과" : kinds[category]} <b>{results.length}</b>
-      </div>
-      <div className="results">
-        {results.map((p) => {
-          const Icon = icons[p.kind];
-          return (
-            <button
-              className="result"
-              key={p.id}
-              aria-pressed={id === p.id}
-              onClick={() => choose(p)}
-            >
-              <span className={"glyph " + p.kind}>
-                <Icon size={17} />
-              </span>
-              <span>
-                <strong>{p.name.ko}</strong>
-                <small>
-                  {p.name.aliases?.find((n) => n !== p.name.ko) ||
-                    p.name.en ||
-                    kinds[p.kind]}
-                </small>
-              </span>
-              <ChevronRight size={15} />
-            </button>
-          );
-        })}
-        {!results.length && <p>일치하는 시설이 없습니다.</p>}
-      </div>
-    </>
-  );
-  const info = selected && <Info p={selected} park={park} data={data} />;
+    crowd = useVisit((s) => s.data.crowd);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("pointerdown", outside);
+    window.addEventListener("keydown", escape);
+    return () => {
+      window.removeEventListener("pointerdown", outside);
+      window.removeEventListener("keydown", escape);
+    };
+  }, [open]);
   return (
-    <main>
-      <Scene park={park} />
-      <header>
-        <div className="brand">
-          <span>
-            <Map size={25} />
-          </span>
-          <div>
-            Olympic Park <em>3D</em>
-            <small>서울 올림픽공원</small>
-          </div>
-        </div>
-        <label className="search">
-          <Search size={17} />
-          <Input
-            aria-label="시설명 또는 주차구역 검색"
-            ref={input}
-            placeholder="시설명 또는 주차구역 검색"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setExpanded(true);
-              usePark.getState().select(null);
-            }}
-          />
-        </label>
-        <button className="overview" onClick={home}>
-          <Focus size={17} />
-          전체 보기
-        </button>
+    <div className="layerBar" ref={ref}>
+      <div className="layerTools">
+        {(
+          [
+            ["events", Ticket],
+            ["parking", SquareParking],
+            ["crowd", AudioLines],
+          ] as const
+        ).map(([k, Icon]) => (
+          <Toggle.Root
+            key={k}
+            pressed={layers[k]}
+            aria-label={layerNames[k] + " 레이어"}
+            onPressedChange={() => usePark.getState().toggle(k)}
+          >
+            <Icon size={16} />
+            {layerNames[k]}
+          </Toggle.Root>
+        ))}
         <button
-          aria-expanded={settings}
           className="layerButton"
-          onClick={() => setSettings(!settings)}
           aria-label="지도 레이어"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
         >
           <Layers3 size={17} />
-          <span>레이어</span>
+          <ChevronDown size={12} />
         </button>
-      </header>
-      {settings && (
-        <aside className="settings panel">
-          <div className="panelTop">
+      </div>
+      {open && (
+        <div className="layerMenu">
+          <div className="sectionHead">
             <h3>지도 레이어</h3>
-            <button aria-label="레이어 닫기" onClick={() => setSettings(false)}>
+            <button aria-label="레이어 닫기" onClick={() => setOpen(false)}>
               <X size={16} />
             </button>
           </div>
           {(Object.keys(layerNames) as (keyof typeof layerNames)[]).map((k) => (
             <Toggle.Root
-              className="toggle"
               key={k}
+              className="toggle"
               pressed={layers[k]}
               onPressedChange={() => usePark.getState().toggle(k)}
             >
@@ -338,59 +129,194 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
               <i />
             </Toggle.Root>
           ))}
-          {["혼잡도", "이동 경로"].map((k) => (
-            <button disabled className="toggle" key={k}>
-              {k}
-              <small>준비 중</small>
-            </button>
-          ))}
-        </aside>
-      )}
-      <aside className="directory panel">{list}</aside>
-      {selected && <aside className="info panel">{info}</aside>}
-      <div className={"sheet panel " + (expanded || selected ? "open" : "")}>
-        <button
-          className="handle"
-          aria-label="시설 시트 열기 또는 접기"
-          onPointerDown={(e) => {
-            startY.current = e.clientY;
-            e.currentTarget.setPointerCapture(e.pointerId);
-          }}
-          onPointerUp={(e) => {
-            const dy = e.clientY - startY.current;
-            if (dy > 25 || (!dy && (expanded || selected))) {
-              setExpanded(false);
-              usePark.getState().select(null);
-            } else setExpanded(true);
-          }}
-          onClick={(e) => {
-            if (e.detail === 0) {
-              setExpanded(!expanded);
-              usePark.getState().select(null);
-            }
-          }}
-        >
-          <i />
-          <span>
-            <AudioLines size={16} /> 시설 탐색
-          </span>
-          <ChevronUp size={16} />
-        </button>
-        {(expanded || selected) && (
-          <div className="sheetBody">{info || list}</div>
-        )}
-      </div>
-      <Controls home={home} />
-      <footer>
-        <span>
-          <i /> 올림픽공원 3D 지도
-        </span>
-        <div>
-          <a href="https://www.openstreetmap.org/copyright">
-            © OpenStreetMap contributors · ODbL
-          </a>{" "}
-          · 올림픽공원 종합안내도: 한국체육산업개발
         </div>
+      )}
+      {!open && layers.crowd && !crowd?.items.length && (
+        <div className="layerNote" role="status">
+          {crowd?.message ?? "구역별 정보 확인 중…"}
+        </div>
+      )}
+    </div>
+  );
+}
+function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
+  const view = usePark((s) => s.view),
+    [mode, setMode] = useState<Mode>("탐색"),
+    [query, setQuery] = useState(""),
+    [sheet, setSheet] = useState(1),
+    [collapsed, collapse] = useState(false);
+  const y = useRef(0),
+    input = useRef<HTMLInputElement>(null),
+    scroll = useRef<HTMLDivElement>(null);
+  const pois = useMemo(
+    () => [
+      ...park.pois,
+      ...park.buildings
+        .filter((b) => !park.pois.some((p) => p.id === b.id))
+        .map(buildingPoi),
+    ],
+    [park],
+  );
+  useEffect(subscribeFeeds, []);
+  useEffect(
+    () =>
+      useVisit.subscribe((s, old) => {
+        if (s.route !== old.route && s.route.length > 1) setSheet(1);
+      }),
+    [],
+  );
+  useEffect(
+    () =>
+      usePark.subscribe((s, old) => {
+        if (s.selectedId !== old.selectedId || s.eventId !== old.eventId) {
+          if (s.selectedId || s.eventId) {
+            collapse(false);
+            setSheet(1);
+            input.current?.blur();
+          }
+          scroll.current?.scrollTo(0, 0);
+        }
+      }),
+    [],
+  );
+  function changeMode(m: Mode) {
+    setMode(m);
+    setQuery("");
+    usePark.getState().select(null);
+    collapse(false);
+    setSheet((v) => Math.max(1, v));
+    scroll.current?.scrollTo(0, 0);
+  }
+  function home() {
+    usePark.getState().select(null);
+    usePark.getState().command({ kind: "home" });
+  }
+  const search = (
+    <label className="search">
+      <Search size={18} />
+      <Input
+        aria-label="공연, 시설, 주차장 검색"
+        placeholder="공연, 시설, 주차장 검색"
+        ref={input}
+        value={query}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          usePark.getState().select(null);
+          setSheet(2);
+          collapse(false);
+        }}
+      />
+      {query && (
+        <button aria-label="검색 지우기" onClick={() => setQuery("")}>
+          <X size={15} />
+        </button>
+      )}
+    </label>
+  );
+  return (
+    <main
+      className={
+        "view-" + view + (collapsed ? " collapsed" : "") + " sheet-" + sheet
+      }
+    >
+      <Scene park={park} />
+      {view !== "map" ? (
+        <WalkPanel park={park} view={view} />
+      ) : (
+        <>
+          <header className="global">
+            <button
+              className="brand"
+              onClick={() => {
+                changeMode("탐색");
+                home();
+              }}
+            >
+              <MapPinned size={26} strokeWidth={1.8} />
+              올림픽공원
+            </button>
+            <nav aria-label="탐색 모드">
+              {(["탐색", "공연", "혼잡도"] as const).map((m) => (
+                <button
+                  key={m}
+                  aria-current={mode === m ? "page" : undefined}
+                  onClick={() => changeMode(m)}
+                >
+                  {m}
+                </button>
+              ))}
+            </nav>
+            <button
+              className="walkLaunch"
+              onClick={() => {
+                const p = pois.find(
+                  (q) => q.id === usePark.getState().selectedId,
+                );
+                usePark.getState().changeView("walk", p?.position);
+              }}
+            >
+              <Footprints size={16} />
+              보행 시점
+            </button>
+          </header>
+          <aside className="context" aria-label="공원 방문 정보">
+            <button
+              className="handle"
+              aria-label="정보 패널 높이 변경"
+              onPointerDown={(e) => {
+                y.current = e.clientY;
+                e.currentTarget.setPointerCapture(e.pointerId);
+              }}
+              onPointerUp={(e) => {
+                const delta = e.clientY - y.current;
+                setSheet((s) =>
+                  Math.abs(delta) < 15
+                    ? (s + 1) % 3
+                    : Math.max(0, Math.min(2, s + (delta < 0 ? 1 : -1))),
+                );
+              }}
+              onClick={(e) => {
+                if (e.detail === 0) setSheet((s) => (s + 1) % 3);
+              }}
+            >
+              <i />
+            </button>
+            <div className="searchDock">{search}</div>
+            <div ref={scroll} className="contextScroll">
+              <VisitPanel
+                mode={mode}
+                changeMode={changeMode}
+                park={park}
+                facilities={data}
+                pois={pois}
+                query={query}
+                clear={() => changeMode("탐색")}
+              />
+            </div>
+          </aside>
+          <button
+            className="collapse"
+            aria-label={collapsed ? "정보 패널 열기" : "정보 패널 접기"}
+            onClick={() => collapse(!collapsed)}
+          >
+            {collapsed ? (
+              <PanelLeftOpen size={17} />
+            ) : (
+              <PanelLeftClose size={17} />
+            )}
+          </button>
+          <LayerBar />
+          <Controls home={home} />
+        </>
+      )}
+      <footer>
+        <a href="https://www.openstreetmap.org/copyright">
+          © OpenStreetMap contributors
+        </a>{" "}
+        · 한국체육산업개발 ·{" "}
+        <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">
+          Mapzen
+        </a>
       </footer>
     </main>
   );
@@ -412,7 +338,12 @@ export default function Explorer() {
         return res.json();
       }),
     )
-      .then(([park, data]) => setState({ park, data }))
+      .then(([park, data]) => {
+        if (controller.signal.aborted) return;
+        if (new URLSearchParams(location.search).get("view") === "walk")
+          usePark.getState().changeView("walk");
+        setState({ park, data });
+      })
       .catch(() => {
         if (!controller.signal.aborted) setError(true);
       });
