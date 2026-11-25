@@ -6,7 +6,8 @@ import { getElevation } from "@/lib/geo/elevation";
 import { building, merge } from "@/lib/geometry/park";
 import { usePark } from "@/stores/parkStore";
 import type { ParkBuilding } from "@/types/park";
-function Landmark({ b }: { b: ParkBuilding }) {
+// labeled: 시설 라벨(Labels)이 따로 그려지는 건물. 이 건물은 hover 라벨을 띄우지 않는다.
+function Landmark({ b, labeled }: { b: ParkBuilding; labeled: boolean }) {
   const { scene } = useGLTF(b.modelUrl!);
   const model = useMemo(() => {
     const copy = scene.clone(true);
@@ -62,7 +63,7 @@ function Landmark({ b }: { b: ParkBuilding }) {
       }}
     >
       <primitive object={model} />
-      {hovered && (
+      {hovered && !labeled && (
         <Html
           position={[0, b.height + 9, 0]}
           center
@@ -74,7 +75,13 @@ function Landmark({ b }: { b: ParkBuilding }) {
     </group>
   );
 }
-export function Buildings({ buildings }: { buildings: ParkBuilding[] }) {
+export function Buildings({
+  buildings,
+  labeled,
+}: {
+  buildings: ParkBuilding[];
+  labeled: ReadonlySet<string>;
+}) {
   const shown = usePark((s) => s.layers.buildings || s.view === "walk");
   const items = useMemo(
     () => buildings.filter((b) => !b.modelUrl),
@@ -159,7 +166,7 @@ export function Buildings({ buildings }: { buildings: ParkBuilding[] }) {
       {buildings
         .filter((b) => b.modelUrl && b.id !== "venue_stage")
         .map((b) => (
-          <Landmark key={b.id} b={b} />
+          <Landmark key={b.id} b={b} labeled={labeled.has(b.id)} />
         ))}
     </group>
   );

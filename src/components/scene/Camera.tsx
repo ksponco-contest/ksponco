@@ -127,7 +127,9 @@ export function Camera({ park }: { park: ParkData }) {
 }
 export function Labels({ park }: { park: ParkData }) {
   const enabled = usePark((s) => s.layers.pois),
-    selected = usePark((s) => s.selectedId);
+    selected = usePark((s) => s.selectedId),
+    // 공연장처럼 POI가 있는 건물은 hover 라벨도 여기서 그린다(Buildings와 중복 방지).
+    hovered = usePark((s) => s.hoveredId);
   const buildings = usePark((s) => s.layers.buildings);
   const layers = usePark((s) => s.layers),
     data = useVisit((s) => s.data);
@@ -169,6 +171,7 @@ export function Labels({ park }: { park: ParkData }) {
     const order = [...park.pois].sort(
       (a, b) =>
         Number(b.id === selected) - Number(a.id === selected) ||
+        Number(b.id === hovered) - Number(a.id === hovered) ||
         Number(marks.has(b.id)) - Number(marks.has(a.id)) ||
         Number(b.id === "venue_kspodome") - Number(a.id === "venue_kspodome") ||
         Number(Boolean(b.subwayLines && !b.stationId)) - Number(Boolean(a.subwayLines && !a.stationId)) ||
@@ -176,10 +179,11 @@ export function Labels({ park }: { park: ParkData }) {
     );
     for (const p of order) {
       if (
-        (!enabled && !marks.has(p.id)) ||
+        (!enabled && !marks.has(p.id) && p.id !== hovered) ||
         (p.kind === "venue" && !buildings) ||
         (camera.position.y > 650 &&
           !marks.has(p.id) &&
+          p.id !== hovered &&
           p.kind !== "venue" && !(p.subwayLines && !p.stationId) &&
           !["landmark_fort", "landmark_moat", "landmark_lake"].includes(p.id) &&
           p.id !== selected)

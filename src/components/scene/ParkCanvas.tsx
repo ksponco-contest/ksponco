@@ -3,6 +3,7 @@ import {
   Component,
   Suspense,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -105,6 +106,7 @@ export default function ParkCanvas({ park }: { park: ParkData }) {
   const view = usePark((s) => s.view);
   const hovered = usePark((s) => s.hoveredId);
   const interior = usePark((s) => s.interior);
+  const poiIds = useMemo(() => new Set(park.pois.map((p) => p.id)), [park]);
   useEffect(() => {
     const m = matchMedia("(min-width:1024px)");
     const update = () => setDesktop(m.matches);
@@ -169,7 +171,7 @@ export default function ParkCanvas({ park }: { park: ParkData }) {
             <Surroundings />
             <Terrain park={park} />
             <Trees points={park.decorativeTrees.points} />
-            <Buildings buildings={park.buildings} />
+            <Buildings buildings={park.buildings} labeled={poiIds} />
             <ImmersiveLandmarks park={park} />
             <Fixtures park={park} />
           </group>
