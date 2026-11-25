@@ -309,9 +309,9 @@ export function VisitPanel({
       <>
         {back}
         <h2>{p.name.ko}</h2>
-        <p className="lead">{kinds[p.kind]}</p>
+        <p className="lead">{kinds[p.kind]}{p.subwayLines && " · " + p.subwayLines.map(line => line + "호선").join(" · ")}</p>
         <InteriorButton p={p} />
-        <RoutePlanner key={p.id} p={p} park={park} />
+        {!p.subwayLines && <RoutePlanner key={p.id} p={p} park={park} />}
         {reading && condition && (
           <section>
             <h3>{p.kind === "parking" ? "주차 관측" : "구역 혼잡도"}</h3>

@@ -93,6 +93,7 @@ RENAMED = {
     75956850: "서울백제어린이박물관",  # OSM: 몽촌역사관
     76425931: "국립스포츠박물관",  # OSM: 서울올림픽기념관
 }
+STATION_LINES = {"올림픽공원": [5, 9], "몽촌토성": [8], "한성백제": [9]}
 region = boundary
 for i, (t, g, typ) in features.items():
     if t.get("railway") == "station" and t.get("name") in (
@@ -107,6 +108,7 @@ for i, (t, g, typ) in features.items():
             g.centroid.coords[0],
             en=t.get("name:en"),
         )
+        pois[-1]["subwayLines"] = STATION_LINES[t["name"]]
     if not g.intersects(region):
         continue
     center = coord(g.centroid.coords[0])
@@ -233,6 +235,7 @@ for i, (t, g, typ) in features.items():
             station["name"]["ko"] + " " + t["ref"] + "번 출구",
             g.coords[0],
         )
+        pois[-1].update(stationId=station["id"], subwayLines=station["subwayLines"])
 
 
 def osm_poi(id, kind, name, osm_id, aliases=()):
@@ -492,12 +495,6 @@ park = dict(
     alignment=report,
     generatedAt=raw["timestamp"],
 )
-# Only park facilities appear in this edition; transit outside the boundary is omitted.
-park["pois"] = [
-    p for p in pois if p["kind"] != "station" or boundary.covers(Point(p["position"]))
-]
-
-
 def coordinates(x0, z0, cols, rows, step):
     origin = raw["origin"]
     unit = raw["unit"]

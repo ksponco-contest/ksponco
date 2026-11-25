@@ -37,6 +37,8 @@ export interface Poi extends Provenance {
   kind: "gate" | "parking" | "venue" | "station" | "plaza" | "lawn" | "amenity";
   name: Name;
   position: Vec2;
+  subwayLines?: number[];
+  stationId?: string;
   info?: Record<string, string>;
 }
 export interface TerrainMesh {

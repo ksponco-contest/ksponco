@@ -113,3 +113,20 @@ test("venue routes traverse the mapped pedestrian surface from a connected entra
     }
   }
 });
+
+test("park arrival markers retain station coordinates, lines and exit membership", () => {
+  const park = JSON.parse(readFileSync("public/data/park.json"));
+  const raw = JSON.parse(readFileSync("data/park/osm_raw.json")).elements;
+  const transit = park.pois.filter(p => p.kind === "station");
+  const stations = transit.filter(p => !p.stationId);
+  assert.deepEqual(Object.fromEntries(stations.map(p => [p.name.ko, p.subwayLines])), {
+    "올림픽공원역": [5, 9], "몽촌토성역": [8], "한성백제역": [9],
+  });
+  for (const p of transit) {
+    const node = raw.find(e => e.type === "node" && e.id === Number(p.id.split("_")[1]));
+    const [x, z] = project(node, park.origin);
+    assert.ok(Math.hypot(x - p.position[0], z - p.position[1]) < .1);
+    if (p.stationId) assert.deepEqual(p.subwayLines, stations.find(s => s.id === p.stationId).subwayLines);
+  }
+  assert.equal(walkingArea(park).allowed(-234.3, 21.5), true);
+});

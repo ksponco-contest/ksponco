@@ -56,7 +56,7 @@ export function Camera({ park }: { park: ParkData }) {
     // Fit the actual outline, including relief, to both viewport dimensions.
     const distance =
       Math.max(
-        ...park.boundary.map(([bx, bz]) => {
+        ...[...park.boundary, ...park.pois.filter(p => p.subwayLines && !p.stationId).map(p => p.position)].map(([bx, bz]) => {
           const v = new Vector3(bx - x, getElevation(bx, bz), bz - z);
           return (
             v.dot(direction) +
@@ -101,7 +101,8 @@ export function Camera({ park }: { park: ParkData }) {
         true,
       );
     } else if (command.kind === "focus") {
-      const [a, b] = nearestParkPoint(command.position, park.boundary);
+      const station = park.pois.find(p => p.subwayLines && p.position[0] === command.position[0] && p.position[1] === command.position[1]);
+      const [a, b] = station ? station.position : nearestParkPoint(command.position, park.boundary);
       const y = getElevation(a, b);
       c.setLookAt(a + 130, y + 235, b + 240, a, y, b, true);
     } else if (command.kind === "north") c.rotateTo(0, c.polarAngle, true);
@@ -168,6 +169,7 @@ export function Labels({ park }: { park: ParkData }) {
         Number(b.id === selected) - Number(a.id === selected) ||
         Number(marks.has(b.id)) - Number(marks.has(a.id)) ||
         Number(b.id === "venue_kspodome") - Number(a.id === "venue_kspodome") ||
+        Number(Boolean(b.subwayLines && !b.stationId)) - Number(Boolean(a.subwayLines && !a.stationId)) ||
         Number(b.kind === "venue") - Number(a.kind === "venue"),
     );
     for (const p of order) {
@@ -176,7 +178,7 @@ export function Labels({ park }: { park: ParkData }) {
         (p.kind === "venue" && !buildings) ||
         (camera.position.y > 650 &&
           !marks.has(p.id) &&
-          p.kind !== "venue" &&
+          p.kind !== "venue" && !(p.subwayLines && !p.stationId) &&
           !["landmark_fort", "landmark_moat", "landmark_lake"].includes(p.id) &&
           p.id !== selected)
       )
@@ -191,7 +193,8 @@ export function Labels({ park }: { park: ParkData }) {
       const x = (v.x * size.width) / 2,
         y = (v.y * size.height) / 2,
         w =
-          18 + Math.min(19, (marks.get(p.id)?.title ?? p.name.ko).length) * 5.5;
+          18 + (p.subwayLines?.length ?? 0) * 9 +
+          Math.min(19, (marks.get(p.id)?.title ?? p.name.ko).length) * 5.5;
       if (
         boxes.some((b) => Math.abs(b.x - x) < w + b.w && Math.abs(b.y - y) < 32)
       )
@@ -250,6 +253,7 @@ export function Labels({ park }: { park: ParkData }) {
                 .select(p.id, p.position, marks.get(p.id)?.event);
             }}
           >
+            {p.subwayLines?.map(line => <span key={line} className={`lineBadge line${line}`} aria-label={`${line}호선`}>{line}</span>)}
             {marks.get(p.id)?.title ?? p.name.ko}
           </button>
         </Html>
