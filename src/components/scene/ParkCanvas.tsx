@@ -18,6 +18,7 @@ import { Environment } from "@react-three/drei";
 import { Terrain } from "./Terrain";
 import { Surroundings } from "./Surroundings";
 import { Trees } from "./Trees";
+import { LoneTree, LONE_TREE } from "./LoneTree";
 import { Buildings } from "./Buildings";
 import { ImmersiveLandmarks } from "./ImmersiveLandmarks";
 import { Camera, Labels } from "./Camera";
@@ -107,6 +108,17 @@ export default function ParkCanvas({ park }: { park: ParkData }) {
   const hovered = usePark((s) => s.hoveredId);
   const interior = usePark((s) => s.interior);
   const poiIds = useMemo(() => new Set(park.pois.map((p) => p.id)), [park]);
+  // 나홀로나무 자리에 겹친 장식용 수목은 빼고 랜드마크 모델만 그린다.
+  const treePoints = useMemo(() => {
+    const lone = park.pois.find((p) => p.id === LONE_TREE.id)?.position;
+    const points = park.decorativeTrees.points;
+    return lone
+      ? points.filter(
+          ([x, z]) =>
+            Math.hypot(x - lone[0], z - lone[1]) > LONE_TREE.clearance,
+        )
+      : points;
+  }, [park]);
   useEffect(() => {
     const m = matchMedia("(min-width:1024px)");
     const update = () => setDesktop(m.matches);
@@ -170,7 +182,10 @@ export default function ParkCanvas({ park }: { park: ParkData }) {
           <group visible={!interior}>
             <Surroundings />
             <Terrain park={park} />
-            <Trees points={park.decorativeTrees.points} />
+            <Trees points={treePoints} />
+            <Suspense fallback={null}>
+              <LoneTree park={park} />
+            </Suspense>
             <Buildings buildings={park.buildings} labeled={poiIds} />
             <ImmersiveLandmarks park={park} />
             <Fixtures park={park} />

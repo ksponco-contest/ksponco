@@ -8,6 +8,7 @@ import { useVisit } from "@/features/visit/client";
 import { seoulDate } from "@/features/visit/types";
 import { getElevation } from "@/lib/geo/elevation";
 import { poiIcon } from "@/lib/park/icons";
+import { LONE_TREE } from "./LoneTree";
 import Image from "next/image";
 
 function nearestParkPoint([x, z]: Vec2, ring: Vec2[]): Vec2 {
@@ -162,6 +163,9 @@ export function Labels({ park }: { park: ParkData }) {
   const heights = new Map(
     park.buildings.filter((b) => b.venueId).map((b) => [b.id, b.height]),
   );
+  // 라벨만 나홀로나무 꼭대기 위로 올린다(선택 고리는 지면에 둔다).
+  const labelHeight = (id: string) =>
+    heights.get(id) ?? (id === LONE_TREE.id ? LONE_TREE.height : 0);
   useFrame(({ camera, size }, dt) => {
     elapsed.current += dt;
     if (elapsed.current < 0.14) return;
@@ -191,7 +195,7 @@ export function Labels({ park }: { park: ParkData }) {
         continue;
       const v = new Vector3(
         p.position[0],
-        getElevation(...p.position) + (heights.get(p.id) ?? 0) + 8,
+        getElevation(...p.position) + labelHeight(p.id) + 8,
         p.position[1],
       ).project(camera);
       if (Math.abs(v.x) > 0.98 || Math.abs(v.y) > 0.95 || Math.abs(v.z) > 1)
@@ -241,7 +245,7 @@ export function Labels({ park }: { park: ParkData }) {
           zIndexRange={[8, 1]}
           position={[
             p.position[0],
-            getElevation(...p.position) + (heights.get(p.id) ?? 0) + 8,
+            getElevation(...p.position) + labelHeight(p.id) + 8,
             p.position[1],
           ]}
         >
