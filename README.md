@@ -23,7 +23,15 @@ npm ci
 npm run dev
 ```
 
-[로컬 지도](http://localhost:3000)에서 휠로 확대하고 드래그로 회전할 수 있습니다. 시설을 선택하면 카메라 중심이 해당 위치로 이동합니다. 전체 보기에서 공원 경계에 맞춰 최대 축소 거리를 정합니다. 모바일에서는 두 손가락으로 확대·축소하고, 하단 시트 손잡이로 시설 목록을 펼칩니다. 시설명, 영문명, 별칭, 주차구역 ID로 검색할 수 있습니다.
+[로컬 지도](http://localhost:3000)에서 휠로 확대하고, 드래그로 회전하고, 오른쪽 버튼 드래그로 지도를 옮길 수 있습니다. 시설을 선택하면 카메라 중심이 해당 위치로 이동합니다. 전체 보기에서 공원 경계와 접근 지하철역이 모두 들어오도록 최대 축소 거리를 정합니다. 왼쪽 사이드바는 지도 위 버튼으로 접고 펼칩니다. 모바일에서는 두 손가락으로 확대·축소하고, 하단 시트 손잡이로 시설 목록을 펼칩니다. 시설명, 영문명, 별칭, 주차구역 ID로 검색할 수 있습니다.
+
+지도에는 다음 방문 정보가 함께 표시됩니다.
+
+- **지하철역**: 올림픽공원역(5·9호선), 몽촌토성역(8호선), 한성백제역(9호선)과 출구 13곳. 라벨에 호선 색 배지가 붙고, 역을 선택하면 호선 정보를 보여 줍니다.
+- **주차장**: 12곳. 구역마다 진입 출입문과 인근 시설을 안내하고, 혼잡도 CSV에 기록이 있는 11곳은 최근 기록을 함께 표시합니다.
+- **편의시설**: 화장실은 아이콘으로 표시하고, "공중화장실"로 검색해도 찾을 수 있습니다. 평화의광장 일대 건물에는 입점명을 표시합니다.
+
+우리금융아트홀과 티켓링크 라이브 아레나는 시설 패널의 **좌석 시야 보기**로 실내에 들어가, 좌석 위치별로 무대를 바라보는 시점을 고를 수 있습니다.
 
 ```sh
 npm test
@@ -52,22 +60,33 @@ npm test
 
 기본 수집 명령은 캐시가 있으면 레이어 개수만 출력합니다. 원본 갱신은 `node scripts/park/fetch-osm.mjs --refresh`로 수행합니다. 갱신 후 좌표 기준점과 시설 식별자를 확인하고 데이터를 다시 빌드합니다.
 
+공연장 실내 모델은 한국체육산업개발 실감형 콘텐츠 원본 GLB(79~170MB)를 압축해서 만듭니다. 원본은 용량 때문에 저장소에 넣지 않으므로 `assets/kspo/`에 `WooriArtHall.glb`, `SKHandBall.glb`를 둔 뒤 실행합니다. 결과는 `public/models/interior/`에 저장됩니다.
+
+```sh
+node scripts/park/interiors.mjs
+```
+
 ## 올림픽공원 모형
 
 지형은 캐시된 Mapzen 표고 타일을 40m 간격으로 샘플링한 삼각망입니다. 공원 경계에서 자른 도로·녹지·수계가 같은 표면을 사용합니다. 물과 건물 기단 주변에는 평탄화 처리를 적용했습니다. 높이는 KSPO DOME 지면을 기준으로 표시합니다. [Terrain Tiles 원천](https://registry.opendata.aws/terrain-tiles/)
 
-공연장 5곳과 세계평화의문·벨로드롬·올림픽수영경기장은 건물 윤곽에 맞춘 Blender GLB입니다. 지붕·입면·색상은 모형 표현이며, 상세 실측 도면의 복원 정확도를 제공하지 않습니다. GLB는 저장소에 포함되어 있으며 모델 재생성에만 Blender가 필요합니다.
+공연장 5곳과 세계평화의문·벨로드롬·올림픽수영경기장은 건물 윤곽에 맞춘 Blender GLB입니다. KSPO DOME은 막구조 지붕, 트러스, 루버 벽체, 출입구 글자까지 표현했습니다. 지붕·입면·색상은 모형 표현이며, 상세 실측 도면의 복원 정확도를 제공하지 않습니다. GLB는 저장소에 포함되어 있으며 모델 재생성에만 Blender가 필요합니다. `--` 뒤에 모델 이름을 적으면 해당 건물만 다시 만듭니다.
 
 ```sh
 blender --background --factory-startup --python-exit-code 1 --python scripts/park/model-venues.py
+blender --background --factory-startup --python-exit-code 1 --python scripts/park/model-venues.py -- kspodome
 ```
+
+88잔디마당과 수변무대는 한국체육산업개발 실감형 콘텐츠 GLB(`public/models/immersive/`)를 공원 좌표에 맞춰 배치합니다. 수변무대 자리에 있던 Blender 모형은 표시하지 않습니다. 테니스경기장은 위성사진에서 센터코트 모서리를 OSM 좌표에 맞춰 코트·관람석·부속동을 배치했고(`tennis.py`), 동부 주차장은 지도에서 판독한 주차열로 구획선을 그렸습니다(`parking_layout.py`). 관람석 단수, 부속동 높이, 개별 주차칸은 모형 표현입니다.
 
 ## 구조
 
 - `src/app`은 정적 페이지와 메타데이터, `src/components/ui`는 시설 탐색·정보 패널과 모바일 시트를 담당합니다.
-- `src/components/scene`은 지면, 수목, 건물, 카메라, 라벨을 나누어 렌더링합니다. 공원 전용 장면을 한 디렉터리에 모았습니다. 선택과 카메라 명령은 `src/stores/parkStore.ts`에서 공유합니다.
-- `scripts/park/build-park.mjs`는 웹과 같은 `src/lib/geo/projection.ts`로 좌표를 변환합니다. PDF 처리·최소제곱 정렬·폴리곤 연산을 같은 Python 환경에서 실행하도록 `guide.py`와 `assemble.py`로 묶었습니다. `facilities.py`는 CP949 CSV의 표시 데이터와 FAQ 연결을 생성합니다.
+- `src/components/scene`은 지면, 수목, 건물, 실감형 모형(`ImmersiveLandmarks.tsx`), 공연장 실내(`Interior.tsx`), 카메라, 라벨을 나누어 렌더링합니다. 공원 전용 장면을 한 디렉터리에 모았습니다. 선택과 카메라 명령은 `src/stores/parkStore.ts`에서 공유합니다.
+- `src/lib/park`에는 공연장 좌석 시점(`interiors.ts`)과 시설 아이콘 연결(`icons.ts`)이 있습니다. 아이콘 이미지는 `public/icons/`에 둡니다.
+- `scripts/park/build-park.mjs`는 웹과 같은 `src/lib/geo/projection.ts`로 좌표를 변환합니다. PDF 처리·최소제곱 정렬·폴리곤 연산을 같은 Python 환경에서 실행하도록 `guide.py`와 `assemble.py`로 묶었습니다. `facilities.py`는 CP949 CSV의 표시 데이터와 FAQ 연결을, `tennis.py`와 `parking_layout.py`는 테니스장과 동부 주차장 배치를 생성합니다.
 - `public/data/park.json`은 미터 단위 장면이고 `facilities.json`은 POI ID로 연결되는 상세 데이터입니다. `context.json`은 공원 밖 시가지(OSM 건물·도로·수면)로, `npm run data`가 `context.py`로 함께 만듭니다. 공연·혼잡도·주차 오버레이와 도보 경로는 기존 장면 위에 표시합니다.
+- `public/models/park`은 Blender로 만든 공원 모형, `public/models/interior`는 공연장 실내, `public/models/immersive`는 88잔디마당·수변무대 실감형 모델입니다.
 
 [데이터 출처 및 정렬 오차](docs/data-sources.md) · [검증 화면](docs/verification/)
 
