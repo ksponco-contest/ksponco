@@ -157,7 +157,7 @@ export function Buildings({ buildings }: { buildings: ParkBuilding[] }) {
         </mesh>
       )}
       {buildings
-        .filter((b) => b.modelUrl)
+        .filter((b) => b.modelUrl && b.id !== "venue_stage")
         .map((b) => (
           <Landmark key={b.id} b={b} />
         ))}

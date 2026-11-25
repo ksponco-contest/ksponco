@@ -18,6 +18,7 @@ import { Terrain } from "./Terrain";
 import { Surroundings } from "./Surroundings";
 import { Trees } from "./Trees";
 import { Buildings } from "./Buildings";
+import { ImmersiveLandmarks } from "./ImmersiveLandmarks";
 import { Camera, Labels } from "./Camera";
 import { Interior } from "./Interior";
 import { usePark } from "@/stores/parkStore";
@@ -169,6 +170,7 @@ export default function ParkCanvas({ park }: { park: ParkData }) {
             <Terrain park={park} />
             <Trees points={park.decorativeTrees.points} />
             <Buildings buildings={park.buildings} />
+            <ImmersiveLandmarks park={park} />
             <Fixtures park={park} />
           </group>
           {interior ? (
