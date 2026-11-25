@@ -1,4 +1,6 @@
 import { useMemo, useState, useEffect } from "react";
+import Image from "next/image";
+import { poiIcon } from "@/lib/park/icons";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -242,7 +244,12 @@ export function VisitPanel({
   };
   const row = (q: Poi) => (
     <button key={q.id} className="row result" onClick={() => choose(q)}>
-      <span>{q.name.ko}</span>
+      <span className="poiName">
+        {poiIcon(q) && (
+          <Image src={poiIcon(q)!} width={20} height={20} alt="" />
+        )}
+        {q.name.ko}
+      </span>
       <ChevronRight size={15} />
     </button>
   );

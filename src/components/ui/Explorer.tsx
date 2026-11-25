@@ -1,13 +1,13 @@
 "use client";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import Image from "next/image";
 import {
   Compass,
   Footprints,
   Layers3,
   LocateFixed,
   Map,
-  MapPinned,
   Minus,
   Plus,
   Search,
@@ -239,7 +239,14 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
                 home();
               }}
             >
-              <MapPinned size={26} strokeWidth={1.8} />
+              <Image
+                className="brandIcon"
+                src="/icons/olympic-park.avif"
+                width={40}
+                height={40}
+                alt=""
+                loading="eager"
+              />
               올림픽공원
             </button>
             <nav aria-label="탐색 모드">

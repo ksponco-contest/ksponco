@@ -234,8 +234,9 @@ for i, (t, g, typ) in features.items():
         poi(
             "amenity_" + str(i),
             "amenity",
-            name or {"toilets": "공중화장실", "cafe": "카페"}[t["amenity"]],
+            name or {"toilets": "화장실", "cafe": "카페"}[t["amenity"]],
             center,
+            aliases=["공중화장실"] if t["amenity"] == "toilets" and not name else (),
         )
 # Pair only the nearby station exits with the three mapped station centres.
 stations = [p for p in pois if p["kind"] == "station"]

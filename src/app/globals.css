@@ -92,6 +92,11 @@ h3,
   font-weight: 780;
   letter-spacing: -1px;
 }
+.brandIcon {
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
 .global nav {
   gap: 28px;
   height: 100%;
@@ -483,6 +488,22 @@ summary {
   white-space: nowrap;
   color: var(--ink);
 }
+.maplabel:has(img),
+.poiName {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.poiName {
+  gap: 8px;
+}
+.maplabel:has(img) {
+  width: max-content;
+}
+.maplabel img,
+.poiName img {
+  flex: none;
+}
 .maplabel.venue {
   font-weight: 700;
 }
@@ -723,8 +744,9 @@ footer {
     font-size: 16px;
     gap: 5px;
   }
-  .brand svg {
-    width: 18px;
+  .brandIcon {
+    width: 28px;
+    height: 28px;
   }
   .global nav {
     gap: 10px;

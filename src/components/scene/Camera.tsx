@@ -7,6 +7,8 @@ import { usePark } from "@/stores/parkStore";
 import { useVisit } from "@/features/visit/client";
 import { seoulDate } from "@/features/visit/types";
 import { getElevation } from "@/lib/geo/elevation";
+import { poiIcon } from "@/lib/park/icons";
+import Image from "next/image";
 
 function nearestParkPoint([x, z]: Vec2, ring: Vec2[]): Vec2 {
   let inside = false,
@@ -194,6 +196,7 @@ export function Labels({ park }: { park: ParkData }) {
         y = (v.y * size.height) / 2,
         w =
           18 + (p.subwayLines?.length ?? 0) * 9 +
+          (poiIcon(p) && !marks.has(p.id) ? 20 : 0) +
           Math.min(19, (marks.get(p.id)?.title ?? p.name.ko).length) * 5.5;
       if (
         boxes.some((b) => Math.abs(b.x - x) < w + b.w && Math.abs(b.y - y) < 32)
@@ -254,6 +257,9 @@ export function Labels({ park }: { park: ParkData }) {
             }}
           >
             {p.subwayLines?.map(line => <span key={line} className={`lineBadge line${line}`} aria-label={`${line}호선`}>{line}</span>)}
+            {poiIcon(p) && !marks.has(p.id) && (
+              <Image src={poiIcon(p)!} width={16} height={16} alt="" />
+            )}
             {marks.get(p.id)?.title ?? p.name.ko}
           </button>
         </Html>
