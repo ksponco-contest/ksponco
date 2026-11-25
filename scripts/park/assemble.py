@@ -95,6 +95,17 @@ RENAMED = {
     75956850: "서울백제어린이박물관",  # OSM: 몽촌역사관
     76425931: "국립스포츠박물관",  # OSM: 서울올림픽기념관
 }
+# Tenant labels identify the occupied building, not a surveyed building name.
+# Compared against Naver Map at the corresponding OSM outlines, 2026-11-25.
+BUILDING_LABELS = {
+    75542627: "투썸플레이스 (평화의광장)",
+    75542630: "올림픽공원프라자",
+    75542631: "세븐일레븐 (평화의광장)",
+    76425872: "서울역사편찬원",
+    76425878: "국민체력센터의원",
+    76425881: "송도불고기·제일제면소",
+    76425916: "시설지원센터",
+}
 STATION_LINES = {"올림픽공원": [5, 9], "몽촌토성": [8], "한성백제": [9]}
 region = boundary
 for i, (t, g, typ) in features.items():
@@ -114,7 +125,7 @@ for i, (t, g, typ) in features.items():
     if not g.intersects(region):
         continue
     center = coord(g.centroid.coords[0])
-    name = t.get("name")
+    name = BUILDING_LABELS.get(i, t.get("name"))
     # OSM still carries the pre-renovation names; current names follow the
     # agency site and the Naver map labels at the same footprint (2026-11).
     renamed = RENAMED.get(i)
@@ -123,7 +134,9 @@ for i, (t, g, typ) in features.items():
     if i == 9229376:
         # Stadium building with an inner ring under the named velodrome area.
         name = features[75956859][0]["name"]
-    if "building" in t and g.centroid.within(region):
+    if i == 474102189:
+        zones["plaza"].append(g)  # paved circle at 88 Lawn, traversable in both views
+    elif "building" in t and g.centroid.within(region):
         for j, poly in enumerate(parts(g, "Polygon")):
             venue = venues.get(i)
             category = (
