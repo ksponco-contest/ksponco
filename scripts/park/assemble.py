@@ -10,6 +10,7 @@ from facilities import attach_csv
 from relief import bake
 from landscape import mapped_details
 from tennis import tennis_layout
+from parking_layout import parking_layout
 import math
 
 
@@ -247,22 +248,6 @@ def guide_poi(id, kind, name, pdf, confidence="aligned", aliases=()):
     poi(id, kind, name, warp(pdf)[0], "guide-map", confidence, aliases=aliases)
 
 
-# The agency parking diagram and the PDF share the illustrated base.
-# Read the parking symbol at each agency-numbered sector in PDF points.
-for code, pdf in {
-    "P1A": (548, 568),
-    "P1B": (581, 547),
-    "P2": (619, 500),
-    "P4": (437, 279),
-    "P5": (574, 368),
-    "P6": (562, 487),
-    "P7": (490, 539),
-    "P8": (211, 617),
-    "P9": (129, 578),
-    "P10": (106, 504),
-    "P11": (675, 465),
-}.items():
-    guide_poi("parking_" + code, "parking", code + " 주차장", pdf)
 for name, xy in [
     ("북1문", (278, 218)),
     ("북2문", (437, 215)),
@@ -312,7 +297,7 @@ layers = []
 
 
 def layer(kind, source, g):
-    polys = [p for p in parts(g, "Polygon") if p.area > 2]
+    polys = [p for p in parts(g, "Polygon") if p.area > (0.04 if kind == "paint" and source == "manual" else 2)]
     if polys:
         layers.append(
             dict(
@@ -349,12 +334,37 @@ for ident, title, poly in annexes:
                           center=coord(poly.centroid.coords[0]), footprint=footprint(poly),
                           height=5, heightSource="default", confidence="estimated", source="manual"))
 stadium.update(height=8.8)
-guide["plaza"] = guide["plaza"].difference(tennis_sector)
+parking_pavement, parking_marks, parking_boulevard, parking_centers = parking_layout(buildings)
+# Code/venue associations use the operator's parking guide. Historical
+# occupancy is attached independently, only for codes present in the CSV.
+parking_access = {
+    "P1A": ("남2문", "K-아트홀·예술극장 방면"), "P1B": ("동2문", "K-아트홀·예술극장 방면"),
+    "P2": ("동2문", "올림픽홀"), "P4": ("북2문", "올림픽수영장"),
+    "P5": ("북2문", "KSPO DOME"), "P6": ("남2문", "티켓링크 라이브 아레나"),
+    "P7": ("남2문", "우리금융아트홀"), "P8": ("남4문", "평화의광장 남측·그린존"),
+    "P9": ("서1문", "평화의광장 북측"), "P10": ("서2문", "올림픽회관·올림픽파크텔"),
+    "P11": ("동2문", "올림픽테니스경기장"), "south3": ("남3문", "소마미술관"),
+}
+related_parking = {
+    "P2": "올림픽홀 지하주차장", "P10": "올림픽파크텔 및 지하 1·2층 주차장",
+    "south3": "소마미술관 지하 1·2층 주차장",
+}
+for code, center in parking_centers.items():
+    gate, destination = parking_access[code]
+    name = "남3문 주차장" if code == "south3" else code + " 주차장"
+    poi("parking_" + code, "parking", name, center, "manual", "aligned",
+        aliases=[destination + " 주차장"])
+    pois[-1]["info"] = {"진입 방면": gate, "인근 시설": destination}
+    if code in related_parking:
+        pois[-1]["info"]["관련 주차장"] = related_parking[code]
+east_gate = next(p for p in pois if p["id"] == "gate_동2문")
+east_gate["info"] = {"이용 주차장": "P1B, P2, P3, 테니스장, 그래피티의 벽 주차장"}
+guide["plaza"] = guide["plaza"].difference(tennis_sector.union(parking_pavement))
 for k in ("grass", "plaza"):
     layer(k, "guide-map", guide[k])
 layer("plaza", "osm", unary_union(zones["plaza"]))
 layer("water", "osm", water)
-land, woods, mapped_trees, fixtures = mapped_details(features, boundary)
+land, woods, mapped_trees, fixtures = mapped_details(features, boundary, parking_pavement)
 for kind, areas in land.items():
     land[kind] = [unary_union(areas).difference(tennis_sector)]
     layer(kind, "osm", land[kind][0])
@@ -362,9 +372,14 @@ for kind, surface in tennis.items():
     layer(kind, "manual", surface.intersection(boundary))
     if kind in land:
         land[kind].append(surface)
+layer("road", "manual", parking_boulevard)
+layer("parking", "manual", parking_pavement)
+layer("paint", "manual", parking_marks)
+land["parking"].append(parking_pavement)
 # Decorative trees use a deterministic seed and stand clear of buildings, water and paths.
 exclude = [
     water.buffer(5),
+    parking_boulevard.buffer(1.5),
     *[LineString(line["points"]).buffer(line["width"] / 2 + 4) for line in lines],
     *[Polygon(b["footprint"][0]).buffer(5) for b in buildings],
 ]
@@ -494,7 +509,7 @@ for line in lines:
         )
         existing.append(pos)
 # Keep crowns back from the playing surfaces and paved circulation.
-clear_courts = tennis["court"].buffer(4).union(tennis["plaza"].buffer(2))
+clear_courts = tennis["court"].buffer(4).union(tennis["plaza"].buffer(2)).union(parking_pavement.buffer(1.8))
 trees = [p for p in trees if not clear_courts.contains(Point(p))]
 park = dict(
     version=1,

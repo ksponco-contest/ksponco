@@ -6,7 +6,7 @@ from shapely.geometry import LineString, Point, box
 from shapely.ops import unary_union
 
 
-def mapped_details(features, boundary):
+def mapped_details(features, boundary, traced_parking):
     groups = {k: [] for k in ("parking", "court", "paint")}
     woods = []
     trees = []
@@ -41,6 +41,10 @@ def mapped_details(features, boundary):
             continue
         area = g.intersection(boundary)
         if area.is_empty:
+            continue
+        # Retire a matched lot as one feature, including its old striping.
+        # Clipping the generic rows left triangular fragments outside the trace.
+        if parking and area.intersection(traced_parking).area > 0.05 * area.area:
             continue
         groups["parking" if parking else "court"].append(area)
         rect = list(g.minimum_rotated_rectangle.exterior.coords)

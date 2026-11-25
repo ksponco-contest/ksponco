@@ -77,7 +77,7 @@ export function FacilityInfo({
         </dl>
       </details>
       <dl>
-        {Object.entries(d?.info ?? {}).map(([k, v]) => (
+        {Object.entries({ ...p.info, ...d?.info }).map(([k, v]) => (
           <div className="dlrow" key={k}>
             <dt>{k}</dt>
             <dd>

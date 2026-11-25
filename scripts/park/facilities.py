@@ -25,7 +25,7 @@ def attach_csv(pois):
         name = p["name"]["ko"]
         info = {}
         matches = []
-        if p["kind"] == "parking":
+        if p["kind"] == "parking" and p["id"].removeprefix("parking_") in latest:
             stamp, level = latest[p["id"].removeprefix("parking_")]
             info["최근 기록"] = stamp + " · " + level
         lawn = lawns.get("88마당" if name == "88잔디마당" else name)
@@ -53,8 +53,8 @@ def attach_csv(pois):
                 "faq": matches[:5],
             }
     mapped = {p["id"][8:] for p in pois if p["kind"] == "parking"}
-    assert mapped == set(latest), (mapped, set(latest))
-    print("CSV parking 1:1", sorted(mapped))
+    assert set(latest) <= mapped, (mapped, set(latest))
+    print("CSV parking", sorted(latest))
     return {
         "details": details,
         "lawnRestriction": lawns["잔디통제시기"]["개방내용"],
