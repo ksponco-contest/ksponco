@@ -14,7 +14,7 @@
   --muted: #6b7684;
   --line: #e5e8eb;
   --accent: #3182f6;
-  --side: 380px;
+  --side: 350px;
   --header: 64px;
 }
 * {
@@ -380,7 +380,7 @@ summary {
 }
 .layerTools,
 .controls,
-.collapse,
+.sidebarToggle,
 .layerMenu,
 .layerNote {
   background: white;
@@ -448,7 +448,7 @@ summary {
   padding: 3px;
 }
 .controls button,
-.collapse {
+.sidebarToggle {
   justify-content: center;
   width: 39px;
   height: 39px;
@@ -456,7 +456,7 @@ summary {
 .controls svg {
   width: 18px;
 }
-.collapse {
+.sidebarToggle {
   display: grid;
   place-items: center;
   position: absolute;
@@ -807,8 +807,10 @@ footer {
   .layerTools button {
     padding: 7px 9px;
   }
-  .collapse {
-    display: none;
+  .sidebarToggle {
+    display: grid;
+    top: 155px;
+    left: 10px;
   }
   .controls {
     bottom: calc(var(--sheet) + 14px);
@@ -852,6 +854,8 @@ footer {
 .contextScroll dl:empty {
   display: none;
 }
+
+.collapsed .controls { bottom: 36px; }
 
 .lineBadge {
   display: inline-grid;

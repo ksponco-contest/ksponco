@@ -266,7 +266,7 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
               보행 시점
             </button>
           </header>
-          <aside className="context" aria-label="공원 방문 정보">
+          <aside id="visitor-sidebar" className="context" aria-label="공원 방문 정보">
             <button
               className="handle"
               aria-label="정보 패널 높이 변경"
@@ -302,7 +302,10 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
             </div>
           </aside>
           <button
-            className="collapse"
+            className="sidebarToggle"
+            title={collapsed ? "사이드바 열기" : "사이드바 닫기"}
+            aria-controls="visitor-sidebar"
+            aria-expanded={!collapsed}
             aria-label={collapsed ? "정보 패널 열기" : "정보 패널 접기"}
             onClick={() => collapse(!collapsed)}
           >

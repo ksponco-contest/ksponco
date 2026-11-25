@@ -68,7 +68,7 @@ export function Camera({ park }: { park: ParkData }) {
         }),
       ) * 1.06;
     c.maxDistance = distance;
-    c.mouseButtons.right = 0;
+    c.mouseButtons.right = CameraControlsImpl.ACTION.SCREEN_PAN;
     c.touches.three = 0;
     c.touches.two = CameraControlsImpl.ACTION.TOUCH_DOLLY;
     if (command.kind === "home") {
@@ -201,7 +201,7 @@ export function Labels({ park }: { park: ParkData }) {
         continue;
       boxes.push({ x, y, w });
       list.push(p);
-      if (list.length >= (camera.position.y > 650 ? 5 : 12)) break;
+      if (list.length >= (camera.position.y > 650 ? 8 : 14)) break;
     }
     const key = list.map((p) => p.id).join("|");
     if (key !== last.current) {
