@@ -1,6 +1,7 @@
 """Run with Blender --background --factory-startup --python scripts/park/model-venues.py."""
 
 import json
+import sys
 from math import atan2, cos, sin, sqrt, tau
 from pathlib import Path
 
@@ -96,6 +97,8 @@ for building in park["buildings"]:
     if not building.get("modelUrl"):
         continue
     key = Path(building["modelUrl"]).stem
+    if "--" in sys.argv and key not in sys.argv[sys.argv.index("--") + 1:]:
+        continue
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete()
     cx, cz = building["center"]
@@ -183,7 +186,7 @@ for building in park["buildings"]:
                     ],
                     "be9168",
                 )
-    else:
+    elif key != "kspodome":
         rings = profiles[key]
         roofs = {
             "kspodome": ("c6cac9", "aeb8bb"),
@@ -301,7 +304,7 @@ for building in park["buildings"]:
             nxt = offsets[(k + 1) % sides]
             quad([a + off, a + nxt, b + nxt, b + off], tint)
 
-    if key in ("kspodome", "handball", "art", "hall", "swimming"):
+    if key in ("handball", "art", "hall", "swimming"):
         for i, p in enumerate(outline):
             q = outline[(i + 1) % len(outline)]
             span = (q - p).length
@@ -377,6 +380,98 @@ for building in park["buildings"]:
                         "c6c6bd",
                     )
 
+    if key == "kspodome":
+        rx = max(abs(p.dot(axis)) for p in outline)
+        ry = max(abs(p.dot(cross)) for p in outline)
+
+        def shell(angle, radius, level):
+            return Vector(point(rx * radius * cos(angle), ry * radius * sin(angle), height * level))
+
+        # Orient the signed entrance toward the southern approach. The outer bays
+        # are straight chords; the inner membrane creases turn toward the hub.
+        bays = 16
+        step = tau / bays
+        start = -tau / 4 - theta - step / 2
+        screen_faces = []
+        text_material = bpy.data.materials.new("Enamel lettering")
+        text_material.use_nodes = True
+        text_material.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value = paint("143875")
+
+        def lettering(body, position, angle, size, font=None):
+            bpy.ops.object.text_add(location=position, rotation=(tau / 4, 0, angle))
+            obj = bpy.context.object
+            obj.data.body = body
+            obj.data.size = size
+            obj.data.align_x = "CENTER"
+            obj.data.extrude = 0.036
+            obj.data.shear = 0.13
+            if font:
+                obj.data.font = font
+            obj.data.materials.append(text_material)
+            bpy.ops.object.convert(target="MESH")
+
+        for bay in range(bays):
+            a = start + step * bay
+            b = a + step
+            left, right = shell(a, 1.015, .71), shell(b, 1.015, .71)
+            foot = shell(b, .975, .018)
+            inner, end = shell(a, .78, .82), shell(b, .78, .82)
+            fold, next_fold = shell(a+.13, .31, .945), shell(b+.13, .31, .945)
+            hub, next_hub = shell(a, .021, 1), shell(b, .021, 1)
+            quad([hub, fold, next_fold], "d8dad7")
+            quad([hub, next_fold, next_hub], "dddeda")
+            quad([fold, inner, end], "d8d9d5")
+            quad([fold, end, next_fold], "d4d6d3")
+            quad([shell(a, 0, 1.012), hub, next_hub], "b9bdbb")
+            for i in range(1, 7):
+                t = i/7
+                beam(inner.lerp(end,t), fold.lerp(next_fold,t), .035, "b8bcb9", 4)
+            beam(inner,fold,.22,"a6aba9")
+            for p, q, r in [(inner,fold,.12),(fold,hub,.14),(hub,next_hub,.10),
+                            (left,right,.36),(left,inner,.34),(left,foot,.42),(right,foot,.36)]:
+                beam(p,q,r,"e7e7e3")
+            # Layered space frame with radial rafters, transverse chords and X webs.
+            for j in range(8):
+                lo, hi = j/8, (j+1)/8
+                outer = left.lerp(right,lo)
+                inward = inner.lerp(end,lo)
+                beam(outer,inward,.16,"e9e9e4")
+                for k in range(3):
+                    f, g = k/3, (k+1)/3
+                    p = outer.lerp(inward,f)
+                    q = left.lerp(right,hi).lerp(inner.lerp(end,hi),f)
+                    s = outer.lerp(inward,g)
+                    lower = p.lerp(q,.5).lerp(s,.34) - Vector((0,0,.95))
+                    beam(p,q,.12,"d3d4cf")
+                    beam(q,s,.09,"e1e1dc")
+                    beam(p,lower,.10,"b9bcb8")
+                    beam(lower,s,.10,"c9ccc8")
+            # Recessed stadium drum, deep horizontal louvres and glazed door bays.
+            for lo, hi, tint in [(0,.19,"385762"),(.19,.25,"434745"),(.25,.68,"353a3b")]:
+                quad([shell(a,.86,lo),shell(b,.86,lo),shell(b,.86,hi),shell(a,.86,hi)],tint)
+            for band in range(9):
+                z = .26 + band*.044
+                quad([shell(a,.86,z),shell(b,.86,z),shell(b,.88,z+.012),shell(a,.88,z+.012)],"90918c")
+            for j in range(9):
+                t = j/9
+                beam(shell(a,.866,0).lerp(shell(b,.866,0),t),
+                     shell(a,.866,.18).lerp(shell(b,.866,.18),t),.11,"afb1ac",4)
+            quad([shell(a,.87,.68),shell(b,.87,.68),end,inner],"646865")
+            for j in range(4):
+                t = (j+1)/5
+                beam(left.lerp(right,t),left.lerp(foot,t),.15,"d7d9d4")
+            screen_faces.append(len(faces))
+            quad([left,foot,right],"dcddd8")
+            if bay == 0:
+                tangent = (right-left).normalized()
+                angle = atan2(tangent.y,tangent.x)
+                normal = Vector((tangent.y,-tangent.x,0))
+                anchor = left.lerp(right,.64).lerp(foot,.24) + normal*.28
+                lettering("KSPO DOME", anchor, angle, 2.05)
+                font_path = Path("/System/Library/Fonts/AppleSDGothicNeo.ttc")
+                if font_path.exists():
+                    lettering("올림픽체조경기장", anchor + tangent*1.5 - Vector((0,0,.82)),
+                              angle,.74,bpy.data.fonts.load(str(font_path)))
     mesh = bpy.data.meshes.new(key)
     mesh.from_pydata(verts, [], faces)
     mesh.update()
@@ -405,6 +500,40 @@ for building in park["buildings"]:
     for poly, color in zip(mesh.polygons, colors):
         if color in glazing:
             poly.material_index = 1
+    if key == "kspodome":
+        # A repeating punched-metal sheet with alternating open inspection slots.
+        # Alpha masking retains parallax against the structural steel behind it.
+        tile = bpy.data.images.new("Perforated aluminium", width=128, height=128, alpha=True)
+        pixels = []
+        for y in range(128):
+            for x in range(128):
+                hole = ((x % 8)-3.5)**2 + ((y % 8)-3.5)**2 < 7
+                slot = (22 < (x - y // 3) % 128 < 61 and 32 < y < 58)
+                pixels.extend((.78,.79,.77,0 if hole or slot else 1))
+        tile.pixels[:] = pixels
+        tile.pack()
+        sheet = bpy.data.materials.new("Punched aluminium")
+        sheet.use_nodes = True
+        sheet.alpha_threshold = .5
+        tex = sheet.node_tree.nodes.new("ShaderNodeTexImage")
+        tex.image = tile
+        bsdf = sheet.node_tree.nodes.get("Principled BSDF")
+        sheet.node_tree.links.new(tex.outputs["Color"],bsdf.inputs["Base Color"])
+        cutout = sheet.node_tree.nodes.new("ShaderNodeMath")
+        cutout.operation = "GREATER_THAN"
+        cutout.inputs[1].default_value = .48
+        sheet.node_tree.links.new(tex.outputs["Alpha"],cutout.inputs[0])
+        sheet.node_tree.links.new(cutout.outputs[0],bsdf.inputs["Alpha"])
+        bsdf.inputs["Metallic"].default_value = .48
+        bsdf.inputs["Roughness"].default_value = .46
+        sheet.use_backface_culling = False
+        mesh.materials.append(sheet)
+        uv = mesh.uv_layers.new(name="Sheet repeat")
+        for index in screen_faces:
+            poly = mesh.polygons[index]
+            poly.material_index = 2
+            for loop, coord in zip(poly.loop_indices, [(0,6),(10,0),(10,6)]):
+                uv.data[loop].uv = coord
     bpy.ops.export_scene.gltf(
         filepath=str((destination / (key + ".glb")).resolve()),
         export_format="GLB",
