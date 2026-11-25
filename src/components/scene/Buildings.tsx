@@ -136,7 +136,8 @@ export function Buildings({ buildings }: { buildings: ParkBuilding[] }) {
       {overlay && active && (
         <mesh geometry={overlay} raycast={() => null}>
           <meshStandardMaterial
-            color="#c09b77"
+            vertexColors={active.id === "osm_relation_8679966"}
+            color={active.id === "osm_relation_8679966" ? "#ffecd7" : "#c09b77"}
             polygonOffset
             polygonOffsetFactor={-2}
           />

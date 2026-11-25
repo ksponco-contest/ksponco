@@ -18,6 +18,7 @@ const finishes = {
   path: ["#e4dccb", "pavers", 1.65],
   parking: ["#c3c1b9", "asphalt", 4],
   court: ["#6f9e89", "asphalt", 4],
+  playingSurface: ["#507597", "", 1],
   road: ["#bdbcb5", "asphalt", 4],
   footway: ["#efe8d8", "pavers", 1.65],
   paint: ["#f6f5ef", "", 1],

@@ -17,6 +17,7 @@ export type LayerKind =
   | "plaza"
   | "path"
   | "road"
+  | "playingSurface"
   | "court"
   | "parking"
   | "paint";

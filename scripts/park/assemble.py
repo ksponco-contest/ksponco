@@ -9,6 +9,7 @@ from guide import alignment, guide_surfaces
 from facilities import attach_csv
 from relief import bake
 from landscape import mapped_details
+from tennis import tennis_layout
 import math
 
 
@@ -341,13 +342,26 @@ guide["plaza"] = guide["plaza"].intersection(
         + [LineString(l["points"]).buffer(l["width"] / 2 + 5) for l in lines]
     )
 )
+stadium = next(b for b in buildings if b["id"] == "osm_relation_8679966")
+tennis_sector, tennis, annexes = tennis_layout(stadium["footprint"])
+for ident, title, poly in annexes:
+    buildings.append(dict(id="facility_" + ident, category="facility", name=dict(ko=title),
+                          center=coord(poly.centroid.coords[0]), footprint=footprint(poly),
+                          height=5, heightSource="default", confidence="estimated", source="manual"))
+stadium.update(height=8.8)
+guide["plaza"] = guide["plaza"].difference(tennis_sector)
 for k in ("grass", "plaza"):
     layer(k, "guide-map", guide[k])
 layer("plaza", "osm", unary_union(zones["plaza"]))
 layer("water", "osm", water)
 land, woods, mapped_trees, fixtures = mapped_details(features, boundary)
 for kind, areas in land.items():
-    layer(kind, "osm", unary_union(areas))
+    land[kind] = [unary_union(areas).difference(tennis_sector)]
+    layer(kind, "osm", land[kind][0])
+for kind, surface in tennis.items():
+    layer(kind, "manual", surface.intersection(boundary))
+    if kind in land:
+        land[kind].append(surface)
 # Decorative trees use a deterministic seed and stand clear of buildings, water and paths.
 exclude = [
     water.buffer(5),
@@ -392,7 +406,7 @@ canopy = (
 )
 a, b, c, d = boundary.bounds
 rng = random.Random(88)
-trees = [coord(p) for p in mapped_trees]
+trees = [coord(p) for p in mapped_trees if not tennis_sector.covers(Point(p)) or not paved.covers(Point(p))]
 occupied = {(round(x / 6), round(z / 6)) for x, z in trees}
 step = 7.5
 gz = b
@@ -479,6 +493,9 @@ for line in lines:
             )
         )
         existing.append(pos)
+# Keep crowns back from the playing surfaces and paved circulation.
+clear_courts = tennis["court"].buffer(4).union(tennis["plaza"].buffer(2))
+trees = [p for p in trees if not clear_courts.contains(Point(p))]
 park = dict(
     version=1,
     origin=raw["origin"],

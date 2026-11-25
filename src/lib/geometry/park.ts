@@ -24,7 +24,53 @@ const tones = {
   other: ["#cdc8bb", "#e4e0d6"],
 } as const;
 const FOOTING = 2;
+// Match each exterior corner to its corresponding corner on the court side.
+function tennisStands(b: ParkBuilding) {
+  const outer = b.footprint[0].slice(0, -1);
+  const inside = b.footprint[1].slice(0, -1);
+  const inner = outer.map(([x, z]) => inside.reduce((best, p) =>
+    Math.hypot(p[0]-x,p[1]-z) < Math.hypot(best[0]-x,best[1]-z) ? p : best));
+  const floor = getElevation(...b.center);
+  const positions: number[] = [], colors: number[] = [];
+  const color = new Color();
+  for (let side = 0; side < outer.length; side++) {
+    const next = (side + 1) % outer.length;
+    function point(u: number, depth: number, h: number) {
+      const interpolate = (axis: number) =>
+        (inner[side][axis]*(1-u) + inner[next][axis]*u)*(1-depth) +
+        (outer[side][axis]*(1-u) + outer[next][axis]*u)*depth;
+      return [interpolate(0), floor+h, interpolate(1)];
+    }
+    function quad(a: number[], b: number[], c: number[], d: number[], tint: string) {
+      color.set(tint);
+      for (const vertex of [a,c,b,a,d,c]) {
+        positions.push(...vertex);
+        colors.push(color.r,color.g,color.b);
+      }
+    }
+    const blocks = Math.max(1, Math.round(Math.hypot(outer[side][0]-outer[next][0],outer[side][1]-outer[next][1])/14));
+    for (let row = 0; row < 18; row++) {
+      const near = row/18, far = (row+1)/18, h = 0.8 + row*.47;
+      for (let block = 0; block < blocks; block++) {
+        const lo = block/blocks, aisle = (block+.09)/blocks, hi = (block+1)/blocks;
+        for (const [u,v,stair] of [[lo,aisle,1],[aisle,hi,0]]) {
+          quad(point(u,near,h),point(v,near,h),point(v,far,h),point(u,far,h),
+            stair || row === 6 || row === 12 ? "#c3c3b9" : row < 4 ? "#829d96" : "#a2aea9");
+          quad(point(u,near,h-.47),point(v,near,h-.47),point(v,near,h),point(u,near,h),
+            stair ? "#aeafa8" : "#6c8181");
+        }
+      }
+    }
+    quad(point(0,1,-2),point(0,1,8.79),point(1,1,8.79),point(1,1,-2),"#b4b7b4");
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position",new Float32BufferAttribute(positions,3));
+  geometry.setAttribute("color",new Float32BufferAttribute(colors,3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
 export function building(b: ParkBuilding) {
+  if (b.id === "osm_relation_8679966") return tennisStands(b);
   const g = new ExtrudeGeometry(shape(b.footprint), {
     depth: b.height + FOOTING,
     bevelEnabled: false,
@@ -48,6 +94,8 @@ export function building(b: ParkBuilding) {
     }
     colors.set([c.r, c.g, c.b], i * 3);
   }
+  // The building batch uses vertex colours and shares its attributes with the stands.
+  g.deleteAttribute("uv");
   g.setAttribute("color", new Float32BufferAttribute(colors, 3));
   return g;
 }
