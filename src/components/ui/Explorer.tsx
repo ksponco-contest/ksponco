@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import {
   Compass,
+  Home,
   Footprints,
   Layers3,
   LocateFixed,
@@ -17,15 +18,14 @@ import {
   AudioLines,
   SquareParking,
   Ticket,
-  ChevronDown,
 } from "lucide-react";
-import * as Toggle from "@radix-ui/react-toggle";
+import { SideNavigation, SidePanel } from "@seed-design/react";
 import { WalkPanel } from "./WalkPanel";
 import { Input } from "./Input";
 import { VisitPanel, type Mode } from "@/features/visit/Panel";
 import { subscribeFeeds, useVisit } from "@/features/visit/client";
 import { buildingPoi } from "@/lib/geo/facility";
-import { usePark, layerNames } from "@/stores/parkStore";
+import { usePark } from "@/stores/parkStore";
 import { InteriorBar } from "./InteriorControls";
 import type { ParkData, FacilityData } from "@/types/park";
 const Scene = memo(
@@ -36,7 +36,7 @@ const Scene = memo(
 );
 function Controls({ home }: { home: () => void }) {
   return (
-    <div className="controls">
+    <div className="controls" role="group" aria-label="지도 조작">
       <button
         aria-label="북쪽 정렬"
         onClick={() => usePark.getState().command({ kind: "north" })}
@@ -61,85 +61,14 @@ function Controls({ home }: { home: () => void }) {
     </div>
   );
 }
-function LayerBar() {
-  const [open, setOpen] = useState(false),
-    ref = useRef<HTMLDivElement>(null),
-    layers = usePark((s) => s.layers),
-    crowd = useVisit((s) => s.data.crowd);
-  useEffect(() => {
-    if (!open) return;
-    const outside = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    window.addEventListener("pointerdown", outside);
-    window.addEventListener("keydown", escape);
-    return () => {
-      window.removeEventListener("pointerdown", outside);
-      window.removeEventListener("keydown", escape);
-    };
-  }, [open]);
-  return (
-    <div className="layerBar" ref={ref}>
-      <div className="layerTools">
-        {(
-          [
-            ["events", Ticket],
-            ["parking", SquareParking],
-            ["crowd", AudioLines],
-          ] as const
-        ).map(([k, Icon]) => (
-          <Toggle.Root
-            key={k}
-            pressed={layers[k]}
-            aria-label={layerNames[k] + " 레이어"}
-            onPressedChange={() => usePark.getState().toggle(k)}
-          >
-            <Icon size={16} />
-            {layerNames[k]}
-          </Toggle.Root>
-        ))}
-        <button
-          className="layerButton"
-          aria-label="지도 레이어"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-        >
-          <Layers3 size={17} />
-          <ChevronDown size={12} />
-        </button>
-      </div>
-      {open && (
-        <div className="layerMenu">
-          <div className="sectionHead">
-            <h3>지도 레이어</h3>
-            <button aria-label="레이어 닫기" onClick={() => setOpen(false)}>
-              <X size={16} />
-            </button>
-          </div>
-          {(Object.keys(layerNames) as (keyof typeof layerNames)[]).map((k) => (
-            <Toggle.Root
-              key={k}
-              className="toggle"
-              pressed={layers[k]}
-              onPressedChange={() => usePark.getState().toggle(k)}
-            >
-              {layerNames[k]}
-              <i />
-            </Toggle.Root>
-          ))}
-        </div>
-      )}
-      {!open && layers.crowd && !crowd?.items.length && (
-        <div className="layerNote" role="status">
-          {crowd?.message ?? "구역별 정보 확인 중…"}
-        </div>
-      )}
-    </div>
-  );
-}
+const destinations = [
+  ["탐색", Home],
+  ["공연", Ticket],
+  ["주차", SquareParking],
+  ["혼잡도", AudioLines],
+  ["레이어", Layers3],
+] as const;
+
 function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
   const view = usePark((s) => s.view),
     interior = usePark((s) => s.interior),
@@ -149,7 +78,10 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
     [collapsed, collapse] = useState(false);
   const y = useRef(0),
     input = useRef<HTMLInputElement>(null),
-    scroll = useRef<HTMLDivElement>(null);
+    scroll = useRef<HTMLDivElement>(null),
+    listScroll = useRef(0),
+    openButton = useRef<HTMLButtonElement>(null),
+    closeButton = useRef<HTMLButtonElement>(null);
   const pois = useMemo(
     () => [
       ...park.pois,
@@ -172,11 +104,18 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
       usePark.subscribe((s, old) => {
         if (s.selectedId !== old.selectedId || s.eventId !== old.eventId) {
           if (s.selectedId || s.eventId) {
+            if (!old.selectedId && !old.eventId) {
+              listScroll.current = scroll.current?.scrollTop ?? 0;
+            }
             collapse(false);
             setSheet(1);
             input.current?.blur();
+            scroll.current?.scrollTo(0, 0);
+          } else {
+            requestAnimationFrame(() =>
+              scroll.current?.scrollTo(0, listScroll.current),
+            );
           }
-          scroll.current?.scrollTo(0, 0);
         }
       }),
     [],
@@ -184,6 +123,7 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
   function changeMode(m: Mode) {
     setMode(m);
     setQuery("");
+    listScroll.current = 0;
     usePark.getState().select(null);
     collapse(false);
     setSheet((v) => Math.max(1, v));
@@ -230,110 +170,153 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
       {view !== "map" ? (
         <WalkPanel park={park} view={view} />
       ) : (
-        <>
-          <header className="global">
-            <button
-              className="brand"
-              onClick={() => {
-                changeMode("탐색");
-                home();
-              }}
-            >
-              <Image
-                className="brandIcon"
-                src="/icons/olympic-park.avif"
-                width={40}
-                height={40}
-                alt=""
-                loading="eager"
-              />
-              올림픽공원
-            </button>
-            <nav aria-label="탐색 모드">
-              {(["탐색", "공연", "혼잡도"] as const).map((m) => (
-                <button
-                  key={m}
-                  aria-current={mode === m ? "page" : undefined}
-                  onClick={() => changeMode(m)}
-                >
-                  {m}
-                </button>
-              ))}
-            </nav>
-            <button
-              className="walkLaunch"
-              onClick={() => {
-                const p = pois.find(
-                  (q) => q.id === usePark.getState().selectedId,
-                );
-                usePark.getState().changeView("walk", p?.position);
-              }}
-            >
-              <Footprints size={16} />
-              보행 시점
-            </button>
-          </header>
-          <aside id="visitor-sidebar" className="context" aria-label="공원 방문 정보">
-            <button
-              className="handle"
-              aria-label="정보 패널 높이 변경"
-              onPointerDown={(e) => {
-                y.current = e.clientY;
-                e.currentTarget.setPointerCapture(e.pointerId);
-              }}
-              onPointerUp={(e) => {
-                const delta = e.clientY - y.current;
-                setSheet((s) =>
-                  Math.abs(delta) < 15
-                    ? (s + 1) % 3
-                    : Math.max(0, Math.min(2, s + (delta < 0 ? 1 : -1))),
-                );
-              }}
-              onClick={(e) => {
-                if (e.detail === 0) setSheet((s) => (s + 1) % 3);
-              }}
-            >
-              <i />
-            </button>
-            <div className="searchDock">{search}</div>
-            <div ref={scroll} className="contextScroll">
-              <VisitPanel
-                mode={mode}
-                changeMode={changeMode}
-                park={park}
-                facilities={data}
-                pois={pois}
-                query={query}
-                clear={() => changeMode("탐색")}
-              />
-            </div>
-          </aside>
+        <aside className="context" aria-label="공원 방문 정보" data-seed>
           <button
-            className="sidebarToggle"
-            title={collapsed ? "사이드바 열기" : "사이드바 닫기"}
+            className="handle"
+            type="button"
+            aria-label="정보 패널 높이 변경"
+            aria-expanded={sheet !== 0}
             aria-controls="visitor-sidebar"
-            aria-expanded={!collapsed}
-            aria-label={collapsed ? "정보 패널 열기" : "정보 패널 접기"}
-            onClick={() => collapse(!collapsed)}
+            onPointerDown={(e) => {
+              y.current = e.clientY;
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerUp={(e) => {
+              const delta = e.clientY - y.current;
+              setSheet((s) =>
+                Math.abs(delta) < 15
+                  ? (s + 1) % 3
+                  : Math.max(0, Math.min(2, s + (delta < 0 ? 1 : -1))),
+              );
+            }}
+            onClick={(e) => {
+              if (e.detail === 0) setSheet((s) => (s + 1) % 3);
+            }}
           >
-            {collapsed ? (
-              <PanelLeftOpen size={17} />
-            ) : (
-              <PanelLeftClose size={17} />
-            )}
+            <span aria-hidden="true" />
           </button>
-          {interior ? (
-            <InteriorBar
-              id={interior}
-              name={pois.find((p) => p.id === interior)?.name.ko ?? "공연장"}
-            />
-          ) : (
-            <>
-              <LayerBar />
-              <Controls home={home} />
-            </>
-          )}
-        </>
+          <SideNavigation.Provider collapsed={false}>
+            <SideNavigation.Root className="sidebarNav" aria-label="공원 메뉴">
+              <SideNavigation.Header className="sidebarBrand">
+                <button
+                  type="button"
+                  aria-label="올림픽공원 처음으로"
+                  onClick={() => {
+                    changeMode("탐색");
+                    home();
+                  }}
+                >
+                  <Image
+                    src="/icons/olympic-park.avif"
+                    width={34}
+                    height={34}
+                    alt=""
+                    loading="eager"
+                  />
+                </button>
+              </SideNavigation.Header>
+              <SideNavigation.Content className="sidebarMenu">
+                <SideNavigation.Group className="sidebarDestinations">
+                  {destinations.map(([item, Icon]) => (
+                    <SideNavigation.Item
+                      key={item}
+                      current={mode === item}
+                      aria-current={mode === item ? "page" : undefined}
+                      aria-controls="visitor-sidebar"
+                      onClick={() => changeMode(item)}
+                    >
+                      <SideNavigation.ItemPrefixIcon svg={<Icon />} />
+                      <SideNavigation.ItemLabel>{item}</SideNavigation.ItemLabel>
+                    </SideNavigation.Item>
+                  ))}
+                </SideNavigation.Group>
+              </SideNavigation.Content>
+              {collapsed && (
+                <SideNavigation.Footer className="sidebarOpen">
+                  <button
+                    ref={openButton}
+                    className="sidebarToggle"
+                    type="button"
+                    title="정보 패널 열기"
+                    aria-label="정보 패널 열기"
+                    aria-controls="visitor-sidebar"
+                    aria-expanded={false}
+                    onClick={() => {
+                      collapse(false);
+                      requestAnimationFrame(() => closeButton.current?.focus());
+                    }}
+                  >
+                    <PanelLeftOpen size={18} />
+                  </button>
+                </SideNavigation.Footer>
+              )}
+            </SideNavigation.Root>
+          </SideNavigation.Provider>
+          <SidePanel.Root direction="left" modal={false} open>
+            <section
+              id="visitor-sidebar"
+              className="sidebarPanel"
+              aria-labelledby="park-sidebar-title"
+            >
+              <SidePanel.Header className="sidebarHead">
+                <SidePanel.Title asChild>
+                  <h1 id="park-sidebar-title">올림픽공원</h1>
+                </SidePanel.Title>
+                <button
+                  ref={closeButton}
+                  className="sidebarToggle"
+                  type="button"
+                  title="정보 패널 접기"
+                  aria-label="정보 패널 접기"
+                  aria-controls="visitor-sidebar"
+                  aria-expanded={true}
+                  onClick={() => {
+                    collapse(true);
+                    requestAnimationFrame(() => openButton.current?.focus());
+                  }}
+                >
+                  <PanelLeftClose size={18} />
+                </button>
+              </SidePanel.Header>
+              {!interior && <div className="searchDock">{search}</div>}
+              <SidePanel.Body ref={scroll} className="contextScroll">
+                {interior ? (
+                  <InteriorBar
+                    id={interior}
+                    name={pois.find((p) => p.id === interior)?.name.ko ?? "공연장"}
+                  />
+                ) : (
+                  <VisitPanel
+                    mode={mode}
+                    changeMode={changeMode}
+                    park={park}
+                    facilities={data}
+                    pois={pois}
+                    query={query}
+                    clear={() => changeMode("탐색")}
+                  />
+                )}
+              </SidePanel.Body>
+              {!interior && (
+                <SidePanel.Footer className="sidebarActions">
+                  <button
+                    className="walkLaunch"
+                    type="button"
+                    onClick={() => {
+                      const { selectedId, changeView } = usePark.getState();
+                      const selected = pois.find((p) => p.id === selectedId);
+                      changeView("walk", selected?.position);
+                    }}
+                  >
+                    <Footprints size={17} />
+                    보행 시점
+                  </button>
+                  <Controls home={home} />
+                </SidePanel.Footer>
+              )}
+            </section>
+          </SidePanel.Root>
+        </aside>
       )}
       <footer>
         <a href="https://www.openstreetmap.org/copyright">

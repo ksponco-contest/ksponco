@@ -53,10 +53,12 @@ try {
     await page.evaluate(() => {
       window.parkTestCanvas = document.querySelector("canvas");
     });
-    await page
-      .getByRole("navigation")
-      .getByRole("button", { name: "공연", exact: true })
-      .click();
+    const menu = (name) => page
+      .getByRole("navigation", { name: "공원 메뉴" })
+      .getByRole("button", { name, exact: true });
+    const layerSwitch = (name) => page.getByRole("switch", { name, exact: true });
+    const changeLayer = (label) => page.getByText(label, { exact: true }).click();
+    await menu("공연").click();
     await page.locator(".eventRow").first().click();
     await page.getByRole("link", { name: "공식 공연 안내" }).waitFor();
     await page.getByRole("button", { name: "도보 경로", exact: true }).click();
@@ -65,33 +67,24 @@ try {
       .locator(".routeInput")
       .getByText(/도보 .+분 예상/)
       .waitFor();
-    await page
-      .getByRole("button", { name: "주차 레이어", exact: true })
-      .click();
-    await page
-      .getByRole("navigation")
-      .getByRole("button", { name: "혼잡도", exact: true })
-      .click();
-    assert.equal(
-      await page
-        .getByRole("button", { name: "주차 레이어", exact: true })
-        .getAttribute("aria-pressed"),
-      "true",
-    );
+    await menu("주차").click();
     await page.getByRole("heading", { name: "주차 현황", exact: true }).waitFor();
-    await page
-      .getByRole("navigation")
-      .getByRole("button", { name: "탐색", exact: true })
-      .click();
+    await changeLayer("지도에 주차장 표시");
+    assert.equal(await layerSwitch("지도에 주차장 표시").isChecked(), true);
+    await menu("혼잡도").click();
+    await page.getByRole("heading", { name: "공원 구역", exact: true }).waitFor();
+    await menu("레이어").click();
+    assert.equal(await layerSwitch("주차").isChecked(), true);
+    await layerSwitch("주차").focus();
+    await page.keyboard.press("Space");
+    assert.equal(await layerSwitch("주차").isChecked(), false);
+    await menu("탐색").click();
     assert.equal(
       await page.evaluate(
         () => window.parkTestCanvas === document.querySelector("canvas"),
       ),
       true,
     );
-    await page
-      .getByRole("button", { name: "주차 레이어", exact: true })
-      .click();
     await page.getByRole("button", { name: "보행 시점" }).click();
     const marker = page.locator("#walk-position");
     await page.waitForFunction(() =>
@@ -159,14 +152,18 @@ try {
       await page.locator(".sheet-2").waitFor();
       await page.locator(".handle").click();
       await page.locator(".sheet-0").waitFor();
+      await menu("탐색").click();
+      await page.locator(".sheet-1").waitFor();
+    } else {
+      await page.getByRole("button", { name: "정보 패널 접기" }).click();
+      await page.getByRole("button", { name: "정보 패널 열기" }).click();
     }
     const panel = page.locator(".contextScroll");
     if (!mobile) {
-      await page.locator(".layerButton").click();
-      await page
-        .getByRole("button", { name: "시설 라벨", exact: true })
-        .click();
-      await page.getByRole("button", { name: "레이어 닫기" }).click();
+      await menu("레이어").click();
+      await changeLayer("시설 라벨");
+      assert.equal(await layerSwitch("시설 라벨").isChecked(), false);
+      await menu("탐색").click();
     }
     for (const name of [
       "KSPO DOME",
@@ -212,10 +209,9 @@ try {
     await page.getByPlaceholder("공연, 시설, 주차장 검색").fill("P1A");
     await panel.locator(".result").first().click();
     assert.doesNotMatch(await page.locator(".contextScroll").innerText(), /최근 기록/);
-    await page.locator(".layerButton").click();
-    const water = page.getByRole("button", { name: "수계", exact: true });
-    await water.click();
-    assert.equal(await water.getAttribute("aria-pressed"), "false");
+    await menu("레이어").click();
+    await changeLayer("수계");
+    assert.equal(await layerSwitch("수계").isChecked(), false);
     if (!mobile) {
       // Isolate the OSM layer stack in the same renderer to check the base scene.
       await page.route("**/data/park.json", async (route) => {

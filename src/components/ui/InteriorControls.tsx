@@ -25,7 +25,7 @@ export function InteriorButton({ p }: { p: Poi }) {
   );
 }
 
-/** 실내에 있는 동안 지도 위에 띄우는 좌석 선택 막대 */
+/** 실내에 있는 동안 사이드바에서 좌석을 선택한다. */
 export function InteriorBar({ id, name }: { id: string; name: string }) {
   const { active, progress } = useProgress();
   const seat = usePark((s) => s.seat);

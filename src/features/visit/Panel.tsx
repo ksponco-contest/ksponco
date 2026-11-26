@@ -23,6 +23,7 @@ import { usePark } from "@/stores/parkStore";
 
 import { FacilityInfo } from "@/components/ui/FacilityInfo";
 import { InteriorButton } from "@/components/ui/InteriorControls";
+import { LayerSwitch, MapLayers } from "@/components/ui/MapLayers";
 import type { ParkData, FacilityData, Poi, Vec2 } from "@/types/park";
 export const kinds = {
   venue: "공연장",
@@ -33,7 +34,7 @@ export const kinds = {
   lawn: "잔디마당",
   station: "지하철역",
 };
-export type Mode = "탐색" | "공연" | "혼잡도";
+export type Mode = "탐색" | "공연" | "주차" | "혼잡도" | "레이어";
 function Metadata({ feed, name }: { feed?: Feed; name: FeedName }) {
   if (!feed)
     return (
@@ -447,6 +448,7 @@ export function VisitPanel({
     return (
       <>
         <h2>공연 일정</h2>
+        <LayerSwitch layer="events" label="지도에 공연 표시" />
         <div className="segments">
           {["진행·예정", "지난 공연"].map((t, i) => (
             <button
@@ -464,60 +466,72 @@ export function VisitPanel({
       </>
     );
   }
-  if (mode === "혼잡도")
+  if (mode === "레이어") return <MapLayers />;
+  if (mode === "주차" || mode === "혼잡도") {
+    const parking = mode === "주차";
+    const key = parking ? "parking" : "crowd";
+    const f = data[key];
+    const remainingLots = parking
+      ? pois.filter(
+          (q) => q.kind === "parking" && !f?.items.some((e) => e.facilityId === q.id),
+        )
+      : [];
     return (
       <>
-        <h2>혼잡도</h2>
+        <h2>{parking ? "주차 현황" : "혼잡도"}</h2>
+        <LayerSwitch
+          layer={key}
+          label={parking ? "지도에 주차장 표시" : "지도에 혼잡도 표시"}
+        />
+        {parking && (
+          <section>
+            <h3>실시간 주차 집계</h3>
+            <ParkingSummary feed={data["parking-summary"]} />
+          </section>
+        )}
         <section>
-          <h3>주차 현황</h3>
-          <ParkingSummary feed={data["parking-summary"]} />
+          <h3>{parking ? "주차 구역" : "공원 구역"}</h3>
+          {f?.items.length ? (
+            f.items.map((e) => (
+              <button
+                className="observation row"
+                key={e.id}
+                onClick={() => {
+                  const q = pois.find((x) => x.id === e.facilityId);
+                  if (q) choose(q);
+                }}
+              >
+                <span>
+                  {e.title}
+                  <small>
+                    {e.observedAt && timestamp(e.observedAt)} ·{" "}
+                    {e.method === "estimated" ? "예측" : "관측"}
+                  </small>
+                </span>
+                <span>
+                  {f.state === "stale" ? "당시 " : ""}
+                  {e.value}
+                  {e.available !== undefined && (
+                    <small>주차 가능 {parkingNumber.format(e.available)}대</small>
+                  )}
+                  {e.capacity !== undefined && (
+                    <small>전체 {parkingNumber.format(e.capacity)}면</small>
+                  )}
+                </span>
+              </button>
+            ))
+          ) : (
+            <p>
+              {f?.message ??
+                (f ? "표시할 관측값이 없습니다." : "불러오는 중…")}
+            </p>
+          )}
+          {remainingLots.map(row)}
+          <Metadata name={key} feed={f} />
         </section>
-        {(["crowd", "parking"] as const).map((key) => {
-          const f = data[key];
-          return (
-            <section key={key}>
-              <h3>{key === "parking" ? "주차 구역" : "공원 구역"}</h3>
-              {f?.items.length ? (
-                f.items.map((e) => (
-                  <button
-                    className="observation row"
-                    key={e.id}
-                    onClick={() => {
-                      const q = pois.find((x) => x.id === e.facilityId);
-                      if (q) choose(q);
-                    }}
-                  >
-                    <span>
-                      {e.title}
-                      <small>
-                        {e.observedAt && timestamp(e.observedAt)} ·{" "}
-                        {e.method === "estimated" ? "예측" : "관측"}
-                      </small>
-                    </span>
-                    <span>
-                      {f.state === "stale" ? "당시 " : ""}
-                      {e.value}
-                      {e.available !== undefined && (
-                        <small>주차 가능 {parkingNumber.format(e.available)}대</small>
-                      )}
-                      {e.capacity !== undefined && (
-                        <small>전체 {parkingNumber.format(e.capacity)}면</small>
-                      )}
-                    </span>
-                  </button>
-                ))
-              ) : (
-                <p>
-                  {f?.message ??
-                    (f ? "표시할 관측값이 없습니다." : "불러오는 중…")}
-                </p>
-              )}
-              <Metadata name={key} feed={f} />
-            </section>
-          );
-        })}
       </>
     );
+  }
   return (
     <>
       <div className="today">
@@ -581,7 +595,7 @@ export function VisitPanel({
       <section>
         <div className="sectionHead">
           <h3>주차 현황</h3>
-          <button onClick={() => changeMode("혼잡도")}>
+          <button onClick={() => changeMode("주차")}>
             구역별 보기 <ChevronRight size={13} />
           </button>
         </div>

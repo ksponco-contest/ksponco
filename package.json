@@ -11,9 +11,10 @@
     "start": "next start"
   },
   "dependencies": {
-    "@radix-ui/react-toggle": "^1.2.1",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
+    "@seed-design/css": "3.4.0",
+    "@seed-design/react": "3.4.0",
     "lucide-react": "^1.78.0",
     "next": "^16.4.6",
     "react": "^19.3.1",
