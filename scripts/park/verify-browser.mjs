@@ -59,7 +59,7 @@ try {
     const layerSwitch = (name) => page.getByRole("switch", { name, exact: true });
     const changeLayer = (label) => page.getByText(label, { exact: true }).click();
     await menu("공연").click();
-    await page.locator(".eventRow").first().click();
+    await page.locator(".eventTrack").getByRole("button").first().click();
     await page.getByRole("link", { name: "공식 공연 안내" }).waitFor();
     await page.getByRole("button", { name: "도보 경로", exact: true }).click();
     await page.locator(".routeInput select").waitFor();
@@ -67,17 +67,15 @@ try {
       .locator(".routeInput")
       .getByText(/도보 .+분 예상/)
       .waitFor();
+    await page.getByRole("button", { name: "공연 상세 닫기" }).click();
     await menu("주차").click();
-    await page.getByRole("heading", { name: "주차 현황", exact: true }).waitFor();
-    await changeLayer("지도에 주차장 표시");
-    assert.equal(await layerSwitch("지도에 주차장 표시").isChecked(), true);
+    await page.locator(".modeSummary").waitFor();
     await menu("혼잡도").click();
-    await page.getByRole("heading", { name: "공원 구역", exact: true }).waitFor();
-    await menu("레이어").click();
-    assert.equal(await layerSwitch("주차").isChecked(), true);
-    await layerSwitch("주차").focus();
-    await page.keyboard.press("Space");
-    assert.equal(await layerSwitch("주차").isChecked(), false);
+    await page.locator(".legend").waitFor();
+    await page.getByRole("button", {name:"레이어",exact:true}).click();
+    assert.equal(await layerSwitch("혼잡도").isChecked(), true);
+    const rect = await page.locator("canvas").boundingBox();
+    assert.deepEqual(rect,{x:0,y:0,...page.viewportSize()});
     await menu("탐색").click();
     assert.equal(
       await page.evaluate(
@@ -86,6 +84,18 @@ try {
       true,
     );
     await page.getByRole("button", { name: "보행 시점" }).click();
+    const picker = page.getByRole("region", { name: "보행 출발 위치 선택 지도" });
+    await picker.waitFor();
+    await page.waitForTimeout(800);
+    await page.mouse.click(10, page.viewportSize().height * 0.25);
+    await page.getByText("공원 경계 안의 걸을 수 있는 곳에 핀을 놓아 주세요.").waitFor();
+    assert.equal(await page.locator("#walk-position").count(), 0);
+    const pickX = page.viewportSize().width * 0.55;
+    const pickY = page.viewportSize().height * 0.57;
+    await page.mouse.move(pickX - 24, pickY);
+    await page.mouse.down();
+    await page.mouse.move(pickX, pickY, { steps: 6 });
+    await page.mouse.up();
     const marker = page.locator("#walk-position");
     await page.waitForFunction(() =>
       document.querySelector("#walk-position")?.hasAttribute("transform"),
@@ -124,10 +134,10 @@ try {
     await page.getByRole("button", { name: "위치 변경" }).click();
     await page.waitForTimeout(700);
     const bounds = await page.locator("canvas").boundingBox();
-    await page.mouse.click(
-      bounds.x + bounds.width * 0.5,
-      bounds.y + bounds.height * 0.5,
-    );
+    const nextX = bounds.x + bounds.width * 0.55 + 8;
+    const nextY = bounds.y + bounds.height * 0.57 + 8;
+    if (mobile) await page.touchscreen.tap(nextX, nextY);
+    else await page.mouse.click(nextX, nextY);
     await marker.waitFor();
     await page.waitForFunction(() =>
       document.querySelector("#walk-position")?.hasAttribute("transform"),
@@ -147,20 +157,8 @@ try {
       });
       await page.getByRole("button", { name: "카메라 초기화" }).click();
     }
-    if (mobile) {
-      await page.locator(".handle").click();
-      await page.locator(".sheet-2").waitFor();
-      await page.locator(".handle").click();
-      await page.locator(".sheet-0").waitFor();
-      await menu("탐색").click();
-      await page.locator(".sheet-1").waitFor();
-    } else {
-      await page.getByRole("button", { name: "정보 패널 접기" }).click();
-      await page.getByRole("button", { name: "정보 패널 열기" }).click();
-    }
-    const panel = page.locator(".contextScroll");
     if (!mobile) {
-      await menu("레이어").click();
+      await page.getByRole("button",{name:"레이어",exact:true}).click();
       await changeLayer("시설 라벨");
       assert.equal(await layerSwitch("시설 라벨").isChecked(), false);
       await menu("탐색").click();
@@ -173,7 +171,7 @@ try {
       "88호수 수변무대",
     ]) {
       await page.getByPlaceholder("공연, 시설, 주차장 검색").fill(name);
-      await panel.locator(".result").first().click();
+      await page.locator(".searchResults .result").first().click();
       assert.equal(await page.locator(".contextScroll h2").textContent(), name);
       if (!mobile) {
         // After focusing, project the roof centre into the canvas. Click the
@@ -207,9 +205,9 @@ try {
       }
     }
     await page.getByPlaceholder("공연, 시설, 주차장 검색").fill("P1A");
-    await panel.locator(".result").first().click();
+    await page.locator(".searchResults .result").first().click();
     assert.doesNotMatch(await page.locator(".contextScroll").innerText(), /최근 기록/);
-    await menu("레이어").click();
+    await page.getByRole("button",{name:"레이어",exact:true}).click();
     await changeLayer("수계");
     assert.equal(await layerSwitch("수계").isChecked(), false);
     if (!mobile) {

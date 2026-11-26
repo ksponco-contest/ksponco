@@ -4,7 +4,6 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import {
   Compass,
-  Home,
   Footprints,
   Layers3,
   LocateFixed,
@@ -12,21 +11,22 @@ import {
   Minus,
   Plus,
   Search,
-  X,
-  PanelLeftClose,
-  PanelLeftOpen,
-  AudioLines,
-  SquareParking,
-  Ticket,
 } from "lucide-react";
-import { SideNavigation, SidePanel } from "@seed-design/react";
+import { MapLayers } from "./MapLayers";
 import { WalkPanel } from "./WalkPanel";
+import type { PickDeparture } from "../scene/WalkPickSurface";
 import { Input } from "./Input";
-import { VisitPanel, type Mode } from "@/features/visit/Panel";
+import {
+  VisitPanel,
+  EventDetail,
+  Metadata,
+  type Mode,
+} from "@/features/visit/Panel";
 import { subscribeFeeds, useVisit } from "@/features/visit/client";
 import { buildingPoi } from "@/lib/geo/facility";
 import { usePark } from "@/stores/parkStore";
 import { InteriorBar } from "./InteriorControls";
+import { ParkStatus } from "./ParkStatus";
 import type { ParkData, FacilityData } from "@/types/park";
 const Scene = memo(
   dynamic(() => import("../scene/ParkCanvas"), {
@@ -61,27 +61,18 @@ function Controls({ home }: { home: () => void }) {
     </div>
   );
 }
-const destinations = [
-  ["탐색", Home],
-  ["공연", Ticket],
-  ["주차", SquareParking],
-  ["혼잡도", AudioLines],
-  ["레이어", Layers3],
-] as const;
+const modes = ["탐색", "공연", "주차", "혼잡도"] as const;
+type Popup = "status" | "layers" | "facilities" | null;
 
 function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
-  const view = usePark((s) => s.view),
-    interior = usePark((s) => s.interior),
-    [mode, setMode] = useState<Mode>("탐색"),
-    [query, setQuery] = useState(""),
-    [sheet, setSheet] = useState(1),
-    [collapsed, collapse] = useState(false);
-  const y = useRef(0),
-    input = useRef<HTMLInputElement>(null),
-    scroll = useRef<HTMLDivElement>(null),
-    listScroll = useRef(0),
-    openButton = useRef<HTMLButtonElement>(null),
-    closeButton = useRef<HTMLButtonElement>(null);
+  const [mode, setMode] = useState<Mode>("탐색");
+  const [popup, setPopup] = useState<Popup>(null);
+  const [query, setQuery] = useState("");
+  const view = usePark((s) => s.view);
+  const selected = usePark((s) => s.selectedId);
+  const event = usePark((s) => s.eventId);
+  const interior = usePark((s) => s.interior);
+  const feeds = useVisit((s) => s.data);
   const pois = useMemo(
     () => [
       ...park.pois,
@@ -91,232 +82,240 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
     ],
     [park],
   );
+  const place = pois.find((p) => p.id === selected);
+  const shownEvent = feeds.events?.items.find((e) => e.id === event);
+  const detail = Boolean(selected || event || interior);
+  const parking = feeds["parking-summary"];
+  const count =
+    parking?.state === "live" ? parking.items[0]?.reportedCount : undefined;
+  const search = useRef<HTMLInputElement>(null);
+  const pickDeparture = useRef<PickDeparture | null>(null);
+  const walkButton = useRef<HTMLButtonElement>(null);
   useEffect(subscribeFeeds, []);
   useEffect(
     () =>
-      useVisit.subscribe((s, old) => {
-        if (s.route !== old.route && s.route.length > 1) setSheet(1);
-      }),
-    [],
-  );
-  useEffect(
-    () =>
       usePark.subscribe((s, old) => {
-        if (s.selectedId !== old.selectedId || s.eventId !== old.eventId) {
-          if (s.selectedId || s.eventId) {
-            if (!old.selectedId && !old.eventId) {
-              listScroll.current = scroll.current?.scrollTop ?? 0;
-            }
-            collapse(false);
-            setSheet(1);
-            input.current?.blur();
-            scroll.current?.scrollTo(0, 0);
-          } else {
-            requestAnimationFrame(() =>
-              scroll.current?.scrollTo(0, listScroll.current),
-            );
-          }
+        if (old.view === "pick" && s.view === "map")
+          requestAnimationFrame(() => walkButton.current?.focus());
+        if (
+          (s.selectedId || s.eventId) &&
+          (s.selectedId !== old.selectedId || s.eventId !== old.eventId)
+        ) {
+          setQuery("");
+          setPopup(null);
+          search.current?.blur();
         }
       }),
     [],
   );
-  function changeMode(m: Mode) {
-    setMode(m);
+  useEffect(() => {
+    const outside = (e: PointerEvent) => {
+      if (!(e.target instanceof Element)) return;
+      if (!e.target.closest(".popupAnchor")) setPopup(null);
+      if (!e.target.closest(".atlasSearch")) setQuery("");
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (view !== "map" || e.key !== "Escape") return;
+      if (query) {
+        setQuery("");
+        search.current?.focus();
+      } else if (popup) {
+        document
+          .querySelector<HTMLButtonElement>('[data-popup="' + popup + '"]')
+          ?.focus();
+        setPopup(null);
+      } else if (interior) usePark.getState().exit();
+      else usePark.getState().select(null);
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [view, query, popup, interior]);
+  function changeMode(next: Mode) {
+    const state = usePark.getState();
+    state.select(null);
     setQuery("");
-    listScroll.current = 0;
+    setPopup(null);
+    for (const [key, label] of [
+      ["events", "공연"],
+      ["parking", "주차"],
+      ["crowd", "혼잡도"],
+    ] as const)
+      if (state.layers[key] !== (next === label)) state.toggle(key);
+    setMode(next);
+  }
+  function toggle(next: Popup) {
+    setQuery("");
     usePark.getState().select(null);
-    collapse(false);
-    setSheet((v) => Math.max(1, v));
-    scroll.current?.scrollTo(0, 0);
+    setPopup(popup === next ? null : next);
   }
   function home() {
-    usePark.getState().select(null);
+    changeMode("탐색");
     usePark.getState().command({ kind: "home" });
   }
-  const search = (
-    <label className="search">
-      <Search size={18} />
-      <Input
-        aria-label="공연, 시설, 주차장 검색"
-        placeholder="공연, 시설, 주차장 검색"
-        ref={input}
-        value={query}
-        onChange={(e) => {
-          setQuery(e.target.value);
-          usePark.getState().select(null);
-          setSheet(2);
-          collapse(false);
-        }}
-      />
-      {query && (
-        <button aria-label="검색 지우기" onClick={() => setQuery("")}>
-          <X size={15} />
-        </button>
-      )}
-    </label>
+  const panel = (q = "", listOnly = false) => (
+    <VisitPanel
+      listOnly={listOnly}
+      mode={mode}
+      park={park}
+      facilities={data}
+      pois={pois}
+      query={q}
+    />
   );
   return (
-    <main
-      className={
-        "view-" +
-        view +
-        (interior ? " inside" : "") +
-        (collapsed ? " collapsed" : "") +
-        " sheet-" +
-        sheet
-      }
-    >
-      <Scene park={park} />
+    <main className={"atlas view-" + view}>
+      <Scene park={park} pickDeparture={pickDeparture} />
       {view !== "map" ? (
-        <WalkPanel park={park} view={view} />
+        <WalkPanel park={park} view={view} pickDeparture={pickDeparture} />
       ) : (
-        <aside className="context" aria-label="공원 방문 정보" data-seed>
-          <button
-            className="handle"
-            type="button"
-            aria-label="정보 패널 높이 변경"
-            aria-expanded={sheet !== 0}
-            aria-controls="visitor-sidebar"
-            onPointerDown={(e) => {
-              y.current = e.clientY;
-              e.currentTarget.setPointerCapture(e.pointerId);
-            }}
-            onPointerUp={(e) => {
-              const delta = e.clientY - y.current;
-              setSheet((s) =>
-                Math.abs(delta) < 15
-                  ? (s + 1) % 3
-                  : Math.max(0, Math.min(2, s + (delta < 0 ? 1 : -1))),
-              );
-            }}
-            onClick={(e) => {
-              if (e.detail === 0) setSheet((s) => (s + 1) % 3);
-            }}
-          >
-            <span aria-hidden="true" />
+        <>
+          <button className="atlasBrand glass" onClick={home}>
+            <Image
+              src="/icons/olympic-park.avif"
+              width={34}
+              height={34}
+              alt=""
+            />
+            올림픽공원
           </button>
-          <SideNavigation.Provider collapsed={false}>
-            <SideNavigation.Root className="sidebarNav" aria-label="공원 메뉴">
-              <SideNavigation.Header className="sidebarBrand">
-                <button
-                  type="button"
-                  aria-label="올림픽공원 처음으로"
-                  onClick={() => {
-                    changeMode("탐색");
-                    home();
-                  }}
-                >
-                  <Image
-                    src="/icons/olympic-park.avif"
-                    width={34}
-                    height={34}
-                    alt=""
-                    loading="eager"
-                  />
-                </button>
-              </SideNavigation.Header>
-              <SideNavigation.Content className="sidebarMenu">
-                <SideNavigation.Group className="sidebarDestinations">
-                  {destinations.map(([item, Icon]) => (
-                    <SideNavigation.Item
-                      key={item}
-                      current={mode === item}
-                      aria-current={mode === item ? "page" : undefined}
-                      aria-controls="visitor-sidebar"
-                      onClick={() => changeMode(item)}
-                    >
-                      <SideNavigation.ItemPrefixIcon svg={<Icon />} />
-                      <SideNavigation.ItemLabel>{item}</SideNavigation.ItemLabel>
-                    </SideNavigation.Item>
-                  ))}
-                </SideNavigation.Group>
-              </SideNavigation.Content>
-              {collapsed && (
-                <SideNavigation.Footer className="sidebarOpen">
-                  <button
-                    ref={openButton}
-                    className="sidebarToggle"
-                    type="button"
-                    title="정보 패널 열기"
-                    aria-label="정보 패널 열기"
-                    aria-controls="visitor-sidebar"
-                    aria-expanded={false}
-                    onClick={() => {
-                      collapse(false);
-                      requestAnimationFrame(() => closeButton.current?.focus());
-                    }}
-                  >
-                    <PanelLeftOpen size={18} />
-                  </button>
-                </SideNavigation.Footer>
-              )}
-            </SideNavigation.Root>
-          </SideNavigation.Provider>
-          <SidePanel.Root direction="left" modal={false} open>
+          <div className="atlasSearch">
+            <label className="glass searchField">
+              <Search size={18} />
+              <Input
+                ref={search}
+                aria-label="통합 검색"
+                placeholder="공연, 시설, 주차장 검색"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setPopup(null);
+                  usePark.getState().select(null);
+                }}
+              />
+            </label>
+            {query.trim() && panel(query)}
+          </div>
+          <ParkStatus
+            open={popup === "status"}
+            toggle={() => toggle("status")}
+            pois={pois}
+          />
+          {mode === "주차" && !detail && (
+            <>
+              <div className="modeSummary surface">
+                <strong>동2·남2·북2문 주차 집계</strong>
+                <b>
+                  {count === undefined
+                    ? parking
+                      ? "현재 집계 미제공"
+                      : "조회 중…"
+                    : count.toLocaleString() + "대"}
+                </b>
+                <small>실시간 잔여 면수 미제공</small>
+              </div>
+              <div className="feedCredit">
+                <Metadata name="parking-summary" feed={parking} />
+              </div>
+            </>
+          )}
+          {mode === "혼잡도" && !detail && (
+            <div className="legend surface">
+              <strong>구역 혼잡도</strong>
+              <span>
+                {feeds.crowd?.items.length
+                  ? "지도 라벨 · 구역별 관측 또는 예측"
+                  : feeds.crowd
+                    ? "현재 구역별 관측값 미제공"
+                    : "관측 정보 조회 중…"}
+              </span>
+            </div>
+          )}
+          {shownEvent && !interior ? (
+            <EventDetail
+              key={shownEvent.id}
+              event={shownEvent}
+              park={park}
+              pois={pois}
+              feed={feeds.events}
+            />
+          ) : detail ? (
             <section
-              id="visitor-sidebar"
-              className="sidebarPanel"
-              aria-labelledby="park-sidebar-title"
+              className="inspector contextScroll surface"
+              key={interior || event || selected}
             >
-              <SidePanel.Header className="sidebarHead">
-                <SidePanel.Title asChild>
-                  <h1 id="park-sidebar-title">올림픽공원</h1>
-                </SidePanel.Title>
-                <button
-                  ref={closeButton}
-                  className="sidebarToggle"
-                  type="button"
-                  title="정보 패널 접기"
-                  aria-label="정보 패널 접기"
-                  aria-controls="visitor-sidebar"
-                  aria-expanded={true}
-                  onClick={() => {
-                    collapse(true);
-                    requestAnimationFrame(() => openButton.current?.focus());
-                  }}
-                >
-                  <PanelLeftClose size={18} />
-                </button>
-              </SidePanel.Header>
-              {!interior && <div className="searchDock">{search}</div>}
-              <SidePanel.Body ref={scroll} className="contextScroll">
-                {interior ? (
-                  <InteriorBar
-                    id={interior}
-                    name={pois.find((p) => p.id === interior)?.name.ko ?? "공연장"}
-                  />
-                ) : (
-                  <VisitPanel
-                    mode={mode}
-                    changeMode={changeMode}
-                    park={park}
-                    facilities={data}
-                    pois={pois}
-                    query={query}
-                    clear={() => changeMode("탐색")}
-                  />
-                )}
-              </SidePanel.Body>
-              {!interior && (
-                <SidePanel.Footer className="sidebarActions">
-                  <button
-                    className="walkLaunch"
-                    type="button"
-                    onClick={() => {
-                      const { selectedId, changeView } = usePark.getState();
-                      const selected = pois.find((p) => p.id === selectedId);
-                      changeView("walk", selected?.position);
-                    }}
-                  >
-                    <Footprints size={17} />
-                    보행 시점
-                  </button>
-                  <Controls home={home} />
-                </SidePanel.Footer>
+              {interior ? (
+                <InteriorBar id={interior} name={place?.name.ko ?? "공연장"} />
+              ) : (
+                panel()
               )}
             </section>
-          </SidePanel.Root>
-        </aside>
+          ) : null}
+          {mode === "공연" && (
+            <section className="eventStrip" hidden={detail || Boolean(query)}>
+              {panel("", true)}
+            </section>
+          )}
+          <button
+            ref={walkButton}
+            className="atlasWalk glass"
+            aria-label="보행 시점"
+            onClick={() => usePark.getState().changeView("pick")}
+          >
+            <Footprints size={18} />
+            <span>보행 시점</span>
+          </button>
+          <nav className="atlasNav glass" aria-label="공원 메뉴">
+            <i
+              aria-hidden="true"
+              style={{
+                transform: "translateX(" + modes.indexOf(mode) * 100 + "%)",
+              }}
+            />
+            {modes.map((m) => (
+              <button
+                key={m}
+                aria-current={m === mode ? "page" : undefined}
+                data-popup={m === "탐색" ? "facilities" : undefined}
+                className={m === "탐색" ? "popupAnchor" : ""}
+                onClick={() => {
+                  if (m === "탐색" && mode === m && !detail)
+                    toggle("facilities");
+                  else changeMode(m);
+                }}
+              >
+                {m}
+              </button>
+            ))}
+          </nav>
+          {popup === "facilities" && (
+            <section className="inspector surface popupAnchor">
+              {panel()}
+            </section>
+          )}
+          <div className="atlasTools">
+            <Controls home={home} />
+            <div className="popupAnchor">
+              <button
+                className="glass layerTrigger"
+                data-popup="layers"
+                aria-expanded={popup === "layers"}
+                aria-label="레이어"
+                onClick={() => toggle("layers")}
+              >
+                <Layers3 size={18} />
+              </button>
+              {popup === "layers" && (
+                <section className="layerPop surface">
+                  <MapLayers />
+                </section>
+              )}
+            </div>
+          </div>
+        </>
       )}
       <footer>
         <a href="https://www.openstreetmap.org/copyright">

@@ -1,0 +1,799 @@
+.atlas {
+  --edge: clamp(16px, 2vw, 32px);
+  --dock: calc(24px + env(safe-area-inset-bottom));
+  --side: 0px;
+  --glass-bg: rgba(249, 251, 247, 0.85);
+  --rim: 1px solid rgba(255, 255, 255, 0.82);
+  --depth: inset 0 1px 0 #fff, inset 0 -1px 1px #27362b15, 0 2px 9px #14291a20;
+}
+.atlas .mapcanvas {
+  inset: 0;
+}
+.atlas .glass,
+.atlasTools .controls {
+  background: var(--glass-bg);
+  border: var(--rim);
+  box-shadow: var(--depth);
+  backdrop-filter: blur(9px) saturate(1.12);
+  border-radius: 15px;
+}
+.atlas .surface {
+  background: #fcfdfbf7;
+  color: #19281f;
+  border: 1px solid #cdd6cc;
+  border-radius: 14px;
+  box-shadow: 0 4px 18px #152b1b20;
+  padding: 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.atlasBrand,
+.atlasSearch,
+.atlasStatus,
+.atlasNav,
+.atlasWalk,
+.atlasTools,
+.inspector,
+.eventStrip,
+.modeSummary,
+.feedCredit,
+.legend {
+  position: absolute;
+  z-index: 12;
+}
+.atlasBrand,
+.atlasSearch,
+.atlasStatus {
+  top: calc(var(--edge) + env(safe-area-inset-top));
+}
+.atlasBrand,
+.atlasWalk,
+.legend,
+.inspector {
+  left: var(--edge);
+}
+.atlasBrand,
+.atlasWalk,
+.atlasStatus > button,
+.searchField,
+.layerTrigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 13px;
+}
+.atlasBrand {
+  font-size: 18px;
+  letter-spacing: -0.8px;
+  font-weight: 750;
+}
+.atlasSearch {
+  width: min(32vw, 365px);
+  left: 50%;
+  translate: -50% 0;
+  z-index: 16;
+}
+.searchField input {
+  width: 100%;
+  min-width: 0;
+  outline: 0;
+  background: transparent;
+}
+.searchField:focus-within {
+  outline: 2px solid #477054;
+}
+.atlas .searchResults {
+  margin-top: 7px;
+  max-height: 45dvh;
+}
+.atlasStatus {
+  right: var(--edge);
+  z-index: 15;
+}
+.atlasStatus > button {
+  margin-left: auto;
+  gap: 12px;
+  font-size: 13px;
+}
+.statusDate,
+.statusDateShort {
+  color: #47564d;
+}
+.statusDateShort {
+  display: none;
+}
+.statusTime {
+  font-size: 15px;
+  font-weight: 750;
+  color: #19281f;
+  font-variant-numeric: tabular-nums;
+}
+.statusWeather {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 12px;
+  border-left: 1px solid rgba(38, 80, 57, 0.16);
+  color: #47564d;
+}
+.statusWeather svg {
+  color: #c78a12;
+}
+.statusWeather[data-night] svg {
+  color: #5b6b8c;
+}
+.statusWeather b {
+  color: #19281f;
+  font-weight: 700;
+}
+.statusPop h2 {
+  font-size: 16px;
+  margin: 0 0 4px;
+}
+.statusPop .eventRow {
+  padding: 10px 0;
+}
+.statusPop,
+.layerPop {
+  position: absolute;
+  right: 0;
+  width: min(310px, 88vw);
+  max-height: 55dvh;
+}
+.statusPop {
+  top: calc(100% + 8px);
+}
+.statusPop p,
+.modeSummary small {
+  margin: 5px 0;
+}
+.statusPop p b {
+  float: right;
+}
+.statusPop h3 {
+  margin-top: 12px;
+}
+.atlas h2 {
+  font-size: 20px;
+  margin: 0 0 10px;
+}
+.atlasNav {
+  display: flex;
+  left: 50%;
+  translate: -50% 0;
+  bottom: var(--dock);
+  padding: 4px;
+  height: 52px;
+  width: min(320px, 44vw);
+}
+.atlasNav button {
+  flex: 1;
+  z-index: 1;
+  border-radius: 11px;
+  font-weight: 550;
+}
+.atlasNav button[aria-current] {
+  font-weight: 750;
+}
+.atlasNav i {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  bottom: 4px;
+  width: calc((100% - 8px) / 4);
+  background: #fffffff0;
+  border-radius: 11px;
+  box-shadow: 0 1px 4px #253d2926;
+}
+.atlasWalk,
+.atlasTools {
+  bottom: var(--dock);
+}
+.atlasWalk {
+  font-weight: 650;
+}
+.atlasTools {
+  right: var(--edge);
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+}
+.atlasTools .controls {
+  display: grid;
+  padding: 2px;
+}
+.atlasTools .controls button,
+.layerTrigger {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+.layerPop {
+  bottom: 0;
+  right: 56px;
+}
+.inspector,
+.legend,
+.feedCredit {
+  bottom: calc(var(--dock) + 62px);
+}
+.inspector {
+  width: min(336px, 88vw);
+  max-height: 42dvh;
+}
+.inspector .back {
+  margin: 0 0 10px;
+  min-height: 32px;
+}
+.atlas .inspector h2 {
+  margin-top: 6px;
+}
+.modeSummary {
+  top: calc(80px + env(safe-area-inset-top));
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+  font-size: 14px;
+}
+.modeSummary small {
+  width: 100%;
+  text-align: center;
+}
+.feedCredit {
+  left: var(--edge);
+  max-width: 75vw;
+  background: #fffffff0;
+  padding: 3px 8px;
+  border-radius: 5px;
+}
+.legend {
+  display: grid;
+  gap: 3px;
+  font-size: 13px;
+}
+.eventStrip {
+  bottom: calc(var(--dock) + 64px);
+  left: var(--edge);
+  right: calc(var(--edge) + 62px);
+  pointer-events: none;
+}
+.eventStrip button,
+.eventTrack,
+.eventStrip .notice,
+.eventStrip .meta {
+  pointer-events: auto;
+}
+.stripHead {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  width: max-content;
+  background: #fffffff0;
+  padding: 5px 10px;
+  border-radius: 8px;
+  margin-bottom: 6px;
+}
+.stripHead h2 {
+  font-size: 15px;
+  margin: 0;
+}
+.eventTrack {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.eventCards {
+  display: flex;
+  gap: 12px;
+  padding: 6px 2px 10px;
+}
+.eventStrip .notice,
+.eventStrip .meta {
+  width: min(370px, 100%);
+  background: #fcfdfb;
+}
+.eventTrack:empty {
+  display: none;
+}
+.atlas.view-map > footer {
+  bottom: 0;
+  max-width: 100%;
+  font-size: 9px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .atlasNav i {
+    transition: transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .atlas :is(.surface, .eventStrip) {
+    animation: atlas-enter 200ms ease-out;
+  }
+  .atlas button:active {
+    scale: 0.975;
+  }
+  @keyframes atlas-enter {
+    from {
+      opacity: 0;
+      transform: translateY(5px);
+    }
+  }
+}
+@media (max-width: 767px) {
+  .atlas {
+    --dock: calc(20px + env(safe-area-inset-bottom));
+    --edge: 12px;
+  }
+  .atlasBrand {
+    font-size: 16px;
+  }
+  .atlasSearch {
+    top: calc(65px + env(safe-area-inset-top));
+    width: calc(100% - 24px);
+  }
+  .atlasNav {
+    width: min(60vw, 300px);
+    height: 46px;
+  }
+  .atlasWalk span {
+    display: none;
+  }
+  .atlasStatus > button {
+    gap: 8px;
+    padding: 0 11px;
+  }
+  .statusDate,
+  .statusSky {
+    display: none;
+  }
+  .statusDateShort {
+    display: inline;
+  }
+  .statusWeather {
+    padding-left: 8px;
+  }
+  .atlasWalk {
+    width: 44px;
+    padding: 0;
+  }
+  .modeSummary {
+    top: calc(118px + env(safe-area-inset-top));
+    width: max-content;
+    max-width: 92vw;
+  }
+  .statusPop {
+    z-index: 1;
+  }
+  .atlasStatus:has(.statusPop) {
+    z-index: 17;
+  }
+  .inspector {
+    width: calc(100% - 80px);
+    max-height: 45dvh;
+  }
+  .atlas .eventStrip {
+    right: 66px;
+  }
+  .atlasTools .controls button {
+    height: 40px;
+  }
+}
+@media (pointer: coarse), (prefers-reduced-transparency: reduce) {
+  .atlas .glass,
+  .atlasTools .controls {
+    backdrop-filter: none;
+    background: #f7faf5f2;
+  }
+}
+@media (max-width: 767px) {
+  .layerPop {
+    bottom: 58px;
+    width: min(300px, calc(100vw - 84px));
+  }
+}
+
+/* ── 공연 카드: 포스터 색으로 물든 리퀴드 글래스 ───────────────────── */
+/* 틴트 조절값. 여기 숫자만 바꾸면 카드·상세 창에 함께 반영된다. */
+.atlas {
+  --tint: 238, 246, 240; /* 유리 색(R, G, B). 공원 녹색 기운의 흰색 */
+  --tint-ink: #173123; /* 유리 위 글자색 */
+  --card-glass: 0.22; /* 카드 유리 불투명도 (0 투명 ~ 1 불투명) */
+  --card-glass-hover: 0.72; /* 마우스를 올린 카드의 유리 불투명도 */
+  --card-blur: 18px; /* 카드 뒤 지도 흐림 정도 */
+  --detail-glass: 0.88; /* 공연 상세 창 유리 불투명도 */
+  --detail-blur: 24px; /* 상세 창 뒤 지도 흐림 정도 */
+  --poster-tint: 0.16; /* 카드 뒤 포스터 색 비침 (0 없음 ~ 1 진함) */
+  --poster-tint-detail: 0.1; /* 상세 창 뒤 포스터 색 비침 */
+  --poster-tint-blur: 30px; /* 포스터 색 번짐 정도 */
+  --poster-tint-saturate: 1.3; /* 포스터 색 채도 (1 원본) */
+  /* 보더 빔 밝기 배율 (1 = border-beam 기본값). 마우스를 올렸을 때만 켜진다. */
+  --beam-line: 14; /* 테두리 선 */
+  --beam-glow: 3.5; /* 안쪽 빛 */
+  --beam-bloom: 3; /* 번지는 빛 */
+}
+.eventCard {
+  position: relative;
+  isolation: isolate;
+  width: 250px;
+  height: 230px;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 12px;
+  padding: 14px;
+  text-align: left;
+  color: var(--tint-ink);
+  border-radius: 24px;
+  overflow: hidden;
+  background: rgba(var(--tint), var(--card-glass));
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 10px 28px rgba(20, 41, 26, 0.2);
+  backdrop-filter: blur(var(--card-blur)) saturate(1.7);
+  transition: box-shadow 260ms ease;
+}
+.eventCard:hover,
+.eventCard:focus-visible {
+  background-color: rgba(var(--tint), var(--card-glass-hover));
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 16px 34px rgba(20, 41, 26, 0.26);
+  outline: 0;
+}
+.posterTint {
+  z-index: -1;
+  object-fit: cover;
+  filter: blur(var(--poster-tint-blur)) saturate(var(--poster-tint-saturate));
+  opacity: var(--poster-tint);
+  scale: 1.35;
+  pointer-events: none;
+}
+.eventCardTop {
+  display: grid;
+  grid-template-columns: 78px 1fr;
+  gap: 12px;
+  align-items: start;
+}
+.eventCard .eventThumb {
+  width: 78px;
+  height: 104px;
+  border-radius: 12px;
+  box-shadow:
+    0 6px 14px rgba(20, 41, 26, 0.28),
+    0 0 0 1px rgba(255, 255, 255, 0.6);
+}
+.eventCardMeta {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding-top: 2px;
+}
+.eventCardMeta b,
+.eventStatus {
+  font-size: 12px;
+  font-weight: 750;
+  padding: 4px 9px;
+  border-radius: 999px;
+  color: #265039;
+  background: rgba(255, 255, 255, 0.7);
+  box-shadow: inset 0 0 0 1px rgba(38, 80, 57, 0.14);
+}
+:is(.eventCardMeta b, .eventStatus)[data-live] {
+  color: #fff;
+  background: #2f9d74;
+  box-shadow: 0 0 0 3px rgba(47, 157, 116, 0.22);
+}
+.eventCardMeta small {
+  margin: 0;
+  color: #3e5446;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.eventCard strong {
+  align-self: end;
+  font-size: 16px;
+  font-weight: 720;
+  line-height: 1.38;
+  letter-spacing: -0.3px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  word-break: keep-all;
+}
+.eventCardDate {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  color: #4b6252;
+  font-variant-numeric: tabular-nums;
+}
+/* No mask or filter here: either would stop the cards' backdrop blur from seeing the map. */
+.eventTrack {
+  padding: 0 2px;
+}
+.eventStrip .stripHead {
+  background: rgba(var(--tint), 0.82);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 12px;
+}
+
+/* ── 보더 빔: border-beam 패키지가 감싼 래퍼 ─────────────────────── */
+/* border-beam의 라이트 테마 기본값은 밝은 유리 위에서 거의 안 보여서,
+   패키지가 제공하는 배율 변수(--beam-*-opacity)로 키운다. */
+.eventBeam {
+  flex: 0 0 250px;
+  border-radius: 24px;
+  transition: translate 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --beam-stroke-opacity: var(--beam-line);
+  --beam-inner-opacity: var(--beam-glow);
+  --beam-bloom-opacity: var(--beam-bloom);
+}
+.eventDetailBeam {
+  --beam-stroke-opacity: var(--beam-line);
+  --beam-inner-opacity: var(--beam-glow);
+  --beam-bloom-opacity: var(--beam-bloom);
+}
+.eventBeam:is(:hover, :focus-within) {
+  translate: 0 -4px;
+}
+
+/* ── 공연 상세: 화면 가운데 ────────────────────────────────────── */
+.eventStage {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: calc(20px + env(safe-area-inset-top)) 16px
+    calc(20px + env(safe-area-inset-bottom));
+  background: rgba(16, 32, 22, 0.22);
+  backdrop-filter: blur(3px);
+}
+.eventDetailBeam {
+  width: min(800px, 100%);
+  border-radius: 28px;
+}
+.eventDetail {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
+  max-height: min(
+    660px,
+    calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom))
+  );
+  border-radius: 28px;
+  overflow: hidden;
+  color: var(--tint-ink);
+  background: rgba(var(--tint), var(--detail-glass));
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 30px 70px rgba(10, 26, 16, 0.35);
+  backdrop-filter: blur(var(--detail-blur)) saturate(1.6);
+}
+.eventDetail .posterTint {
+  opacity: var(--poster-tint-detail);
+}
+.eventDetailPoster {
+  display: grid;
+  place-items: center;
+  padding: 22px;
+  background: rgba(255, 255, 255, 0.22);
+  border-right: 1px solid rgba(255, 255, 255, 0.6);
+}
+.eventDetailPoster .eventPoster {
+  max-height: 100%;
+  border-radius: 14px;
+  box-shadow: 0 14px 32px rgba(20, 41, 26, 0.35);
+}
+.eventDetailBody {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 22px 26px 18px;
+}
+.eventDetailBody header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.eventClose {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(38, 80, 57, 0.12);
+}
+.atlas .eventDetail h2 {
+  font-size: 24px;
+  margin: 14px 0 8px;
+  word-break: keep-all;
+}
+.eventDetail .lead {
+  color: #3e5446;
+  font-weight: 600;
+}
+.eventDetail dl {
+  margin: 18px 0;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.55);
+}
+.eventDetail dt {
+  color: #5a6e60;
+}
+.eventActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.eventDetail .action {
+  background: #2f7d5c;
+  border-radius: 12px;
+}
+.eventDetail .action:hover {
+  background: #266a4d;
+}
+.eventDetail .secondaryAction,
+.eventDetail .secondaryAction:hover {
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--tint-ink);
+}
+.eventDetail .contextScroll section,
+.eventDetailBody section {
+  border-color: rgba(38, 80, 57, 0.12);
+}
+.eventLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 14px 0 4px;
+}
+.eventLinks :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 999px;
+  color: #265039;
+  background: rgba(255, 255, 255, 0.62);
+  box-shadow: inset 0 0 0 1px rgba(38, 80, 57, 0.12);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .eventStage {
+    animation: stage-in 220ms ease-out;
+  }
+  .eventDetail {
+    animation: detail-in 340ms cubic-bezier(0.2, 0.85, 0.25, 1.05);
+  }
+  @keyframes stage-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes detail-in {
+    from {
+      opacity: 0;
+      transform: translateY(14px) scale(0.96);
+    }
+  }
+}
+@media (max-width: 767px) {
+  .eventDetail {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .eventDetailPoster {
+    padding: 14px;
+    border-right: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.6);
+  }
+  .eventDetailPoster .eventPoster {
+    max-height: 26dvh;
+    width: auto;
+  }
+  .eventDetailBody {
+    padding: 16px 18px;
+  }
+}
+@media (pointer: coarse), (prefers-reduced-transparency: reduce) {
+  .eventCard,
+  .eventDetail {
+    backdrop-filter: none;
+  }
+  .eventCard {
+    background-color: rgba(var(--tint), 0.92);
+  }
+}
+
+.walkPickTarget {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  outline-offset: -3px;
+}
+.walkPickTarget:active {
+  cursor: grabbing;
+}
+.walkPickTarget:focus-visible {
+  outline: 2px solid #156a48;
+}
+.walkPickPin {
+  position: absolute;
+  left: 55%;
+  top: 57%;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, calc(-100% - 7px));
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #405c50;
+  color: white;
+  box-shadow: 0 3px 10px #1a342e55;
+  pointer-events: none;
+}
+.walkPickPin[data-valid="true"] {
+  background: #185d44;
+}
+.walkPickPin[hidden] {
+  display: none;
+}
+.walkPickPin::after {
+  content: "";
+  position: absolute;
+  top: calc(100% - 1px);
+  left: 50%;
+  transform: translateX(-50%);
+  border: 7px solid transparent;
+  border-top: 9px solid white;
+}
+.walkPickPin[data-valid="false"] {
+  background: #8b3e32;
+}
+.walkPickHint {
+  pointer-events: none;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  text-align: center;
+}
+.walkPickZoom {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 10;
+  display: flex;
+}
+.walkPickZoom button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+@media (max-width: 700px) {
+  .walkHint.walkPickHint {
+    top: auto;
+    bottom: calc(30px + env(safe-area-inset-bottom));
+  }
+  .walkPickZoom {
+    top: 68px;
+    right: 8px;
+  }
+}
