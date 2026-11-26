@@ -215,11 +215,9 @@ function EventRows({
     <div>
       {items.map((e) => (
         <button className="eventRow" key={e.id} onClick={() => choose(e)}>
-          <span className="dateBlock">
-            <small>{Number(e.start!.slice(5, 7))}월</small>
-            <b>{e.start!.slice(8, 10)}</b>
-          </span>
-          <span>
+          <EventPoster key={e.imageUrl} event={e} />
+          <span className="eventRowInfo">
+            <small>{eventDates(e)}</small>
             <strong>{e.title}</strong>
             <small>{e.place}</small>
           </span>
@@ -227,6 +225,38 @@ function EventRows({
         </button>
       ))}
     </div>
+  );
+}
+
+function eventDates(event: Entry) {
+  const compact = (date: string) => date.slice(5).replace("-", ".");
+  const start = event.start!;
+  const end = event.end!;
+  return start === end
+    ? compact(start)
+    : start.slice(0, 4) === end.slice(0, 4)
+      ? compact(start) + "–" + compact(end)
+      : start + " – " + end;
+}
+
+function EventPoster({ event, detail = false }: { event: Entry; detail?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  if (!event.imageUrl || failed) {
+    return detail ? null : (
+      <span className="eventThumb" aria-hidden="true"><CalendarDays size={20} /></span>
+    );
+  }
+  return (
+    <Image
+      className={detail ? "eventPoster" : "eventThumb"}
+      src={event.imageUrl}
+      width={detail ? 360 : 56}
+      height={detail ? 480 : 74}
+      alt={detail ? event.title + " 포스터" : ""}
+      unoptimized
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+    />
   );
 }
 export function VisitPanel({
@@ -290,6 +320,7 @@ export function VisitPanel({
           <MapPin size={16} />
           {event.place}
         </p>
+        <EventPoster key={event.imageUrl} event={event} detail />
         <dl>
           {Object.entries({
             기간: event.start + " – " + event.end,
@@ -297,6 +328,8 @@ export function VisitPanel({
             "관람 연령": event.age,
             "소요 시간": event.duration,
             "티켓 가격": event.price,
+            주최: event.organizer,
+            문의: event.contact,
           })
             .filter(([, v]) => v)
             .map(([k, v]) => (
@@ -306,6 +339,17 @@ export function VisitPanel({
               </div>
             ))}
         </dl>
+        {event.description && (
+          <section>
+            <h3>공연 소개</h3>
+            <p className="eventDescription">{event.description}</p>
+          </section>
+        )}
+        {event.detailsUrl && (
+          <a className="sourceLink" href={event.detailsUrl} target="_blank" rel="noreferrer">
+            공연 상세 정보 <ArrowUpRight size={14} />
+          </a>
+        )}
         <a
           className="sourceLink"
           href={event.url}
@@ -424,6 +468,10 @@ export function VisitPanel({
     return (
       <>
         <h2>혼잡도</h2>
+        <section>
+          <h3>주차 현황</h3>
+          <ParkingSummary feed={data["parking-summary"]} />
+        </section>
         {(["crowd", "parking"] as const).map((key) => {
           const f = data[key];
           return (
@@ -471,10 +519,6 @@ export function VisitPanel({
       </>
     );
   return (
-        <section>
-          <h3>주차 현황</h3>
-          <ParkingSummary feed={data["parking-summary"]} />
-        </section>
     <>
       <div className="today">
         <h2>오늘의 공원</h2>

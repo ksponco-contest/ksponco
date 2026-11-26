@@ -1,5 +1,6 @@
 import snapshot from "./schedule-snapshot.json";
 import { seoulDate, type Entry, type Feed } from "@/features/visit/types";
+const officialSite = "https://www.ksponco.or.kr/olympicpark";
 const places = [
   ["체조경기장", "venue_kspodome"],
   ["KSPO DOME", "venue_kspodome"],
@@ -10,6 +11,35 @@ const places = [
   ["수변무대", "venue_stage"],
   ["88잔디", "lawn_88잔디마당"],
 ];
+
+function descriptionText(value: unknown) {
+  if (typeof value !== "string") return undefined;
+  // The description is displayed as text. Preserve its paragraph breaks.
+  return value
+    .replace(/<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "")
+    .replace(/<br\b[^>]*>|<\/(?:p|div|li|h[1-6])\s*>/gi, "\n")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&(?:amp|lt|gt|quot|apos|#39);/g, (entity) =>
+      ({ "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&apos;": "'", "&#39;": "'" })[entity]!,
+    )
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join("\n") || undefined;
+}
+
+function httpsLink(value: unknown) {
+  if (typeof value !== "string") return undefined;
+  try {
+    const url = new URL(value);
+    if (url.protocol === "https:" && !url.username && !url.password)
+      return url.href;
+  } catch {
+    return undefined;
+  }
+}
+
 function normalize(rows: unknown[]): Entry[] {
   return rows
     .map((row) => {
@@ -29,6 +59,7 @@ function normalize(rows: unknown[]): Entry[] {
       )
         throw Error("공연 필드 누락");
       const place = str("plc").replace(/^올림픽공원\s*/, "");
+      const fileName = typeof r.fileNm === "string" ? r.fileNm.trim() : "";
       return {
         id: "event_" + r.evtSeq,
         title: str("title"),
@@ -40,8 +71,15 @@ function normalize(rows: unknown[]): Entry[] {
         age: str("seeAge"),
         duration: str("ndTm"),
         price: str("tktPrc"),
+        imageUrl: /^[\w-]+\.(?:gif|jpe?g|png|webp|avif)$/i.test(fileName)
+          ? officialSite + "/attachFiles/eventInfo/" + fileName
+          : undefined,
+        description: descriptionText(r.content),
+        organizer: str("spns") || undefined,
+        contact: str("nqry") || undefined,
+        detailsUrl: r.evtLinkYn === "Y" ? httpsLink(r.evtLink) : undefined,
         url:
-          "https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoView.es?mid=a20301010100&evtSeq=" +
+          officialSite + "/eventInfo/eventInfoView.es?mid=a20301010100&evtSeq=" +
           encodeURIComponent(String(r.evtSeq)),
       };
     })
@@ -64,7 +102,7 @@ export async function events(): Promise<Feed> {
   const batches = await Promise.all(
     [today, seoulDate(next)].map(async (d) => {
       const res = await fetch(
-        "https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoListTextAjax.es",
+        officialSite + "/eventInfo/eventInfoListTextAjax.es",
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },

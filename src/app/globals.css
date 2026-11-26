@@ -234,7 +234,7 @@ h3 svg {
 }
 .eventRow {
   display: grid;
-  grid-template-columns: 40px 1fr 16px;
+  grid-template-columns: 56px minmax(0, 1fr) 16px;
   align-items: center;
   gap: 12px;
 }
@@ -246,7 +246,10 @@ h3 svg {
   font-weight: 600;
   font-size: 15px;
   line-height: 1.45;
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   word-break: keep-all;
 }
 .eventRow small,
@@ -258,17 +261,28 @@ h3 svg {
 .row svg {
   color: var(--muted);
 }
-.dateBlock {
-  border-left: 2px solid var(--line);
-  padding-left: 8px;
+.eventThumb {
+  width: 56px;
+  height: 74px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  background: #edf0f3;
+  object-fit: cover;
 }
-.dateBlock small {
-  margin: 0;
+.eventRowInfo > small:first-child {
+  margin: 0 0 3px;
 }
-.dateBlock b {
-  font-size: 22px;
-  line-height: 1.2;
-  font-weight: 620;
+.eventPoster {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 440px;
+  object-fit: contain;
+  border-radius: 6px;
+}
+.eventDescription {
+  white-space: pre-line;
 }
 .meta {
   line-height: 1.6;

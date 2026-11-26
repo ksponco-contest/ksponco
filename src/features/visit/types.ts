@@ -21,15 +21,20 @@ export interface Entry {
   duration?: string;
   price?: string;
   url?: string;
+  imageUrl?: string;
+  description?: string;
+  organizer?: string;
+  contact?: string;
+  detailsUrl?: string;
   polygon?: [number, number][];
   available?: number;
   capacity?: number;
+  reportedCount?: number;
   value?: string;
   observedAt?: string;
   method?: "measured" | "estimated";
 }
 export interface Feed {
-  reportedCount?: number;
   items: Entry[];
   source: string;
   updatedAt: string | null;
