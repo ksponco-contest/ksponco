@@ -1,5 +1,6 @@
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useRef } from "react";
 import Image from "next/image";
+import { BorderBeam } from "border-beam";
 import { poiIcon } from "@/lib/park/icons";
 import {
   ArrowLeft,
@@ -8,8 +9,8 @@ import {
   Footprints,
   Navigation,
   CalendarDays,
-  Clock3,
   MapPin,
+  X,
 } from "lucide-react";
 import { useVisit, refresh } from "./client";
 import {
@@ -23,7 +24,7 @@ import { usePark } from "@/stores/parkStore";
 
 import { FacilityInfo } from "@/components/ui/FacilityInfo";
 import { InteriorButton } from "@/components/ui/InteriorControls";
-import { LayerSwitch, MapLayers } from "@/components/ui/MapLayers";
+
 import type { ParkData, FacilityData, Poi, Vec2 } from "@/types/park";
 export const kinds = {
   venue: "공연장",
@@ -34,8 +35,8 @@ export const kinds = {
   lawn: "잔디마당",
   station: "지하철역",
 };
-export type Mode = "탐색" | "공연" | "주차" | "혼잡도" | "레이어";
-function Metadata({ feed, name }: { feed?: Feed; name: FeedName }) {
+export type Mode = "탐색" | "공연" | "주차" | "혼잡도";
+export function Metadata({ feed, name }: { feed?: Feed; name: FeedName }) {
   if (!feed)
     return (
       <p role="status" className="meta">
@@ -73,23 +74,6 @@ function Metadata({ feed, name }: { feed?: Feed; name: FeedName }) {
   );
 }
 const parkingNumber = new Intl.NumberFormat("ko-KR");
-function ParkingSummary({ feed }: { feed?: Feed }) {
-  const count = feed?.state === "live" ? feed.items[0]?.reportedCount : undefined;
-  return (
-    <>
-      <p>
-        {count === undefined
-          ? feed
-            ? "동2·남2·북2문 합계 확인 불가"
-            : "주차 집계 불러오는 중…"
-          : `동2·남2·북2문 실시간 집계 ${parkingNumber.format(count)}대`}
-      </p>
-      <p>공원 전체 수용 규모 약 2,800대</p>
-      <p>공원 전체 실시간 잔여 면수 미제공</p>
-      <Metadata name="parking-summary" feed={feed} />
-    </>
-  );
-}
 function RoutePlanner({ park, p }: { park: ParkData; p: Poi }) {
   const gates = useMemo(
     () =>
@@ -205,7 +189,7 @@ function RoutePlanner({ park, p }: { park: ParkData; p: Poi }) {
     </section>
   );
 }
-function EventRows({
+export function EventRows({
   items,
   choose,
 }: {
@@ -229,6 +213,219 @@ function EventRows({
   );
 }
 
+/** 진행 중이면 "진행 중", 예정이면 "D-n", 끝났으면 "종료". */
+function eventStatus(event: Entry, today: string) {
+  if (event.end! < today) return "종료";
+  if (event.start! <= today) return "진행 중";
+  const days = Math.round(
+    (Date.parse(event.start!) - Date.parse(today)) / 86400000,
+  );
+  return days === 1 ? "내일" : "D-" + days;
+}
+
+/** 포스터 색이 옅게 비치는 글래스 카드 목록. */
+export function EventCards({
+  items,
+  choose,
+}: {
+  items: Entry[];
+  choose: (e: Entry) => void;
+}) {
+  const today = seoulDate();
+  return (
+    <div className="eventCards">
+      {items.map((e) => (
+        <EventCard key={e.id} event={e} today={today} choose={choose} />
+      ))}
+    </div>
+  );
+}
+
+/** 가리키거나 포커스한 카드에만 border-beam 빛이 테두리를 따라 돈다. */
+function EventCard({
+  event: e,
+  today,
+  choose,
+}: {
+  event: Entry;
+  today: string;
+  choose: (e: Entry) => void;
+}) {
+  const [lit, setLit] = useState(false);
+  const status = eventStatus(e, today);
+  return (
+    <BorderBeam
+      className="eventBeam"
+      size="pulse-inner"
+      colorVariant="mono"
+      active={lit}
+    >
+      <button
+        className="eventCard"
+        onClick={() => choose(e)}
+        onPointerEnter={() => setLit(true)}
+        onPointerLeave={() => setLit(false)}
+        onFocus={() => setLit(true)}
+        onBlur={() => setLit(false)}
+      >
+        <PosterTint event={e} />
+        <span className="eventCardTop">
+          <EventPoster key={e.imageUrl} event={e} />
+          <span className="eventCardMeta">
+            <b data-live={status === "진행 중" || undefined}>{status}</b>
+            <small>{e.place}</small>
+          </span>
+        </span>
+        <strong>{e.title}</strong>
+        <small className="eventCardDate">
+          <CalendarDays size={13} />
+          {eventDates(e)}
+        </small>
+      </button>
+    </BorderBeam>
+  );
+}
+
+/** 카드·상세 뒤에 깔리는 흐린 포스터. 공식 이미지 서버가 리퍼러를 막아 img로 그린다. */
+function PosterTint({ event }: { event: Entry }) {
+  const [failed, setFailed] = useState(false);
+  if (!event.imageUrl || failed) return null;
+  return (
+    <Image
+      className="posterTint"
+      src={event.imageUrl}
+      fill
+      sizes="250px"
+      alt=""
+      aria-hidden="true"
+      unoptimized
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+/** 화면 가운데에 뜨는 공연 상세. 바깥을 누르거나 Esc로 닫는다. */
+export function EventDetail({
+  event,
+  park,
+  pois,
+  feed,
+}: {
+  event: Entry;
+  park: ParkData;
+  pois: Poi[];
+  feed?: Feed;
+}) {
+  const p = pois.find((q) => q.id === event.facilityId);
+  const close = useRef<HTMLButtonElement>(null);
+  const today = seoulDate();
+  const [lit, setLit] = useState(false);
+  useEffect(() => close.current?.focus(), [event.id]);
+  return (
+    <div
+      className="eventStage"
+      onPointerDown={(e) => {
+        if (e.target === e.currentTarget) usePark.getState().select(null);
+      }}
+    >
+      <BorderBeam
+        className="eventDetailBeam"
+        size="pulse-inner"
+        colorVariant="mono"
+        active={lit}
+        onPointerEnter={() => setLit(true)}
+        onPointerLeave={() => setLit(false)}
+      >
+        <article
+          className="eventDetail"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="event-title"
+        >
+          <PosterTint event={event} />
+          <div className="eventDetailPoster">
+            <EventPoster key={event.imageUrl} event={event} detail />
+          </div>
+          <div className="eventDetailBody contextScroll">
+            <header>
+              <b
+                className="eventStatus"
+                data-live={eventStatus(event, today) === "진행 중" || undefined}
+              >
+                {eventStatus(event, today)}
+              </b>
+              <button
+                ref={close}
+                className="eventClose"
+                aria-label="공연 상세 닫기"
+                onClick={() => usePark.getState().select(null)}
+              >
+                <X size={18} />
+              </button>
+            </header>
+            <h2 id="event-title">{event.title}</h2>
+            <p className="lead">
+              <MapPin size={16} />
+              {event.place}
+            </p>
+            <dl>
+              {Object.entries({
+                기간: event.start + " – " + event.end,
+                "공연 시간": event.time,
+                "관람 연령": event.age,
+                "소요 시간": event.duration,
+                "티켓 가격": event.price,
+                주최: event.organizer,
+                문의: event.contact,
+              })
+                .filter(([, v]) => v)
+                .map(([k, v]) => (
+                  <div className="dlrow" key={k}>
+                    <dt>{k}</dt>
+                    <dd>{v}</dd>
+                  </div>
+                ))}
+            </dl>
+            {p && (
+              <div className="eventActions">
+                <InteriorButton p={p} />
+                <RoutePlanner key={p.id} park={park} p={p} />
+              </div>
+            )}
+            {event.description && (
+              <section>
+                <h3>공연 소개</h3>
+                <p className="eventDescription">{event.description}</p>
+              </section>
+            )}
+            <nav className="eventLinks">
+              {event.detailsUrl && (
+                <a href={event.detailsUrl} target="_blank" rel="noreferrer">
+                  공연 상세 정보 <ArrowUpRight size={14} />
+                </a>
+              )}
+              {event.url && (
+                <a href={event.url} target="_blank" rel="noreferrer">
+                  공식 공연 안내 <ArrowUpRight size={14} />
+                </a>
+              )}
+              {p && (
+                <button
+                  onClick={() => usePark.getState().select(p.id, p.position)}
+                >
+                  공연장 정보 <ChevronRight size={14} />
+                </button>
+              )}
+            </nav>
+            <Metadata feed={feed} name="events" />
+          </div>
+        </article>
+      </BorderBeam>
+    </div>
+  );
+}
+
 function eventDates(event: Entry) {
   const compact = (date: string) => date.slice(5).replace("-", ".");
   const start = event.start!;
@@ -240,11 +437,19 @@ function eventDates(event: Entry) {
       : start + " – " + end;
 }
 
-function EventPoster({ event, detail = false }: { event: Entry; detail?: boolean }) {
+function EventPoster({
+  event,
+  detail = false,
+}: {
+  event: Entry;
+  detail?: boolean;
+}) {
   const [failed, setFailed] = useState(false);
   if (!event.imageUrl || failed) {
     return detail ? null : (
-      <span className="eventThumb" aria-hidden="true"><CalendarDays size={20} /></span>
+      <span className="eventThumb" aria-hidden="true">
+        <CalendarDays size={20} />
+      </span>
     );
   }
   return (
@@ -262,28 +467,25 @@ function EventPoster({ event, detail = false }: { event: Entry; detail?: boolean
 }
 export function VisitPanel({
   mode,
-  changeMode,
+
   park,
   facilities,
   pois,
   query,
-  clear,
+  listOnly = false,
 }: {
   mode: Mode;
-  changeMode: (m: Mode) => void;
+
   park: ParkData;
   facilities: FacilityData;
   pois: Poi[];
   query: string;
-  clear: () => void;
+  listOnly?: boolean;
 }) {
   const data = useVisit((s) => s.data),
-    id = usePark((s) => s.selectedId),
-    eventId = usePark((s) => s.eventId);
-  const [category, setCategory] = useState<Poi["kind"]>("venue"),
-    [history, setHistory] = useState(false);
-  const p = pois.find((q) => q.id === id),
-    event = data.events?.items.find((e) => e.id === eventId);
+    id = usePark((s) => s.selectedId);
+  const [category, setCategory] = useState<Poi["kind"]>("venue");
+  const p = pois.find((q) => q.id === id);
   const today = seoulDate(),
     upcoming = (data.events?.items ?? []).filter((e) => e.end! >= today);
   const choose = (q: Poi) => usePark.getState().select(q.id, q.position);
@@ -312,74 +514,21 @@ export function VisitPanel({
       돌아가기
     </button>
   );
-  if (event)
-    return (
-      <>
-        {back}
-        <h2>{event.title}</h2>
-        <p className="lead">
-          <MapPin size={16} />
-          {event.place}
-        </p>
-        <EventPoster key={event.imageUrl} event={event} detail />
-        <dl>
-          {Object.entries({
-            기간: event.start + " – " + event.end,
-            "공연 시간": event.time,
-            "관람 연령": event.age,
-            "소요 시간": event.duration,
-            "티켓 가격": event.price,
-            주최: event.organizer,
-            문의: event.contact,
-          })
-            .filter(([, v]) => v)
-            .map(([k, v]) => (
-              <div className="dlrow" key={k}>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-        </dl>
-        {event.description && (
-          <section>
-            <h3>공연 소개</h3>
-            <p className="eventDescription">{event.description}</p>
-          </section>
-        )}
-        {event.detailsUrl && (
-          <a className="sourceLink" href={event.detailsUrl} target="_blank" rel="noreferrer">
-            공연 상세 정보 <ArrowUpRight size={14} />
-          </a>
-        )}
-        <a
-          className="sourceLink"
-          href={event.url}
-          target="_blank"
-          rel="noreferrer"
-        >
-          공식 공연 안내 <ArrowUpRight size={14} />
-        </a>
-        <Metadata feed={data.events} name="events" />
-        {p && (
-          <>
-            <InteriorButton p={p} />
-            <RoutePlanner key={p.id} park={park} p={p} />
-            <button className="row" onClick={() => choose(p)}>
-              공연장 정보
-              <ChevronRight size={16} />
-            </button>
-          </>
-        )}
-      </>
-    );
   const condition = p && (p.kind === "parking" ? data.parking : data.crowd);
   const reading = condition?.items.find((i) => i.facilityId === p?.id);
-  if (p)
+  if (p && !listOnly)
     return (
       <>
         {back}
         <h2>{p.name.ko}</h2>
-        <p className="lead">{kinds[p.kind]}{p.subwayLines && " · " + p.subwayLines.map(line => line + "호선").join(" · ")}</p>
+        <p className="lead">
+          {kinds[p.kind]}
+          {p.subwayLines &&
+            " · " + p.subwayLines.map((line) => line + "호선").join(" · ")}
+        </p>
+        {p.kind === "parking" && reading?.available === undefined && (
+          <p>실시간 잔여 면수 미제공</p>
+        )}
         <InteriorButton p={p} />
         {!p.subwayLines && <RoutePlanner key={p.id} p={p} park={park} />}
         {reading && condition && (
@@ -389,7 +538,9 @@ export function VisitPanel({
               {condition.state === "stale" ? "이전 기록 · " : ""}
               {reading.method === "estimated" ? "예측" : "관측"} {reading.value}
               {reading.available !== undefined &&
-                " · 주차 가능 " + parkingNumber.format(reading.available) + "대"}
+                " · 주차 가능 " +
+                  parkingNumber.format(reading.available) +
+                  "대"}
               {reading.capacity !== undefined &&
                 " · 전체 " + parkingNumber.format(reading.capacity) + "면"}
             </p>
@@ -425,199 +576,54 @@ export function VisitPanel({
       shows = (data.events?.items ?? []).filter((e) =>
         norm(e.title).includes(term),
       );
+    if (!found.length && !shows.length)
+      return (
+        <span className="sr-only" role="status">
+          검색 결과 없음
+        </span>
+      );
     return (
-      <>
-        <button className="back" onClick={clear}>
-          <ArrowLeft size={16} />
-          탐색으로
-        </button>
-        <h2>검색 결과</h2>
+      <div className="surface searchResults" aria-label="검색 결과">
         {found.map(row)}
         <EventRows items={shows} choose={chooseEvent} />
-        {!found.length && !shows.length && (
-          <p>일치하는 시설이나 공연이 없습니다.</p>
-        )}
-      </>
-    );
-  }
-  if (mode === "공연") {
-    const past = (data.events?.items ?? [])
-        .filter((e) => e.end! < today)
-        .reverse(),
-      list = history ? past : upcoming;
-    return (
-      <>
-        <h2>공연 일정</h2>
-        <LayerSwitch layer="events" label="지도에 공연 표시" />
-        <div className="segments">
-          {["진행·예정", "지난 공연"].map((t, i) => (
-            <button
-              key={t}
-              aria-pressed={history === Boolean(i)}
-              onClick={() => setHistory(Boolean(i))}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
-        <EventRows items={list} choose={chooseEvent} />
-        {data.events && !list.length && <p>확인된 일정이 없습니다.</p>}
-        <Metadata name="events" feed={data.events} />
-      </>
-    );
-  }
-  if (mode === "레이어") return <MapLayers />;
-  if (mode === "주차" || mode === "혼잡도") {
-    const parking = mode === "주차";
-    const key = parking ? "parking" : "crowd";
-    const f = data[key];
-    const remainingLots = parking
-      ? pois.filter(
-          (q) => q.kind === "parking" && !f?.items.some((e) => e.facilityId === q.id),
-        )
-      : [];
-    return (
-      <>
-        <h2>{parking ? "주차 현황" : "혼잡도"}</h2>
-        <LayerSwitch
-          layer={key}
-          label={parking ? "지도에 주차장 표시" : "지도에 혼잡도 표시"}
-        />
-        {parking && (
-          <section>
-            <h3>실시간 주차 집계</h3>
-            <ParkingSummary feed={data["parking-summary"]} />
-          </section>
-        )}
-        <section>
-          <h3>{parking ? "주차 구역" : "공원 구역"}</h3>
-          {f?.items.length ? (
-            f.items.map((e) => (
-              <button
-                className="observation row"
-                key={e.id}
-                onClick={() => {
-                  const q = pois.find((x) => x.id === e.facilityId);
-                  if (q) choose(q);
-                }}
-              >
-                <span>
-                  {e.title}
-                  <small>
-                    {e.observedAt && timestamp(e.observedAt)} ·{" "}
-                    {e.method === "estimated" ? "예측" : "관측"}
-                  </small>
-                </span>
-                <span>
-                  {f.state === "stale" ? "당시 " : ""}
-                  {e.value}
-                  {e.available !== undefined && (
-                    <small>주차 가능 {parkingNumber.format(e.available)}대</small>
-                  )}
-                  {e.capacity !== undefined && (
-                    <small>전체 {parkingNumber.format(e.capacity)}면</small>
-                  )}
-                </span>
-              </button>
-            ))
-          ) : (
-            <p>
-              {f?.message ??
-                (f ? "표시할 관측값이 없습니다." : "불러오는 중…")}
-            </p>
-          )}
-          {remainingLots.map(row)}
-          <Metadata name={key} feed={f} />
-        </section>
-      </>
-    );
-  }
-  return (
-    <>
-      <div className="today">
-        <h2>오늘의 공원</h2>
-        <time>
-          {new Date().toLocaleDateString("ko-KR", {
-            month: "long",
-            day: "numeric",
-            weekday: "short",
-            timeZone: "Asia/Seoul",
-          })}
-        </time>
       </div>
-      <section className="hours">
-        <h3>
-          <Clock3 size={17} />
-          이용 시간
-        </h3>
-        {data.operations?.items.map((e) => (
-          <div key={e.id}>
-            <span>{e.title}</span>
-            <strong>{e.value}</strong>
-          </div>
-        ))}
-        {(!data.operations?.items.length ||
-          data.operations?.state === "stale") && (
-          <Metadata name="operations" feed={data.operations} />
-        )}
-        <a
-          className="sourceLink"
-          href="https://www.ksponco.or.kr/menu.es?mid=a20101000000"
-          target="_blank"
-          rel="noreferrer"
-        >
-          공원 이용 안내
-          <ArrowUpRight size={13} />
-        </a>
-      </section>
-      <section>
-        <div className="sectionHead">
-          <h3>
-            <CalendarDays size={17} />
-            다가오는 공연
-          </h3>
-          <button onClick={() => changeMode("공연")}>
-            전체 보기 <ChevronRight size={13} />
-          </button>
+    );
+  }
+  if (mode === "공연")
+    return (
+      <>
+        <div className="stripHead">
+          <h2>다가오는 공연</h2>
         </div>
-        <EventRows items={upcoming.slice(0, 2)} choose={chooseEvent} />
+        <div className="eventTrack">
+          <EventCards items={upcoming} choose={chooseEvent} />
+        </div>
         {!upcoming.length && (
-          <p>
-            {data.events
-              ? "예정된 공연 정보가 없습니다."
-              : "일정을 불러오는 중…"}
+          <p className="notice">
+            {data.events ? "확인된 공연이 없습니다." : "공연 불러오는 중…"}
           </p>
         )}
-        {data.events?.state === "stale" && (
-          <Metadata name="events" feed={data.events} />
-        )}
-      </section>
-      <section>
-        <div className="sectionHead">
-          <h3>주차 현황</h3>
-          <button onClick={() => changeMode("주차")}>
-            구역별 보기 <ChevronRight size={13} />
-          </button>
-        </div>
-        <ParkingSummary feed={data["parking-summary"]} />
-      </section>
-      <section>
-        <div className="sectionHead">
-          <h3>주요 시설</h3>
-          <select
-            aria-label="시설 분류"
-            value={category}
-            onChange={(e) => setCategory(e.target.value as Poi["kind"])}
-          >
-            {Object.entries(kinds).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </div>
-        {pois.filter((q) => q.kind === category).map(row)}
-      </section>
+        {data.events?.state !== "live" &&
+          data.events?.state !== "published" && (
+            <Metadata name="events" feed={data.events} />
+          )}
+      </>
+    );
+  return (
+    <>
+      <h2>시설 탐색</h2>
+      <select
+        aria-label="시설 분류"
+        value={category}
+        onChange={(e) => setCategory(e.target.value as Poi["kind"])}
+      >
+        {Object.entries(kinds).map(([k, v]) => (
+          <option key={k} value={k}>
+            {v}
+          </option>
+        ))}
+      </select>
+      {pois.filter((q) => q.kind === category).map(row)}
     </>
   );
 }
