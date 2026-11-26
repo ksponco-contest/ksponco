@@ -4,6 +4,7 @@ export const feeds = [
   "parking",
   "parking-summary",
   "crowd",
+  "weather",
 ] as const;
 export type FeedName = (typeof feeds)[number];
 export function isParkingFeed(name: FeedName) {
@@ -33,6 +34,10 @@ export interface Entry {
   value?: string;
   observedAt?: string;
   method?: "measured" | "estimated";
+  sky?: "clear" | "cloudy" | "overcast" | "rain" | "snow";
+  temperature?: number;
+  humidity?: number;
+  night?: boolean;
 }
 export interface Feed {
   items: Entry[];

@@ -2,6 +2,7 @@ import { operations, savedHours } from "./operations";
 import { events, savedEvents } from "./events";
 import { conditions } from "./conditions";
 import { parkingSummary } from "./parking-summary";
+import { weather } from "./weather";
 import { isParkingFeed, type Feed, type FeedName } from "@/features/visit/types";
 const cache = new Map<FeedName, { until: number; data: Feed }>(),
   pending = new Map<FeedName, Promise<Feed>>();
@@ -20,7 +21,9 @@ export async function readFeed(key: FeedName): Promise<Feed> {
             ? await operations()
             : key === "parking-summary"
               ? await parkingSummary()
-              : await conditions(key);
+              : key === "weather"
+                ? await weather()
+                : await conditions(key);
     } catch {
       const last = isParkingFeed(key)
         ? null
@@ -43,9 +46,14 @@ export async function readFeed(key: FeedName): Promise<Feed> {
     }
     cache.set(key, {
       data,
+      // 기상청 초단기실황은 1시간 단위라 날씨는 10분간 재사용한다.
       until:
         Date.now() +
-        (key === "events" && data.state === "published" ? 300000 : 30000),
+        (key === "weather" && data.state === "live"
+          ? 600000
+          : key === "events" && data.state === "published"
+            ? 300000
+            : 30000),
     });
     return data;
   };
