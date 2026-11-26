@@ -377,6 +377,15 @@ guide["plaza"] = guide["plaza"].difference(tennis_sector.union(parking_pavement)
 for k in ("grass", "plaza"):
     layer(k, "guide-map", guide[k])
 layer("plaza", "osm", unary_union(zones["plaza"]))
+# Squares, forecourts and car parks the sources leave as ground, read from the Naver
+# general map (read-paving.py). Without it the central squares rendered as lawn with trees.
+naver_paving = unary_union(
+    [
+        Polygon(p["exterior"], p["holes"])
+        for p in json.loads(Path("data/park/naver-paving.json").read_text())["polygons"]
+    ]
+).buffer(0).intersection(boundary).difference(water)
+layer("plaza", "manual", naver_paving)
 layer("water", "osm", water)
 land, woods, mapped_trees, fixtures = mapped_details(features, boundary, parking_pavement)
 for kind, areas in land.items():
@@ -424,7 +433,7 @@ forecourts = [
     if v.get("modelUrl") and v["id"] not in ("venue_stage", "osm_relation_16563734")
 ]
 paved = unary_union(
-    [unary_union(zones["plaza"])] + land["court"] + land["parking"] + forecourts
+    [unary_union(zones["plaza"]), naver_paving] + land["court"] + land["parking"] + forecourts
 )
 # Everything green that is not paved, built, water or an open meadow is wooded.
 # The aerial view shows closed canopy over the fortress slopes, the moat banks and
@@ -473,7 +482,7 @@ aprons = (
 layer("plaza", "manual", aprons)
 campus = unary_union([g.buffer(125) for g in arenas]).intersection(boundary)
 planting = campus.difference(
-    unary_union(exclude + open_lawns + land["parking"] + land["court"] + [aprons])
+    unary_union(exclude + open_lawns + land["parking"] + land["court"] + [aprons, naver_paving])
 )
 for line in lines:
     if line["kind"] != "footway":
@@ -524,7 +533,14 @@ for line in lines:
         existing.append(pos)
 # Keep crowns back from the playing surfaces and paved circulation.
 clear_courts = tennis["court"].buffer(4).union(tennis["plaza"].buffer(2)).union(parking_pavement.buffer(1.8))
-trees = [p for p in trees if not clear_courts.contains(Point(p))]
+# Mapped OSM trees on the Naver paving are kept: they are surveyed street trees in pits.
+mapped = {tuple(coord(p)) for p in mapped_trees}
+open_paving = naver_paving.buffer(-1)
+trees = [
+    p for p in trees
+    if not clear_courts.contains(Point(p))
+    and (tuple(p) in mapped or not open_paving.contains(Point(p)))
+]
 park = dict(
     version=1,
     origin=raw["origin"],
