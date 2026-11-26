@@ -92,6 +92,7 @@ export function Terrain({ park }: { park: ParkData }) {
         return (
           <mesh
             key={kind}
+            name={kind === "ground" ? "walk-pick-ground" : undefined}
             geometry={meshes[i]}
             receiveShadow
             position-y={Math.max(i - 1, 0) * 0.018}
@@ -106,9 +107,7 @@ export function Terrain({ park }: { park: ParkData }) {
             onClick={(e) => {
               if (e.delta >= 5) return;
               e.stopPropagation();
-              if (view === "pick")
-                usePark.getState().changeView("walk", [e.point.x, e.point.z]);
-              else if (view === "map") usePark.getState().select(null);
+              if (view === "map") usePark.getState().select(null);
             }}
           >
             <meshStandardMaterial

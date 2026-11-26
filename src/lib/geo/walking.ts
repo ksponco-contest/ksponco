@@ -58,7 +58,7 @@ export function walkingArea(park: ParkData) {
       )
     );
   }
-  function start([x, z]: Vec2) {
+  function start([x, z]: Vec2, exact = false) {
     let best = Infinity,
       position: Vec2 | undefined,
       yaw = 0;
@@ -84,6 +84,7 @@ export function walkingArea(park: ParkData) {
       }
     }
     if (!position) throw Error("공원 산책로의 시작 지점을 찾지 못했습니다.");
+    if (exact && allowed(x, z)) position = [x, z];
     const [px, pz] = position;
     const landmarks = park.buildings
       .filter((b) => b.modelUrl)

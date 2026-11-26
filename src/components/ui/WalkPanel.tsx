@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, type RefObject } from "react";
 import {
   Map,
   MousePointer2,
@@ -8,9 +8,13 @@ import {
   ArrowLeft,
   ArrowRight,
   MapPin,
+  Minus,
+  Plus,
 } from "lucide-react";
 import { usePark, walkKeys } from "@/stores/parkStore";
 import type { ParkData, Vec2 } from "@/types/park";
+import type { PickDeparture } from "../scene/WalkPickSurface";
+import { WalkPicker } from "./WalkPicker";
 const path = (r: Vec2[]) => "M" + r.map((p) => p.join(" ")).join("L");
 function Locator({ park }: { park: ParkData }) {
   const { minX, minZ, maxX, maxZ } = park.bounds;
@@ -57,11 +61,21 @@ const directions = [
 export function WalkPanel({
   park,
   view,
+  pickDeparture,
 }: {
   park: ParkData;
   view: "walk" | "pick";
+  pickDeparture: RefObject<PickDeparture | null>;
 }) {
   const change = usePark((s) => s.changeView);
+  useEffect(() => {
+    if (view !== "pick") return;
+    const cancel = (e: KeyboardEvent) => {
+      if (e.key === "Escape") change("map");
+    };
+    window.addEventListener("keydown", cancel);
+    return () => window.removeEventListener("keydown", cancel);
+  }, [change, view]);
   return (
     <>
       <div className="walkBar">
@@ -80,6 +94,26 @@ export function WalkPanel({
           전체 지도
         </button>
       </div>
+      {view === "pick" && (
+        <div
+          className="walkPickZoom glass"
+          role="group"
+          aria-label="출발 위치 확대·축소"
+        >
+          <button
+            aria-label="확대"
+            onClick={() => usePark.getState().command({ kind: "in" })}
+          >
+            <Plus size={18} />
+          </button>
+          <button
+            aria-label="축소"
+            onClick={() => usePark.getState().command({ kind: "out" })}
+          >
+            <Minus size={18} />
+          </button>
+        </div>
+      )}
       {view === "walk" ? (
         <>
           <Locator park={park} />
@@ -114,9 +148,7 @@ export function WalkPanel({
           </div>
         </>
       ) : (
-        <p className="walkHint">
-          공원 안을 누르면 가까운 산책로에서 시작합니다.
-        </p>
+        <WalkPicker resolve={pickDeparture} />
       )}
     </>
   );

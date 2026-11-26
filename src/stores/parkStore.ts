@@ -20,6 +20,7 @@ export type ParkView = "map" | "pick" | "walk";
 interface State {
   view: ParkView;
   departure: Vec2;
+  exactDeparture: boolean;
   changeView: (view: ParkView, departure?: Vec2) => void;
   eventId: string | null;
   selectedId: string | null;
@@ -43,17 +44,19 @@ interface State {
 export const usePark = create<State>((set) => ({
   view: "map",
   departure: [50, 112],
+  exactDeparture: false,
   changeView: (view, departure = [50, 112]) =>
-    set({
+    set((state) => ({
       view,
       departure,
+      exactDeparture: state.view === "pick" && view === "walk",
       selectedId: null,
       eventId: null,
       hoveredId: null,
       interior: null,
       orbit: false,
       cameraCommand: { kind: "home" },
-    }),
+    })),
   interior: null,
   seat: 0,
   sit: (seat) => set({ seat }),

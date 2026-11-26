@@ -9,6 +9,7 @@ import type { ParkData } from "@/types/park";
 
 export function Walker({ park }: { park: ParkData }) {
   const departure = usePark((s) => s.departure);
+  const exactDeparture = usePark((s) => s.exactDeparture);
   const ref = useRef<ThreeCamera>(null);
   const { gl } = useThree(),
     area = useMemo(() => walkingArea(park), [park]);
@@ -17,9 +18,9 @@ export function Walker({ park }: { park: ParkData }) {
     const {
       position: [x, z],
       yaw,
-    } = area.start(departure);
+    } = area.start(departure, exactDeparture);
     pose.current = { x, z, yaw, pitch: 0.06 };
-  }, [area, departure]);
+  }, [area, departure, exactDeparture]);
   useEffect(() => {
     const canvas = gl.domElement,
       stop = new AbortController(),

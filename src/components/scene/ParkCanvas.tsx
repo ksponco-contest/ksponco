@@ -7,12 +7,14 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { DirectionalLight, Object3D } from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
 import { VisitLayers } from "./VisitLayers";
 import { Walker } from "./Walker";
+import { WalkPickSurface, type PickDeparture } from "./WalkPickSurface";
 import { Fixtures } from "./Fixtures";
 import { Environment } from "@react-three/drei";
 import { Terrain } from "./Terrain";
@@ -99,7 +101,13 @@ function Quality() {
   const setDpr = useThree((s) => s.setDpr);
   return <PerformanceMonitor onDecline={() => setDpr(1)} />;
 }
-export default function ParkCanvas({ park }: { park: ParkData }) {
+export default function ParkCanvas({
+  park,
+  pickDeparture,
+}: {
+  park: ParkData;
+  pickDeparture: RefObject<PickDeparture | null>;
+}) {
   const debug = new URLSearchParams(location.search).has("debug"),
     [stats, setStats] = useState("");
   const [desktop, setDesktop] = useState(
@@ -207,6 +215,7 @@ export default function ParkCanvas({ park }: { park: ParkData }) {
               <VisitLayers park={park} />
             </>
           )}
+          {view === "pick" && <WalkPickSurface park={park} resolveRef={pickDeparture} />}
           <Quality />
           {debug && <Stats report={setStats} />}
         </Canvas>

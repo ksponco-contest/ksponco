@@ -105,15 +105,15 @@ export function Bridges({ park }: { park: ParkData }) {
       {meshes.map(([g, color, roughness], i) => (
         <mesh
           key={i}
+          name={i < 2 ? "walk-pick-deck" : undefined}
           geometry={g}
           castShadow
           receiveShadow
           onClick={(e) => {
             if (e.delta >= 5) return;
             e.stopPropagation();
-            const { view, changeView, select } = usePark.getState();
-            if (view === "pick") changeView("walk", [e.point.x, e.point.z]);
-            else if (view === "map") select(null);
+            const { view, select } = usePark.getState();
+            if (view === "map") select(null);
           }}
         >
           <meshStandardMaterial

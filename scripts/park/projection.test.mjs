@@ -107,7 +107,11 @@ test("pedestrian departures snap to land and avoid the arena, water and park ext
     const stop = area.start(p);
     assert.ok(area.allowed(...stop.position));
     assert.ok(Number.isFinite(stop.yaw));
+    assert.ok(area.allowed(...area.start(p, true).position));
   }
+  const lawn = park.pois.find((p) => p.id === "lawn_tree").position;
+  assert.ok(area.allowed(...lawn));
+  assert.deepEqual(area.start(lawn, true).position, lawn);
 });
 
 import { pedestrianGraph } from "../../src/lib/geo/route.ts";
