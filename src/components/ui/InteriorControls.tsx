@@ -1,6 +1,6 @@
 import { Armchair, DoorOpen, LogOut } from "lucide-react";
 import { useProgress } from "@react-three/drei";
-import { interiors } from "@/lib/park/interiors";
+import { interiors, LOOK_RESET } from "@/lib/park/interiors";
 import { usePark } from "@/stores/parkStore";
 import type { Poi } from "@/types/park";
 
@@ -51,12 +51,20 @@ export function InteriorBar({ id, name }: { id: string; name: string }) {
             key={s.name}
             role="radio"
             aria-checked={i === seat}
-            onClick={() => usePark.getState().sit(i)}
+            onClick={() => {
+              // 같은 좌석을 다시 누르면 둘러보던 시선을 무대 쪽으로 되돌린다.
+              if (i === seat) window.dispatchEvent(new Event(LOOK_RESET));
+              else usePark.getState().sit(i);
+            }}
           >
             <Armchair size={14} /> {s.name}
           </button>
         ))}
       </div>
+      <p className="lookHint">
+        화면을 드래그하거나 방향키로 주변을 둘러보세요. 선택한 좌석을 다시
+        누르면 정면을 봅니다.
+      </p>
       <small>
         3D 모델 · 한국체육산업개발(주) 실감형 콘텐츠 · 좌석 위치는 모델 기준
         근사치
