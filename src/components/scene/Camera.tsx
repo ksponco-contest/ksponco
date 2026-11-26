@@ -11,6 +11,9 @@ import { poiIcon } from "@/lib/park/icons";
 import { LONE_TREE } from "./LoneTree";
 import Image from "next/image";
 
+// Keep the subway exits just outside the park reachable from the map.
+const OUTLINE_MARGIN = 160;
+
 function nearestParkPoint([x, z]: Vec2, ring: Vec2[]): Vec2 {
   let inside = false,
     best = Infinity;
@@ -35,15 +38,48 @@ function nearestParkPoint([x, z]: Vec2, ring: Vec2[]): Vec2 {
   }
   return inside ? [x, z] : nearest;
 }
+
+function limitMapTarget(x: number, z: number, ring: Vec2[]): Vec2 {
+  const [edgeX, edgeZ] = nearestParkPoint([x, z], ring);
+  const distance = Math.hypot(x - edgeX, z - edgeZ);
+  if (distance <= OUTLINE_MARGIN) return [x, z];
+  const scale = OUTLINE_MARGIN / distance;
+  return [edgeX + (x - edgeX) * scale, edgeZ + (z - edgeZ) * scale];
+}
+
 export function Camera({ park }: { park: ParkData }) {
   const ref = useRef<CameraControls>(null);
   const command = usePark((s) => s.cameraCommand),
     orbit = usePark((s) => s.orbit);
   const size = useThree((s) => s.size);
   const initial = useRef(true);
+  const MapControls = useMemo(() => {
+    const outline = park.boundary;
+    return class extends CameraControlsImpl {
+      override moveTo(x: number, _y: number, z: number, transition = false) {
+        const [targetX, targetZ] = limitMapTarget(x, z, outline);
+        return super.moveTo(targetX, getElevation(targetX, targetZ), targetZ, transition);
+      }
+
+      override setLookAt(
+        x: number, y: number, z: number,
+        tx: number, ty: number, tz: number,
+        transition = false,
+      ) {
+        const [targetX, targetZ] = limitMapTarget(tx, tz, outline);
+        // Programmatic camera moves also have to respect the zoom limits.
+        const offset = new Vector3(x - tx, y - ty, z - tz)
+          .clampLength(this.minDistance, this.maxDistance);
+        return super.setLookAt(
+          targetX + offset.x, ty + offset.y, targetZ + offset.z,
+          targetX, ty, targetZ, transition,
+        );
+      }
+    };
+  }, [park.boundary]);
   useEffect(() => {
     const c = ref.current;
-    if (!c) return;
+    if (!c || !size.width || !size.height) return;
     const { minX, maxX, minZ, maxZ } = park.bounds;
     const x = (minX + maxX) / 2,
       z = (minZ + maxZ) / 2;
@@ -108,7 +144,10 @@ export function Camera({ park }: { park: ParkData }) {
       const [a, b] = station ? station.position : nearestParkPoint(command.position, park.boundary);
       const y = getElevation(a, b);
       c.setLookAt(a + 130, y + 235, b + 240, a, y, b, true);
-    } else if (command.kind === "north") c.rotateTo(0, c.polarAngle, true);
+    } else if (command.kind === "north") {
+      c.dollyTo(c.distance, true);
+      c.rotateTo(0, c.polarAngle, true);
+    }
     else c.dolly(c.distance * (command.kind === "in" ? 0.3 : -0.42), true);
     initial.current = false;
   }, [command, park, size]);
@@ -118,11 +157,12 @@ export function Camera({ park }: { park: ParkData }) {
   return (
     <CameraControls
       ref={ref}
+      impl={MapControls}
       makeDefault
       smoothTime={0.34}
       minDistance={65}
       minPolarAngle={0.12}
-      maxPolarAngle={Math.PI * 0.4}
+      maxPolarAngle={Math.PI / 3}
     />
   );
 }
