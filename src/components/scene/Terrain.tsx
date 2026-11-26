@@ -1,13 +1,13 @@
 import { useMemo, useEffect } from "react";
 import { useTexture } from "@react-three/drei";
 import {
+  BufferAttribute,
   BufferGeometry,
   DoubleSide,
-  Float32BufferAttribute,
   RepeatWrapping,
   SRGBColorSpace,
 } from "three";
-import { getElevation } from "@/lib/geo/elevation";
+import { getElevation, getElevationNormal } from "@/lib/geo/elevation";
 import type { ParkData, TerrainMesh } from "@/types/park";
 import { usePark } from "@/stores/parkStore";
 
@@ -26,18 +26,26 @@ const finishes = {
 } as const;
 const keys = Object.keys(finishes) as (keyof typeof finishes)[];
 const names = ["grass", "asphalt", "pavers"];
-function surface({ xz, index }: TerrainMesh, scale: number) {
-  const vertices = [],
-    uv = [];
-  for (let i = 0; i < xz.length; i += 2) {
-    vertices.push(xz[i], getElevation(xz[i], xz[i + 1]), xz[i + 1]);
-    uv.push(xz[i] / scale, -xz[i + 1] / scale);
+function surface({ xz, index }: TerrainMesh, scale: number, water: boolean) {
+  const vertices = new Float32Array((xz.length / 2) * 3);
+  const normals = new Float32Array(vertices.length);
+  const uv = new Float32Array(xz.length);
+  for (let i = 0, j = 0; i < xz.length; i += 2, j += 3) {
+    const x = xz[i],
+      z = xz[i + 1];
+    vertices[j] = x;
+    vertices[j + 1] = getElevation(x, z);
+    vertices[j + 2] = z;
+    if (water) normals[j + 1] = 1;
+    else normals.set(getElevationNormal(x, z), j);
+    uv[i] = x / scale;
+    uv[i + 1] = -z / scale;
   }
   const g = new BufferGeometry();
-  g.setAttribute("position", new Float32BufferAttribute(vertices, 3));
-  g.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+  g.setAttribute("position", new BufferAttribute(vertices, 3));
+  g.setAttribute("normal", new BufferAttribute(normals, 3));
+  g.setAttribute("uv", new BufferAttribute(uv, 2));
   g.setIndex(index);
-  g.computeVertexNormals();
   return g;
 }
 export function Terrain({ park }: { park: ParkData }) {
@@ -67,7 +75,7 @@ export function Terrain({ park }: { park: ParkData }) {
     () =>
       keys.map((kind) =>
         park.terrainMeshes[kind]
-          ? surface(park.terrainMeshes[kind], finishes[kind][2])
+          ? surface(park.terrainMeshes[kind], finishes[kind][2], kind === "water")
           : new BufferGeometry(),
       ),
     [park],
@@ -76,23 +84,24 @@ export function Terrain({ park }: { park: ParkData }) {
   return (
     <>
       {keys.map((kind, i) => {
-        const [color, texture] = finishes[kind],
+        const [color, texture] =
+            kind === "grass" && view !== "walk" && !layers.grass
+              ? finishes.ground
+              : finishes[kind],
           t = names.indexOf(texture) * 2;
         return (
           <mesh
             key={kind}
             geometry={meshes[i]}
             receiveShadow
-            position-y={i * 0.018}
+            position-y={Math.max(i - 1, 0) * 0.018}
             visible={
               view === "walk" ||
               (kind === "water"
                 ? layers.water
-                : kind === "grass"
-                  ? layers.grass
-                  : ["road", "path", "footway"].includes(kind)
-                    ? layers.roads
-                    : true)
+                : ["road", "path", "footway"].includes(kind)
+                  ? layers.roads
+                  : true)
             }
             onClick={(e) => {
               if (e.delta >= 5) return;
@@ -110,9 +119,8 @@ export function Terrain({ park }: { park: ParkData }) {
               }
               roughness={kind === "water" ? 0.23 : 0.92}
               side={DoubleSide}
-              polygonOffset
-              polygonOffsetFactor={-i}
-              polygonOffsetUnits={-i}
+              polygonOffset={i > 1}
+              polygonOffsetUnits={-Math.max(i - 1, 0)}
             />
           </mesh>
         );

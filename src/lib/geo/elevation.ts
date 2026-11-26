@@ -14,4 +14,15 @@ export function getElevation(x: number, z: number) {
     ? (1 - a) * h[i] + (a - b) * h[i + 1] + b * h[i + grid.cols + 1]
     : (1 - b) * h[i] + (b - a) * h[i + grid.cols] + a * h[i + grid.cols + 1];
 }
+
+// All terrain layers share the same slope at their boundaries.
+export function getElevationNormal(x: number, z: number) {
+  const step = grid.step;
+  const dx = getElevation(x - step, z) - getElevation(x + step, z);
+  const dz = getElevation(x, z - step) - getElevation(x, z + step);
+  const dy = 2 * step;
+  const length = Math.hypot(dx, dy, dz);
+  return [dx / length, dy / length, dz / length];
+}
+
 export const slabBottom = Math.min(...grid.heights) - 34;

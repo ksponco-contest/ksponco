@@ -97,7 +97,8 @@ for level, (kind, texture, scale) in enumerate(finishes):
     xz = data["xz"]
     idx = data["index"]
     vertices = [
-        (x, -z, elevation(x, z) + level * 0.018) for x, z in zip(xz[::2], xz[1::2])
+        (x, -z, elevation(x, z) + max(level - 1, 0) * 0.018)
+        for x, z in zip(xz[::2], xz[1::2])
     ]
     faces = [idx[i : i + 3] for i in range(0, len(idx), 3)]
     mat = material(
@@ -109,6 +110,7 @@ for level, (kind, texture, scale) in enumerate(finishes):
     for p in g.polygons:
         if p.normal.z < 0:
             p.flip()
+        p.use_smooth = kind != "water"
     for loop in g.loops:
         x, y, _ = vertices[loop.vertex_index]
         uv.data[loop.index].uv = (x / scale, y / scale)

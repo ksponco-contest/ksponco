@@ -340,8 +340,8 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
           © OpenStreetMap contributors
         </a>{" "}
         · 한국체육산업개발 ·{" "}
-        <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">
-          Mapzen
+        <a href="https://data.seoul.go.kr/dataList/OA-22241/F/1/datasetView.do">
+          서울특별시 지형 데이터
         </a>
       </footer>
     </main>

@@ -26,8 +26,6 @@ function localize(e) {
 raw.elements.forEach(localize);
 const payload = JSON.stringify({
   origin,
-  // Local metre scales from the same projection used for the OSM geometry.
-  unit: unproject([1, 1], origin),
   elements: raw.elements,
   timestamp: raw.osm3s.timestamp_osm_base,
 });

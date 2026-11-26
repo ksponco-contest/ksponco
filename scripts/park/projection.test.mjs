@@ -57,6 +57,9 @@ test("exported metre axes, venue identities, CSV links and geometry stay consist
 test("park relief surfaces and Blender landmarks ship with the static scene", () => {
   const park = JSON.parse(readFileSync("public/data/park.json"));
   const grid = JSON.parse(readFileSync("src/lib/geo/park-heights.json"));
+  assert.equal(grid.step, 8);
+  const originIndex = (-grid.z0 / grid.step) * grid.cols - grid.x0 / grid.step;
+  assert.equal(grid.heights[originIndex], 0);
   assert.equal(grid.heights.length, grid.rows * grid.cols);
   assert.ok(grid.heights.every(Number.isFinite));
   assert.ok(Math.max(...grid.heights) - Math.min(...grid.heights) > 10);
@@ -68,6 +71,16 @@ test("park relief surfaces and Blender landmarks ship with the static scene", ()
         (i) => Number.isInteger(i) && i >= 0 && i < mesh.xz.length / 2,
       ),
     );
+    const { xz } = mesh;
+    for (let i = 0; i < mesh.index.length; i += 3) {
+      const a = mesh.index[i] * 2;
+      const b = mesh.index[i + 1] * 2;
+      const c = mesh.index[i + 2] * 2;
+      const cross =
+        (xz[b] - xz[a]) * (xz[c + 1] - xz[a + 1]) -
+        (xz[b + 1] - xz[a + 1]) * (xz[c] - xz[a]);
+      assert.ok(cross < 0, "terrain faces must be nondegenerate and face up");
+    }
   }
   const models = park.buildings.filter((b) => b.modelUrl);
   assert.equal(models.length, 8);

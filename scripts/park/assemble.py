@@ -541,18 +541,7 @@ park = dict(
     alignment=report,
     generatedAt=raw["timestamp"],
 )
-def coordinates(x0, z0, cols, rows, step):
-    origin = raw["origin"]
-    unit = raw["unit"]
-    for row in range(rows):
-        for col in range(cols):
-            yield (
-                origin["lat"] + (z0 + row * step) * (unit["lat"] - origin["lat"]),
-                origin["lon"] + (x0 + col * step) * (unit["lon"] - origin["lon"]),
-            )
-
-
-park["terrainMeshes"] = bake(park, coordinates)
+park["terrainMeshes"] = bake(park)
 for file, data in [("facilities", attach_csv(park["pois"])), ("park", park)]:
     Path(f"public/data/{file}.json").write_text(
         json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
