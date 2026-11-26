@@ -30,7 +30,7 @@ OSM 원명이 개관 전 명칭인 두 건물은 현재 명칭으로 표시하�
 
 ## 기관 데이터 연결
 
-- 주차장 혼잡도 CSV의 고유 구역은 P1A, P1B, P2, P4, P5, P6, P7, P8, P9, P10, P11이다. 기관 주차안내도의 번호·기호와 혼잡도 마커의 위치 정의를 대조해 PDF의 같은 기호를 판독했다. OSM의 숫자 주차장 이름과 기관 코드가 지리적으로 다른 사례가 있어, 11곳 모두 기관 안내도 기준 aligned로 표시한다. 구역별 날짜·시간의 최댓값만 ‘최근 기록’에 표시한다. 주차 CSV의 이용허락범위는 제한 없음이다. [주차 CSV](https://www.data.go.kr/data/15164156/fileData.do) · [기관 주차안내](https://www.ksponco.or.kr/olympicpark/parkingInfo.do?mid=a20111000000) · [기관 마커 위치](https://www.ksponco.or.kr/olympicpark/css/contents.css)
+- 주차장 P1A, P1B, P2, P4, P5, P6, P7, P8, P9, P10, P11은 기관 주차안내도의 번호와 마커 위치를 기준으로 표시한다. 주차 현황에는 동2·남2·북2문 실시간 집계를 사용한다. [기관 주차안내](https://www.ksponco.or.kr/olympicpark/parkingInfo.do?mid=a20111000000) · [기관 마커 위치](https://www.ksponco.or.kr/olympicpark/css/contents.css) · [실시간 주차 API](https://www.ksponco.or.kr/pubData/64?mid=a10106020000)
 - 잔디 CSV 8행에는 나홀로나무 중복 1행과 통제기간 안내 1행이 있다. 고유 시설 6곳 중 5곳의 개방 내용을 연결했다. 전시마당은 위치 미확인으로 지도에서 생략했다. 연중 개방과 계절 개방은 원본 표현을 유지한다. [잔디시설 CSV](https://www.data.go.kr/data/15143220/fileData.do)
 - FAQ 제목의 시설명·별칭 또는 주차 키워드가 일치하면 시설에 연결한다. 매칭 단어를 각 답변에 저장한다. 영문 공연 CSV는 컬럼 계약만 기록한다. 잔디·FAQ·공연 CSV의 개별 이용조건은 각 배포기관 메타데이터를 따른다. [FAQ 원천](https://www.data.go.kr/data/15089962/fileData.do)
 - 핸드볼경기장의 표기는 티켓링크 라이브 아레나이며 OSM 원명 SK올림픽핸드볼경기장도 검색할 수 있다. [기관 공연장 안내](https://www.ksponco.or.kr/olympicpark/menu.es?mid=a20301030900)
@@ -87,7 +87,7 @@ OSM 원명이 개관 전 명칭인 두 건물은 현재 명칭으로 표시하�
 | 2. OSM | 미러 요청 성공, 원본 3,360개 저장. 캐시 재실행 시 원천 분류별 개수 출력 |
 | 3. 좌표계 | 하버사인 거리 오차 1% 미만, 역변환, 공연장 외곽선 정합, DOME 중심 오차 0.1m 미만을 테스트. 같은 렌더러에서 OSM만 표시해 방향과 배치 확인 |
 | 4. 안내도 | 12개 기준점 정렬 및 기준점 제외 검증, 녹지·포장면·보행로와 OSM 건물 동시 표시 |
-| 5. 공공데이터 | 주차 11개 ID 일대일 검사. P1A를 검색해 패널에서 최근 기록 확인 |
+| 5. 공공데이터 | 주차 구역 ID와 시설 정보 검사. 탐색과 혼잡도 패널에서 실시간 주차 집계 확인 |
 | 6. 인터랙션 | 데스크톱과 모바일 폭에서 공연장 5개 각각 검색·선택. 데스크톱은 라벨을 끄고 카메라 이동 후 각 공연장 지붕을 실제로 클릭해 정보 패널이 다시 열리는지 확인 |
 | 7. 반응형 | 두 화면 폭에서 스크린샷 저장. 모바일 시트 열기, 시설 선택 및 수계 전환. WebGL이 비활성화된 Chrome에서 대체 문구 확인 |
 | 8. 품질 | npm run build, npx tsc --noEmit, npm run lint, npm test 통과. Next.js 서버에서 기존 보행 진입·카메라 및 renderer.info 확인 |

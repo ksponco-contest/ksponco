@@ -1,7 +1,8 @@
 import { operations, savedHours } from "./operations";
 import { events, savedEvents } from "./events";
-import { conditions, parkingHistory } from "./conditions";
-import type { Feed, FeedName } from "@/features/visit/types";
+import { conditions } from "./conditions";
+import { parkingSummary } from "./parking-summary";
+import { isParkingFeed, type Feed, type FeedName } from "@/features/visit/types";
 const cache = new Map<FeedName, { until: number; data: Feed }>(),
   pending = new Map<FeedName, Promise<Feed>>();
 export async function readFeed(key: FeedName): Promise<Feed> {
@@ -17,14 +18,16 @@ export async function readFeed(key: FeedName): Promise<Feed> {
           ? await events()
           : key === "operations"
             ? await operations()
-            : await conditions(key);
+            : key === "parking-summary"
+              ? await parkingSummary()
+              : await conditions(key);
     } catch {
-      const last = previous?.data.items.length
-        ? previous.data
-        : key === "events"
-          ? savedEvents()
-          : key === "parking"
-            ? parkingHistory()
+      const last = isParkingFeed(key)
+        ? null
+        : previous?.data.items.length
+          ? previous.data
+          : key === "events"
+            ? savedEvents()
             : key === "operations"
               ? savedHours()
               : null;

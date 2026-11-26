@@ -39,12 +39,12 @@ test("exported metre axes, venue identities, CSV links and geometry stay consist
     assert.deepEqual(park.pois.find((p) => p.id === b.id).position, b.center);
   }
   const parking = park.pois.filter((p) => p.kind === "parking");
-  const records = parking.filter((p) => facilities.details[p.id]?.info["최근 기록"]);
-  assert.equal(records.length, 11);
   assert.equal(parking.length, 12);
   assert.ok(parking.every((p) => p.info["진입 방면"] && p.info["인근 시설"]));
+  assert.ok(
+    parking.every((p) => facilities.details[p.id]?.info["최근 기록"] === undefined),
+  );
   assert.equal(park.terrainMeshes.parkingBay, undefined);
-  assert.equal(facilities.details.parking_south3?.info["최근 기록"], undefined);
   assert.ok(
     park.layers.every(
       (l) =>

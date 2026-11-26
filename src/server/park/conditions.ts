@@ -1,49 +1,21 @@
-import facilities from "../../../public/data/facilities.json";
 import park from "../../../public/data/park.json";
 import type { Feed, Entry } from "@/features/visit/types";
 const ids = new Map(park.pois.map((p) => [p.id, p]));
-export function parkingHistory(): Feed {
-  const items: Entry[] = Object.entries(facilities.details).flatMap(
-    ([id, data]) => {
-      if (!id.startsWith("parking_") || !("최근 기록" in data.info)) return [];
-      const [at, value] = data.info["최근 기록"].split(" · ");
-      return [
-        {
-          id,
-          title: ids.get(id)!.name.ko,
-          facilityId: id,
-          observedAt: at.replace(" ", "T") + "+09:00",
-          method: "measured",
-          value,
-        },
-      ];
-    },
-  );
+function unavailable(kind: "parking" | "crowd", source?: string): Feed {
   return {
-    items,
-    updatedAt:
-      items
-        .map((i) => i.observedAt!)
-        .sort()
-        .at(-1) ?? null,
-    source: "한국체육산업개발 주차 기록",
-    state: "stale",
-    message: "과거 관측 기록",
-  };
-}
-export function unavailable(): Feed {
-  return {
-    source: "구역별 혼잡도",
+    source: source ?? (kind === "parking" ? "구역별 주차" : "구역별 혼잡도"),
     state: "unavailable",
     updatedAt: null,
     items: [],
-    message: "현재 제공되는 구역별 관측 정보가 없습니다.",
+    message: kind === "parking"
+      ? "현재 제공되는 구역별 실시간 주차 정보가 없습니다."
+      : "현재 제공되는 구역별 관측 정보가 없습니다.",
   };
 }
 export async function conditions(kind: "parking" | "crowd"): Promise<Feed> {
   const env = "PARK_" + kind.toUpperCase(),
     url = process.env[env + "_URL"];
-  if (!url) return kind === "parking" ? parkingHistory() : unavailable();
+  if (!url) return unavailable(kind);
   const token = process.env[env + "_TOKEN"];
   const res = await fetch(url, {
     headers: token ? { Authorization: "Bearer " + token } : {},
@@ -54,6 +26,7 @@ export async function conditions(kind: "parking" | "crowd"): Promise<Feed> {
   const data = await res.json();
   if (!Array.isArray(data.items) || typeof data.source !== "string")
     throw Error("관측 형식 오류");
+  const now = Date.now();
   const items: Entry[] = data.items.map((r: Entry) => {
     const p = ids.get(r.facilityId ?? "");
     const t = Date.parse(r.observedAt ?? "");
@@ -62,7 +35,7 @@ export async function conditions(kind: "parking" | "crowd"): Promise<Feed> {
       (kind === "parking" && p.kind !== "parking") ||
       !/(Z|[+-]\d{2}:\d{2})$/i.test(r.observedAt ?? "") ||
       !Number.isFinite(t) ||
-      t > Date.now() + 60000 ||
+      t > now + 60000 ||
       !["원활", "보통", "혼잡", "매우 혼잡"].includes(r.value ?? "") ||
       !["measured", "estimated"].includes(r.method ?? "")
     )
@@ -107,20 +80,24 @@ export async function conditions(kind: "parking" | "crowd"): Promise<Feed> {
   });
   if (new Set(items.map((i) => i.id)).size !== items.length)
     throw Error("구역 중복");
+  const readings = kind === "parking"
+    ? items.filter((i) => i.method === "measured" && now - Date.parse(i.observedAt!) <= 900000)
+    : items;
+  if (kind === "parking" && !readings.length) return unavailable(kind, data.source);
   const updatedAt =
-    items
+    readings
       .map((i) => i.observedAt!)
       .sort()
       .at(-1) ?? null;
   return {
     source: data.source,
-    items,
+    items: readings,
     updatedAt,
-    state: !items.length
+    state: !readings.length
       ? "published"
-      : items.some((i) => Date.now() - Date.parse(i.observedAt!) > 900000)
+      : readings.some((i) => now - Date.parse(i.observedAt!) > 900000)
         ? "stale"
-        : items.some((i) => i.method === "estimated")
+        : readings.some((i) => i.method === "estimated")
           ? "published"
           : "live",
   };

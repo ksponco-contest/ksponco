@@ -6,11 +6,12 @@
 | --- | --- |
 | /api/park/events | 한국체육산업개발 공식 일정 화면의 JSON 엔드포인트에서 한국 시간 기준 이번 달과 다음 달을 조회한다. 행사 번호로 중복을 제거하고 공식 명칭을 시설 ID로 연결한다. 확인할 수 없는 장소는 원문만 제공한다. |
 | /api/park/operations | 공식 도보·광장 이용 시간. 운영 피드가 설정되면 서버에서 조회한다. 정규 시간에는 현장 통제 여부가 포함되지 않는다. |
-| /api/park/parking | 설정된 관측 피드 또는 기관 CSV의 주차장별 마지막 관측값을 제공한다. CSV 응답 상태는 stale이다. |
+| /api/park/parking | 설정된 공급자의 최근 15분 이내 구역별 실측 주차 관측만 제공한다. 공급자가 없거나 최근 실측값이 없으면 빈 목록을 반환한다. |
+| /api/park/parking-summary | 한국체육산업개발 실시간 주차 API의 동2·남2·북2문 합계 `parking_sum`을 `reportedCount`로 제공한다. `updatedAt`은 API 확인 시각이다. 공원 전체 약 2,800대는 별도의 공식 안내 수치이며, 집계 범위가 달라 잔여 면수를 계산할 수 없다. [실시간 주차 API 명세](https://www.ksponco.or.kr/pubData/64?mid=a10106020000) · [공원 주차시설 안내](https://www.ksponco.or.kr/olympicpark/customFaq/list?mid=a20701000000&order=&page=1&search=%EC%A3%BC%EC%B0%A8&searchCg=) |
 | /api/park/crowd | 공급자가 제공한 구역별 관측·예측. 미연결 상태에는 빈 배열을 반환한다. |
 | /api/park/walk?from=auto&to=venue_kspodome | 지도상 출입문·시설 ID를 받는다. auto는 연결 경로가 있는 가까운 출입문을 선택한다. 반환값은 출발지 ID와 동쪽 X·남쪽 Z 미터 좌표의 점 목록이다. |
 
-모든 정보 응답은 items, source, state, updatedAt을 제공한다. published는 게시된 정보, live는 최근 관측, stale은 지난 자료, unavailable은 미연결, error는 조회 실패다. 정상 응답의 빈 items는 제공된 항목이 없음을 뜻한다. 서버는 같은 프로세스의 중복 요청을 합치며 공연 일정은 최대 5분, 나머지는 30초간 재사용한다. 실패 시 마지막 정상 응답 또는 날짜가 포함된 보관본을 반환한다. 대체 자료가 없으면 503으로 응답한다. 클라이언트는 열린 탭에서 분당 한 번 확인한다.
+모든 정보 응답은 items, source, state, updatedAt을 제공한다. published는 게시된 정보, live는 최근 관측, stale은 지난 자료, unavailable은 표시할 정보 없음, error는 조회 실패다. 정상 응답의 빈 items는 제공된 항목이 없음을 뜻한다. 서버는 같은 프로세스의 중복 요청을 합치며 공연 일정은 최대 5분, 나머지는 30초간 재사용한다. 공연·운영·혼잡도는 갱신 실패 시 마지막 정상 응답 또는 보관본이 있으면 표시한다. 클라이언트는 열린 탭에서 분당 한 번 확인한다.
 
 ## 공급자 계약
 
@@ -25,7 +26,7 @@ PARK_PARKING_URL과 PARK_CROWD_URL은 GET으로 JSON 객체를 반환해야 한�
 | available, capacity | 선택 필드. 0 이상의 정수인 주차 가능·총 대수 |
 | polygon | 선택 필드. 같은 지도 좌표계의 구역 외곽선. 외곽선이 없으면 해당 지점에만 기호를 표시 |
 
-15분을 초과한 관측이 포함되면 응답 전체를 stale로 표시한다. 예측이 포함된 응답은 live로 표시하지 않는다. 운영 피드는 source, updatedAt, items를 갖고 각 항목에 id, title, value 문자열을 제공한다. 운영 피드 및 주차·혼잡도 피드 URL은 배포 관리자가 설정한다.
+구역별 주차는 15분이 지난 관측과 예측을 제외한다. 실시간 주차 합계나 구역별 주차 갱신이 실패하면 503과 빈 목록을 반환한다. 혼잡도는 15분을 초과한 관측이 포함되면 stale, 예측이 포함되면 published로 표시한다. 운영 피드는 source, updatedAt, items를 갖고 각 항목에 id, title, value 문자열을 제공한다. 운영 피드 및 주차·혼잡도 피드 URL은 배포 관리자가 설정한다.
 
 ## 경로와 위치 정확도
 

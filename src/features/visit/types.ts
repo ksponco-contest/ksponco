@@ -1,5 +1,14 @@
-export const feeds = ["events", "operations", "parking", "crowd"] as const;
+export const feeds = [
+  "events",
+  "operations",
+  "parking",
+  "parking-summary",
+  "crowd",
+] as const;
 export type FeedName = (typeof feeds)[number];
+export function isParkingFeed(name: FeedName) {
+  return name === "parking" || name === "parking-summary";
+}
 export interface Entry {
   id: string;
   title: string;
@@ -20,6 +29,7 @@ export interface Entry {
   method?: "measured" | "estimated";
 }
 export interface Feed {
+  reportedCount?: number;
   items: Entry[];
   source: string;
   updatedAt: string | null;

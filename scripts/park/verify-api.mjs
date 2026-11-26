@@ -25,6 +25,18 @@ const upstream = createServer((req, res) => {
             capacity: 20,
             observedAt,
           },
+          {
+            facilityId: "parking_P1B",
+            method: "measured",
+            value: "혼잡",
+            observedAt: new Date(Date.now() - 16 * 60000).toISOString(),
+          },
+          {
+            facilityId: "parking_P2",
+            method: "estimated",
+            value: "혼잡",
+            observedAt,
+          },
         ]
       : feed === "crowd"
         ? [
@@ -77,6 +89,7 @@ try {
     ["parking", "parking", "crowd", "operations"].map(load),
   );
   assert.equal(parking.state, "live");
+  assert.equal(parking.items.length, 1);
   assert.equal(parking.items[0].available, 12);
   assert.deepEqual(second, parking);
   assert.equal(calls.get("parking"), 1);
@@ -99,14 +112,16 @@ try {
     assert.ok(r.points.length > 1);
   }
   await pause(30500);
-  const [stale, empty] = await Promise.all(["parking", "crowd"].map(load));
-  assert.equal(stale.state, "stale");
-  assert.equal(stale.updatedAt, parking.updatedAt);
-  assert.deepEqual(stale.items, parking.items);
+  const [failedParking, empty] = await Promise.all([fetch(base + "parking"), load("crowd")]);
+  assert.equal(failedParking.status, 503);
+  const failed = await failedParking.json();
+  assert.equal(failed.state, "error");
+  assert.equal(failed.updatedAt, null);
+  assert.deepEqual(failed.items, []);
   assert.deepEqual(empty.items, []);
   assert.notEqual(empty.state, "live");
   console.log(
-    "Verified provider authorization, deduplication, live and estimated readings, stale fallback, empty feed and five venue routes.",
+    "Verified provider authorization, deduplication, live-only parking, empty feed and five venue routes.",
   );
 } finally {
   server.kill("SIGTERM");

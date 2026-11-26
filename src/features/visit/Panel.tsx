@@ -71,6 +71,24 @@ function Metadata({ feed, name }: { feed?: Feed; name: FeedName }) {
     </div>
   );
 }
+const parkingNumber = new Intl.NumberFormat("ko-KR");
+function ParkingSummary({ feed }: { feed?: Feed }) {
+  const count = feed?.state === "live" ? feed.items[0]?.reportedCount : undefined;
+  return (
+    <>
+      <p>
+        {count === undefined
+          ? feed
+            ? "동2·남2·북2문 합계 확인 불가"
+            : "주차 집계 불러오는 중…"
+          : `동2·남2·북2문 실시간 집계 ${parkingNumber.format(count)}대`}
+      </p>
+      <p>공원 전체 수용 규모 약 2,800대</p>
+      <p>공원 전체 실시간 잔여 면수 미제공</p>
+      <Metadata name="parking-summary" feed={feed} />
+    </>
+  );
+}
 function RoutePlanner({ park, p }: { park: ParkData; p: Poi }) {
   const gates = useMemo(
     () =>
@@ -326,7 +344,9 @@ export function VisitPanel({
               {condition.state === "stale" ? "이전 기록 · " : ""}
               {reading.method === "estimated" ? "예측" : "관측"} {reading.value}
               {reading.available !== undefined &&
-                " · 주차 가능 " + reading.available + "대"}
+                " · 주차 가능 " + parkingNumber.format(reading.available) + "대"}
+              {reading.capacity !== undefined &&
+                " · 전체 " + parkingNumber.format(reading.capacity) + "면"}
             </p>
             {reading.observedAt && (
               <small>{timestamp(reading.observedAt)} 기준</small>
@@ -430,7 +450,10 @@ export function VisitPanel({
                       {f.state === "stale" ? "당시 " : ""}
                       {e.value}
                       {e.available !== undefined && (
-                        <small>주차 가능 {e.available}대</small>
+                        <small>주차 가능 {parkingNumber.format(e.available)}대</small>
+                      )}
+                      {e.capacity !== undefined && (
+                        <small>전체 {parkingNumber.format(e.capacity)}면</small>
                       )}
                     </span>
                   </button>
@@ -448,6 +471,10 @@ export function VisitPanel({
       </>
     );
   return (
+        <section>
+          <h3>주차 현황</h3>
+          <ParkingSummary feed={data["parking-summary"]} />
+        </section>
     <>
       <div className="today">
         <h2>오늘의 공원</h2>
@@ -514,16 +541,7 @@ export function VisitPanel({
             구역별 보기 <ChevronRight size={13} />
           </button>
         </div>
-        <p>
-          {data.parking?.state === "live"
-            ? "실시간 관측 제공"
-            : data.parking?.state === "stale"
-              ? "현재 주차 가능 대수 미제공"
-              : data.parking
-                ? "주차 관측 정보 확인"
-                : "불러오는 중…"}
-        </p>
-        <Metadata name="parking" feed={data.parking} />
+        <ParkingSummary feed={data["parking-summary"]} />
       </section>
       <section>
         <div className="sectionHead">

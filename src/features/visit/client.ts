@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { feeds, type FeedName, type Feed } from "./types";
+import { feeds, isParkingFeed, type FeedName, type Feed } from "./types";
 import type { Vec2 } from "@/types/park";
 export const useVisit = create<{
   data: Partial<Record<FeedName, Feed>>;
@@ -18,7 +18,7 @@ export function refresh(key: FeedName) {
       if (!Array.isArray(value.items)) throw Error();
     } catch {
       const old = useVisit.getState().data[key];
-      value = old?.items.length
+      value = !isParkingFeed(key) && old?.items.length
         ? { ...old, state: "stale", message: "연결 지연 · 이전 정보" }
         : {
             state: "error",

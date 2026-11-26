@@ -78,7 +78,7 @@ try {
         .getAttribute("aria-pressed"),
       "true",
     );
-    assert.ok((await page.locator(".observation").count()) > 0);
+    await page.getByRole("heading", { name: "주차 현황", exact: true }).waitFor();
     await page
       .getByRole("navigation")
       .getByRole("button", { name: "탐색", exact: true })
@@ -211,7 +211,7 @@ try {
     }
     await page.getByPlaceholder("공연, 시설, 주차장 검색").fill("P1A");
     await panel.locator(".result").first().click();
-    assert.match(await page.locator(".contextScroll").innerText(), /최근 기록/);
+    assert.doesNotMatch(await page.locator(".contextScroll").innerText(), /최근 기록/);
     await page.locator(".layerButton").click();
     const water = page.getByRole("button", { name: "수계", exact: true });
     await water.click();
