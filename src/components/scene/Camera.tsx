@@ -181,9 +181,19 @@ export function Labels({ park }: { park: ParkData }) {
         if (e.facilityId && e.end! >= seoulDate() && !result.has(e.facilityId))
           result.set(e.facilityId, { title: e.title, event: e.id });
       }
-    if (layers.parking)
-      for (const p of park.pois.filter((p) => p.kind === "parking"))
-        result.set(p.id, { title: p.name.ko });
+    if (layers.parking) {
+      for (const gate of ["gate_동2문", "gate_남2문", "gate_북2문"]) {
+        const entrance = park.pois.find(p => p.id === gate);
+        if (entrance) result.set(gate, { title: entrance.name.ko + " · 주차 집계 출입문" });
+      }
+      for (const p of park.pois.filter((p) => p.kind === "parking")) {
+        const reading = data.parking?.items.find(item => item.facilityId === p.id);
+        const value = reading?.available !== undefined
+          ? "잔여 " + reading.available + "면"
+          : reading?.value;
+        result.set(p.id, { title: value ? p.name.ko + " · " + value : p.name.ko });
+      }
+    }
     if (layers.crowd)
       for (const e of data.crowd?.items ?? [])
         if (e.facilityId)
