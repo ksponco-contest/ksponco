@@ -63,6 +63,8 @@ export interface ParkData {
     kind: "road" | "footway";
     width: number;
     points: Vec2[];
+    /** Crosses water: drawn as a raised deck instead of on the terrain. */
+    bridge?: boolean;
   })[];
   fixtures: {
     kind: "bench" | "lamp";

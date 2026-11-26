@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { PerspectiveCamera } from "@react-three/drei";
 import type { PerspectiveCamera as ThreeCamera } from "three";
-import { getElevation } from "@/lib/geo/elevation";
+import { surfaceHeight } from "@/lib/geo/bridges";
 import { walkingArea } from "@/lib/geo/walking";
 import { walkKeys, usePark } from "@/stores/parkStore";
 import type { ParkData } from "@/types/park";
@@ -114,7 +114,7 @@ export function Walker({ park }: { park: ParkData }) {
     }
     const camera = ref.current;
     if (!camera) return;
-    camera.position.set(p.x, getElevation(p.x, p.z) + 1.78, p.z);
+    camera.position.set(p.x, surfaceHeight(park, p.x, p.z) + 1.78, p.z);
     camera.rotation.set(p.pitch, -p.yaw, 0, "YXZ");
     const marker = document.getElementById("walk-position");
     marker?.setAttribute(

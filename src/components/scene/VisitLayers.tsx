@@ -2,6 +2,7 @@ import { useEffect, useMemo } from "react";
 import { Line } from "@react-three/drei";
 import { DoubleSide, Shape, ShapeGeometry } from "three";
 import { getElevation } from "@/lib/geo/elevation";
+import { surfaceHeight } from "@/lib/geo/bridges";
 import { useVisit } from "@/features/visit/client";
 import { usePark } from "@/stores/parkStore";
 import type { ParkData, Vec2 } from "@/types/park";
@@ -57,10 +58,10 @@ export function VisitLayers({ park }: { park: ParkData }) {
     () =>
       path.map(([x, z]): [number, number, number] => [
         x,
-        getElevation(x, z) + 0.65,
+        surfaceHeight(park, x, z) + 0.65,
         z,
       ]),
-    [path],
+    [path, park],
   );
   return (
     <>

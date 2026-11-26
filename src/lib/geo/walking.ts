@@ -27,9 +27,26 @@ export function walkingArea(park: ParkData) {
       bottom: Math.max(...zs),
     };
   });
+  // Bridge decks pass over the water obstacles (see bridges.ts for their heights).
+  const decks = park.lines.filter((l) => l.bridge);
+  function onDeck(x: number, z: number) {
+    return decks.some(({ points, width }) =>
+      points.slice(1).some(([c, d], i) => {
+        const [a, b] = points[i],
+          dx = c - a,
+          dz = d - b;
+        const t = Math.min(
+          1,
+          Math.max(0, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1)),
+        );
+        return Math.hypot(a + t * dx - x, b + t * dz - z) <= width / 2;
+      }),
+    );
+  }
   function allowed(x: number, z: number) {
+    if (!inside(x, z, park.boundary)) return false;
+    if (onDeck(x, z)) return true;
     return (
-      inside(x, z, park.boundary) &&
       !obstacles.some(
         (o) =>
           x >= o.left &&

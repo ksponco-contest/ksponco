@@ -16,6 +16,7 @@ import { Walker } from "./Walker";
 import { Fixtures } from "./Fixtures";
 import { Environment } from "@react-three/drei";
 import { Terrain } from "./Terrain";
+import { Bridges } from "./Bridges";
 import { Surroundings } from "./Surroundings";
 import { Trees } from "./Trees";
 import { LoneTree, LONE_TREE } from "./LoneTree";
@@ -182,6 +183,7 @@ export default function ParkCanvas({ park }: { park: ParkData }) {
           <group visible={!interior}>
             <Surroundings />
             <Terrain park={park} />
+            <Bridges park={park} />
             <Trees points={treePoints} />
             <Suspense fallback={null}>
               <LoneTree park={park} />

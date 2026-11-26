@@ -56,6 +56,8 @@ def bake(park):
         for outer, holes in zip(layer["polygons"], layer["holes"]):
             surfaces[layer["kind"]].append(Polygon(outer, holes).buffer(0))
     for line in park["lines"]:
+        if line.get("bridge"):
+            continue  # raised deck, drawn by Bridges.tsx
         surfaces[line["kind"]].append(
             LineString(line["points"]).buffer(
                 line["width"] / 2, cap_style="flat", join_style="bevel"

@@ -20,6 +20,9 @@ def build():
         if l["kind"]=="footway":areas.append(LineString(l["points"]).buffer(l["width"]/2))
     obstacles.extend(Polygon(b["footprint"][0],b["footprint"][1:]).buffer(.4) for b in data["buildings"])
     surface=unary_union(areas).intersection(Polygon(data["boundary"])).difference(unary_union(obstacles))
+    # Bridge decks cross the water obstacles; the 북2문 road bridge carries the footway too.
+    decks=[LineString(l["points"]).buffer(l["width"]/2,cap_style="flat") for l in data["lines"] if l.get("bridge")]
+    surface=surface.union(unary_union(decks).intersection(Polygon(data["boundary"])))
     prepare(surface)
     x,z,xx,zz=surface.bounds
     x,z=math.floor(x),math.floor(z);step=1

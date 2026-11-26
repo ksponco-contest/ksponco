@@ -4,7 +4,7 @@ import json, sys, random
 from collections import defaultdict
 from pathlib import Path
 from shapely.geometry import Point, Polygon, LineString
-from shapely.ops import polygonize, unary_union
+from shapely.ops import polygonize, substring, unary_union
 from guide import alignment, guide_surfaces
 from facilities import attach_csv
 from relief import bake
@@ -220,6 +220,11 @@ for i, (t, g, typ) in features.items():
             "cycleway",
             "bridleway",
         )
+        if i == 474088362:
+            # East of 나홀로나무 this way loops back north from the diagonal trail
+            # across the open lawn. The Naver map and the aerial view show only
+            # grass there (2026-11-26), so keep the diagonal part alone.
+            g = substring(g, 0, g.project(Point(-598.4, -278.2)))
         for segment in parts(g.intersection(region), "LineString"):
             lines.append(
                 dict(
@@ -228,6 +233,8 @@ for i, (t, g, typ) in features.items():
                     confidence="measured",
                     width=2.8 if foot else 7,
                     points=ring(segment.simplify(0.4).coords),
+                    # Resolved against the water below once it is merged.
+                    _bridge=t.get("bridge", "no") != "no",
                 )
             )
     if t.get("amenity") in ("toilets", "cafe") and g.centroid.within(boundary):
@@ -300,6 +307,35 @@ for id, name, i in [
 guide_poi("landmark_fort", "plaza", "몽촌토성", (300, 520))
 
 water = unary_union(zones["water"])
+# Bridges over water are drawn as raised decks (Bridges.tsx); draped on the terrain
+# they sank under the water surface and the crossing looked cut. Bridges over dry
+# ground (overpasses, boardwalks) stay on the terrain.
+for line in lines:
+    if line.pop("_bridge") and LineString(line["points"]).intersects(water):
+        line["bridge"] = True
+# 성내천 footbridge between the inner trail and the east-bank trail, north of the
+# 서울체육중 grounds. OSM has no way here; the Naver general map and satellite view
+# (2026-11-26) both show it. Ends are read from the map (about ±5 m) and snapped
+# onto the two mapped trails.
+foot_trails = [LineString(l["points"]) for l in lines if l["kind"] == "footway"]
+
+
+def on_trail(x, z):
+    p = Point(x, z)
+    trail = min(foot_trails, key=p.distance)
+    return coord(trail.interpolate(trail.project(p)).coords[0])
+
+
+lines.append(
+    dict(
+        kind="footway",
+        source="manual",
+        confidence="aligned",
+        width=2.8,
+        points=[on_trail(7.7, -306.3), on_trail(39.5, -311.5)],
+        bridge=True,
+    )
+)
 # Guide path fill is a backing shape under green parcels; remove visible foreground.
 guide["path"] = guide["path"].difference(
     unary_union([guide["grass"], guide["water"], water])
