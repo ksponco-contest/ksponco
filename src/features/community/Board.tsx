@@ -14,6 +14,8 @@ import {
 import {
   BOARDS,
   LIMITS,
+  PASSWORD_MAX,
+  PASSWORD_MIN,
   TOPICS,
   hasDraftContent,
   hasPlaceName,
@@ -247,8 +249,16 @@ export function Compose({
     () => [...events].sort((a, b) => (b.start ?? "").localeCompare(a.start ?? "")),
     [events],
   );
-  const set = (key: string, value: string) =>
+  const set = (key: string, value: string) => {
     setForm((f) => ({ ...f, [key]: value }));
+    setError("");
+  };
+  const passwordProblem = post ? "" : postPasswordError(form.password, form.passwordConfirm);
+  const showPasswordProblem = Boolean(error && passwordProblem);
+  const passwordInvalid = showPasswordProblem &&
+    (form.password.length < PASSWORD_MIN || form.password.length > PASSWORD_MAX);
+  const passwordConfirmInvalid = showPasswordProblem && !passwordInvalid &&
+    form.password !== form.passwordConfirm;
 
   function requestClose() {
     const dirty = post
@@ -477,9 +487,10 @@ export function Compose({
                 <input
                   type="password"
                   value={form.password}
-                  minLength={6}
-                  maxLength={64}
+                  minLength={PASSWORD_MIN}
+                  maxLength={PASSWORD_MAX}
                   required
+                  aria-invalid={passwordInvalid || undefined}
                   autoComplete="new-password"
                   onChange={(e) => set("password", e.target.value)}
                 />
@@ -489,9 +500,10 @@ export function Compose({
                 <input
                   type="password"
                   value={form.passwordConfirm}
-                  minLength={6}
-                  maxLength={64}
+                  minLength={PASSWORD_MIN}
+                  maxLength={PASSWORD_MAX}
                   required
+                  aria-invalid={passwordConfirmInvalid || undefined}
                   autoComplete="new-password"
                   onChange={(e) => set("passwordConfirm", e.target.value)}
                 />
@@ -504,8 +516,8 @@ export function Compose({
               <input
                 type="password"
                 value={form.password}
-                minLength={6}
-                maxLength={64}
+                minLength={PASSWORD_MIN}
+                maxLength={PASSWORD_MAX}
                 required
                 autoComplete="current-password"
                 onChange={(e) => set("password", e.target.value)}

@@ -2372,6 +2372,11 @@
   background: #fff;
   font: inherit;
 }
+.communityFormBody input[aria-invalid="true"],
+.communityComments input[aria-invalid="true"] {
+  border-color: #d92d20;
+  box-shadow: 0 0 0 2px rgba(217, 45, 32, 0.14);
+}
 .communityComments {
   display: grid;
   gap: 14px;

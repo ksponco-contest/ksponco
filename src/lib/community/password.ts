@@ -1,7 +1,7 @@
 import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { PASSWORD_MAX, PASSWORD_MIN } from "./post.ts";
 
-export const PASSWORD_MIN = 6;
-export const PASSWORD_MAX = 64;
+export { PASSWORD_MAX, PASSWORD_MIN };
 const KEY_LENGTH = 32;
 const ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
 const ATTEMPT_MAX = 5;

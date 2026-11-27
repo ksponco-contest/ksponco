@@ -3,7 +3,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, CalendarDays, MapPin, Pencil, Trash2 } from "lucide-react";
-import { contactHref, hasPlaceName, type Post } from "@/lib/community/post";
+import {
+  PASSWORD_MAX,
+  PASSWORD_MIN,
+  contactHref,
+  hasPlaceName,
+  type Post,
+} from "@/lib/community/post";
 import type { Entry } from "@/features/visit/types";
 import type { Poi } from "@/types/park";
 import { useCommunity, getPost } from "./client";
@@ -86,8 +92,8 @@ export function PostPage({ id, places, events }: { id: string; places: Poi[]; ev
             수정·삭제 비밀번호
             <input
               type="password"
-              minLength={6}
-              maxLength={64}
+              minLength={PASSWORD_MIN}
+              maxLength={PASSWORD_MAX}
               autoComplete="current-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
@@ -97,12 +103,12 @@ export function PostPage({ id, places, events }: { id: string; places: Poi[]; ev
         <div className="communityActions">
           {mayManage && (
             <>
-              <button disabled={post.access === "password" && password.length < 6} onClick={() => setEditing(true)}>
+              <button disabled={post.access === "password" && password.length < PASSWORD_MIN} onClick={() => setEditing(true)}>
                 <Pencil size={14} /> 수정
               </button>
               <button
                 className="communityDelete"
-                disabled={post.access === "password" && password.length < 6}
+                disabled={post.access === "password" && password.length < PASSWORD_MIN}
                 onClick={async () => {
                   try {
                     await remove(post.id, { password: password || undefined });

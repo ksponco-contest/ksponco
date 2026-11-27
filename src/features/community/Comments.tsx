@@ -1,7 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
-import type { Comment } from "@/lib/community/post";
+import {
+  PASSWORD_MAX,
+  PASSWORD_MIN,
+  postPasswordError,
+  type Comment,
+} from "@/lib/community/post";
 import {
   getComments,
   removeComment,
@@ -38,6 +43,11 @@ export function Comments({ postId }: { postId: string }) {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    const passwordProblem = postPasswordError(password, passwordConfirm, "댓글 비밀번호");
+    if (passwordProblem) {
+      setMessage(passwordProblem);
+      return;
+    }
     setBusy(true);
     try {
       await writeComment(postId, { nickname, body, password, passwordConfirm });
@@ -51,6 +61,12 @@ export function Comments({ postId }: { postId: string }) {
       setBusy(false);
     }
   }
+  const passwordProblem = postPasswordError(password, passwordConfirm, "댓글 비밀번호");
+  const showPasswordProblem = Boolean(message && passwordProblem);
+  const passwordInvalid = showPasswordProblem &&
+    (password.length < PASSWORD_MIN || password.length > PASSWORD_MAX);
+  const passwordConfirmInvalid = showPasswordProblem && !passwordInvalid &&
+    password !== passwordConfirm;
 
   return (
     <section className="communityComments" aria-labelledby="comments-title">
@@ -83,8 +99,8 @@ export function Comments({ postId }: { postId: string }) {
                         <input
                           type="password"
                           value={deletePassword}
-                          minLength={6}
-                          maxLength={64}
+                          minLength={PASSWORD_MIN}
+                          maxLength={PASSWORD_MAX}
                           required
                           autoComplete="current-password"
                           onChange={(event) => setDeletePassword(event.target.value)}
@@ -110,7 +126,7 @@ export function Comments({ postId }: { postId: string }) {
       ) : (
         <p className="notice">아직 댓글이 없어요.</p>
       )}
-      <form onSubmit={submit}>
+      <form onSubmit={submit} noValidate>
           <label htmlFor="comment-nickname">닉네임</label>
           <input
             id="comment-nickname"
@@ -134,22 +150,30 @@ export function Comments({ postId }: { postId: string }) {
             id="comment-password"
             type="password"
             value={password}
-            minLength={6}
-            maxLength={64}
+            minLength={PASSWORD_MIN}
+            maxLength={PASSWORD_MAX}
             required
+            aria-invalid={passwordInvalid || undefined}
             autoComplete="new-password"
-            onChange={(event) => setPassword(event.target.value)}
+            onChange={(event) => {
+              setPassword(event.target.value);
+              setMessage("");
+            }}
           />
           <label htmlFor="comment-password-confirm">비밀번호 확인</label>
           <input
             id="comment-password-confirm"
             type="password"
             value={passwordConfirm}
-            minLength={6}
-            maxLength={64}
+            minLength={PASSWORD_MIN}
+            maxLength={PASSWORD_MAX}
             required
+            aria-invalid={passwordConfirmInvalid || undefined}
             autoComplete="new-password"
-            onChange={(event) => setPasswordConfirm(event.target.value)}
+            onChange={(event) => {
+              setPasswordConfirm(event.target.value);
+              setMessage("");
+            }}
           />
           <button type="submit" disabled={busy}>{busy ? "등록 중…" : "댓글 등록"}</button>
       </form>
