@@ -1,4 +1,5 @@
-import grid from "./park-heights.json";
+// The attribute lets build scripts import this module in plain node too.
+import grid from "./park-heights.json" with { type: "json" };
 
 // Both the baked surface and this sampler split each square from NW to SE.
 export function getElevation(x: number, z: number) {

@@ -37,4 +37,4 @@ scripts/park/walk-network.py는 기존 지도에서 산책로·광장·포장면
 
 ## 검증
 
-`npm test`는 공연장 5곳에 대해 출입문에서 연결된 보행 경로가 있는지 확인한다. `npm run build` 후 `node scripts/park/verify-api.mjs`는 별도의 로컬 테스트 서버에서 공급자 인증, 중복 요청 병합, 실측·예측 구분, 빈 응답, 갱신 실패 시각 보존, 경로 API를 검증한다. `PARK_URL=http://127.0.0.1:3000 node scripts/park/verify-browser.mjs`는 실행 중인 앱에서 공연 선택, 시설 검색, 경로 요청, 지도 객체 클릭, 모바일 패널, 보행 시점 진입·이동과 복귀를 검사한다.
+`npm test`는 공연장 5곳에 대해 출입문에서 연결된 보행 경로가 있는지 확인한다. `npm run build` 후 `node scripts/park/verify-api.mjs`는 별도의 로컬 테스트 서버에서 공급자 인증, 중복 요청 병합, 실측·예측 구분, 빈 응답, 갱신 실패 시각 보존, 경로 API를 검증한다. `node scripts/park/verify-browser.mjs`는 실행 중인 앱에서 공연 선택, 귀가 계획(날짜 기반 시간표 자동 판정·환승 막차 경로·역산·심야 행사 운영 안내·출구별 계산 근거), 시설 검색, 경로 요청, 지도 객체 클릭, 모바일 패널, 보행 시점 진입·이동과 복귀를 검사한다. 기본 주소는 `http://localhost:3000`이고 `PARK_URL`로 바꾼다. 개발 서버는 자신이 뜬 호스트가 아닌 곳에서 오는 `/_next` 요청을 막으므로 `127.0.0.1`로 접속하면 장면이 로더에서 멈춘다.
