@@ -31,7 +31,7 @@ test("현재 운영 스키마를 마이그레이션해도 기존 글과 authorKe
   const migrated = new DatabaseSync(file);
   t.after(() => migrated.close());
   const columns = migrated.prepare("PRAGMA table_info(post)").all().map((c) => c.name);
-  assert.ok(columns.includes("authorId"));
+  assert.equal(columns.includes("authorId"), false);
   assert.ok(columns.includes("passwordHash"));
   assert.ok(columns.includes("updatedAt"));
   assert.deepEqual(

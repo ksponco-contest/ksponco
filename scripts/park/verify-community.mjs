@@ -78,30 +78,27 @@ try {
       const detail = page.getByRole("main", { name: "게시글 상세" });
       await detail.locator("dt", { hasText: "공연" }).waitFor();
       await detail.locator("dt", { hasText: "장소" }).waitFor();
-      await page.getByRole("heading", { name: "댓글" }).waitFor();
-      await page.getByRole("button", { name: "로그인" }).first().click();
-      const auth = page.getByRole("form", { name: "커뮤니티 로그인" });
-      await auth.getByLabel("닉네임").fill("브라우저검증");
-      await auth.getByLabel("비밀번호").fill("secret1");
-      const loginResponse = page.waitForResponse((response) =>
-        response.url().endsWith("/api/auth") && response.request().method() === "POST",
-      );
-      await auth.getByRole("button", { name: "로그인", exact: true }).click();
-      if ((await loginResponse).status() === 401) {
-        const registerResponse = page.waitForResponse((response) =>
-          response.url().endsWith("/api/auth") && response.request().method() === "POST",
-        );
-        await auth.getByRole("button", { name: "처음 가입" }).click();
-        assert.equal((await registerResponse).status(), 201);
-      }
-      await page.getByRole("button", { name: "브라우저검증 · 로그아웃" }).first().waitFor();
-      await page.getByLabel("댓글 남기기").fill("로컬 로그인 댓글 검증");
+      const comments = page.locator(".communityComments");
+      await comments.getByRole("heading", { name: "댓글" }).waitFor();
+      await comments.getByLabel("닉네임").fill("브라우저검증");
+      await comments.getByLabel("댓글 남기기").fill("비밀번호 댓글 검증");
+      await comments.getByLabel("댓글 비밀번호", { exact: true }).fill("comment1");
+      await comments.getByLabel("비밀번호 확인").fill("comment1");
       const commentResponse = page.waitForResponse((response) =>
         response.url().includes("/comments") && response.request().method() === "POST",
       );
-      await page.getByRole("button", { name: "댓글 등록" }).click();
+      await comments.getByRole("button", { name: "댓글 등록" }).click();
       assert.equal((await commentResponse).status(), 201);
-      await page.locator(".communityComments li", { hasText: "로컬 로그인 댓글 검증" }).waitFor();
+      const comment = comments.locator("li", { hasText: "비밀번호 댓글 검증" });
+      await comment.waitFor();
+      await comment.getByRole("button", { name: "댓글 삭제" }).click();
+      await comment.getByLabel("댓글 비밀번호").fill("comment1");
+      const commentDelete = page.waitForResponse((response) =>
+        response.url().includes("/comments/") && response.request().method() === "DELETE",
+      );
+      await comment.getByRole("button", { name: "확인" }).click();
+      assert.equal((await commentDelete).status(), 204);
+      await comment.waitFor({ state: "detached" });
       await page.getByLabel("수정·삭제 비밀번호").fill("secret1");
       await page.getByRole("button", { name: "수정" }).click();
       const edit = page.getByRole("form", { name: "글 수정" });

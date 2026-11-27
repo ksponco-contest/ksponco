@@ -88,21 +88,7 @@ export function migrateCommunity(db: DatabaseSync) {
   if (!applied.get("003_local_auth")) {
     db.exec("BEGIN IMMEDIATE");
     try {
-      db.exec(`
-        CREATE TABLE IF NOT EXISTS community_user (
-          id           TEXT PRIMARY KEY,
-          nickname     TEXT NOT NULL UNIQUE COLLATE NOCASE,
-          passwordHash TEXT NOT NULL,
-          createdAt    TEXT NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS community_session (
-          tokenHash TEXT PRIMARY KEY,
-          userId    TEXT NOT NULL REFERENCES community_user(id) ON DELETE CASCADE,
-          createdAt TEXT NOT NULL,
-          expiresAt TEXT NOT NULL
-        );
-        CREATE INDEX IF NOT EXISTS community_session_expiry ON community_session(expiresAt);
-      `);
+      // 과거 배포와 원장 순서를 맞추되, 새 DB에는 폐기된 로그인 테이블을 만들지 않는다.
       record.run("003_local_auth", new Date().toISOString());
       db.exec("COMMIT");
     } catch (error) {
@@ -114,6 +100,8 @@ export function migrateCommunity(db: DatabaseSync) {
   if (!applied.get("004_anonymous_comments")) {
     db.exec("BEGIN IMMEDIATE");
     try {
+      if (hasColumn(db, "post", "authorId"))
+        db.exec("ALTER TABLE post DROP COLUMN authorId");
       db.exec(`
         CREATE TABLE comment_anonymous (
           id           TEXT PRIMARY KEY,

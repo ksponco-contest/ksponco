@@ -1986,14 +1986,6 @@
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.64);
 }
-.communityHead .communityLogin {
-  width: auto;
-  margin-left: auto;
-  padding: 0 12px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 650;
-}
 .communityBar {
   display: flex;
   align-items: center;
@@ -2274,61 +2266,6 @@
   resize: vertical;
   line-height: 1.5;
 }
-.communityAuth {
-  width: min(390px, calc(100vw - 28px));
-  display: grid;
-  gap: 14px;
-  padding: 20px;
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.96);
-}
-.communityAuth > header,
-.communityAuth > div {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.communityAuth > header h2,
-.communityAuth > p {
-  margin: 0;
-}
-.communityAuth > header button {
-  margin-left: auto;
-}
-.communityAuth > p {
-  font-size: 13px;
-  line-height: 1.5;
-  opacity: 0.68;
-}
-.communityAuth label {
-  display: grid;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 650;
-}
-.communityAuth input {
-  min-height: 42px;
-  padding: 9px 11px;
-  border: 1px solid #1b1b1b24;
-  border-radius: 10px;
-  background: #fff;
-  font: inherit;
-}
-.communityAuth > div {
-  justify-content: flex-end;
-}
-.communityAuth > div button {
-  min-height: 38px;
-  padding: 0 14px;
-  border-radius: 10px;
-  background: #1b1b1b0d;
-  font-weight: 650;
-}
-.communityAuth > div button[type="submit"] {
-  color: #fff;
-  background: #1b1b1b;
-}
-
 /* 공유 가능한 게시글 상세 페이지 */
 .communityPage {
   min-height: 100dvh;
@@ -2362,8 +2299,7 @@
 .communityPageNav {
   justify-content: space-between;
 }
-.communityPageNav button,
-.communityKakao {
+.communityPageNav button {
   min-height: 38px;
   padding: 0 13px;
   border-radius: 11px;
@@ -2423,7 +2359,7 @@
   font-weight: 650;
 }
 .communityManagePassword input,
-.communityComments :is(textarea) {
+.communityComments :is(input, textarea) {
   width: 100%;
   padding: 9px 11px;
   border: 1px solid #1b1b1b24;
@@ -2479,6 +2415,12 @@
   display: grid;
   gap: 7px;
 }
+.communityComments form > label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 650;
+}
 .communityComments form button {
   justify-self: end;
   min-height: 38px;
@@ -2488,9 +2430,17 @@
   background: #1b1b1b;
   font-weight: 650;
 }
-.communityKakao {
-  justify-self: start;
-  background: #fee500;
+.communityComments .communityCommentDelete {
+  grid-template-columns: minmax(140px, 220px) auto auto;
+  align-items: end;
+}
+.communityComments .communityCommentDelete button {
+  min-height: 34px;
+  padding: 0 11px;
+}
+.communityComments .communityCommentDelete button[type="button"] {
+  color: inherit;
+  background: #1b1b1b0d;
 }
 @media (prefers-reduced-motion: no-preference) {
   .communityStage:not([hidden]) .communityModal {
@@ -2538,10 +2488,6 @@
   .communityChips button {
     flex: 0 0 auto;
     padding: 0 9px;
-  }
-  .communityHead .communityLogin {
-    padding: 0 8px;
-    font-size: 10px;
   }
   .communityPage {
     padding: 0;
