@@ -15,6 +15,8 @@ import {
   DAILY_LIMIT,
   REPORTS_HIDDEN,
   hasPlaceName,
+  postPasswordError,
+  hasDraftContent,
 } from "../../src/lib/community/post.ts";
 import { openCommunity, hashAuthor } from "../../src/server/community/db.ts";
 import { seedIfEmpty } from "../../src/server/community/seed.ts";
@@ -25,6 +27,18 @@ const known = {
   eventIds: ["event_1001", "event_1002"],
 };
 const NOW = new Date("2026-11-27T12:00:00+09:00");
+
+test("게시글 비밀번호와 확인값의 실패 이유를 화면에 보여준다", () => {
+  assert.match(postPasswordError("", ""), /6자/);
+  assert.match(postPasswordError("secret1", ""), /일치/);
+  assert.equal(postPasswordError("secret1", "secret1"), "");
+});
+
+test("작성한 값이 있을 때만 닫기 전 확인한다", () => {
+  assert.equal(hasDraftContent({ title: "", body: "   " }), false);
+  assert.equal(hasDraftContent({ title: "작성 중", body: "" }), true);
+  assert.equal(hasDraftContent({ title: "", eventId: "event_1" }), true);
+});
 
 /** 검증을 통과하는 최소 입력. 테스트마다 필요한 칸만 덮어쓴다. */
 function draft(over = {}) {

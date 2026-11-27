@@ -69,7 +69,19 @@ try {
       await form.getByLabel("제목").fill(title);
       await form.getByLabel("내용").fill("공연과 장소가 함께 붙는지 확인합니다.");
       await form.getByLabel("닉네임").fill("검증봇");
+
+      const discard = page.waitForEvent("dialog", { timeout: 1500 });
+      await page.mouse.click(2, 2);
+      const discardDialog = await discard;
+      assert.match(discardDialog.message(), /작성 중/);
+      await discardDialog.dismiss();
+      await form.waitFor();
+
+      await form.getByRole("button", { name: "올리기" }).click();
+      await form.getByRole("alert").filter({ hasText: "비밀번호" }).waitFor();
       await form.getByLabel("게시글 비밀번호", { exact: true }).fill("secret1");
+      await form.getByRole("button", { name: "올리기" }).click();
+      await form.getByRole("alert").filter({ hasText: "일치" }).waitFor();
       await form.getByLabel("비밀번호 확인").fill("secret1");
       await form.getByRole("button", { name: "올리기" }).click();
 
