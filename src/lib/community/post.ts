@@ -25,6 +25,21 @@ export const DAILY_LIMIT = 10;
 export const REPORTS_HIDDEN = 3;
 export const COMMENT_MAX = 300;
 
+/** 작성 폼이 네이티브 툴팁 대신 같은 자리의 오류 문구를 보여주게 한다. */
+export function postPasswordError(password: string, confirm: string): string {
+  if (password.length < 6) return "게시글 비밀번호는 6자 이상 입력해주세요.";
+  if (password.length > 64) return "게시글 비밀번호는 64자까지 쓸 수 있습니다.";
+  if (password !== confirm) return "게시글 비밀번호 확인이 일치하지 않습니다.";
+  return "";
+}
+
+/** 빈 작성 창은 바로 닫고, 사용자가 무엇이라도 적었을 때만 확인한다. */
+export function hasDraftContent(values: Record<string, unknown>): boolean {
+  return Object.values(values).some(
+    (value) => typeof value === "string" && Boolean(value.trim()),
+  );
+}
+
 export interface PostDraft {
   board: Board;
   topic?: Topic;

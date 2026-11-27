@@ -15,7 +15,9 @@ import {
   BOARDS,
   LIMITS,
   TOPICS,
+  hasDraftContent,
   hasPlaceName,
+  postPasswordError,
   type Board,
   type Post,
   type Topic,
@@ -214,7 +216,7 @@ export function Compose({
   const { write, edit } = useCommunity();
   const [board, setBoard] = useState<Board>(initial);
   const [topic, setTopic] = useState<Topic>(initialTopic ?? "일행");
-  const [form, setForm] = useState({
+  const [initialForm] = useState(() => ({
     title: post?.title ?? "",
     body: post?.body ?? "",
     nickname: post?.nickname ?? "",
@@ -225,7 +227,8 @@ export function Compose({
     happensOn: post?.happensOn ?? "",
     password: managePassword ?? "",
     passwordConfirm: "",
-  });
+  }));
+  const [form, setForm] = useState(initialForm);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
   const today = seoulDate();
@@ -247,8 +250,25 @@ export function Compose({
   const set = (key: string, value: string) =>
     setForm((f) => ({ ...f, [key]: value }));
 
+  function requestClose() {
+    const dirty = post
+      ? Object.entries(form).some(
+          ([key, value]) => value !== initialForm[key as keyof typeof initialForm],
+        )
+      : hasDraftContent(form);
+    if (dirty && !window.confirm("작성 중인 내용이 사라져요. 그만둘까요?")) return;
+    close();
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!post) {
+      const passwordError = postPasswordError(form.password, form.passwordConfirm);
+      if (passwordError) {
+        setError(passwordError);
+        return;
+      }
+    }
     setSending(true);
     setError("");
     try {
@@ -279,16 +299,17 @@ export function Compose({
   return (
     <div
       className="eventStage"
-      onPointerDown={(e) => e.target === e.currentTarget && close()}
+      onPointerDown={(e) => e.target === e.currentTarget && requestClose()}
     >
       <form
         className="communityForm surface"
         onSubmit={submit}
+        noValidate
         aria-label={post ? "글 수정" : "글 남기기"}
       >
         <header>
           <h2>{post ? "글 수정" : "글 남기기"}</h2>
-          <button type="button" aria-label="닫기" onClick={close}>
+          <button type="button" aria-label="닫기" onClick={requestClose}>
             <X size={18} />
           </button>
         </header>
@@ -504,7 +525,7 @@ export function Compose({
               {error}
             </p>
           )}
-          <button type="button" onClick={close}>
+          <button type="button" onClick={requestClose}>
             그만두기
           </button>
           <button type="submit" className="communitySubmit" disabled={sending}>

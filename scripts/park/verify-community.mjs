@@ -71,10 +71,11 @@ try {
       await form.getByLabel("닉네임").fill("검증봇");
 
       const discard = page.waitForEvent("dialog", { timeout: 1500 });
-      await page.mouse.click(2, 2);
+      const backdropClick = page.mouse.click(2, 2);
       const discardDialog = await discard;
       assert.match(discardDialog.message(), /작성 중/);
       await discardDialog.dismiss();
+      await backdropClick;
       await form.waitFor();
 
       await form.getByRole("button", { name: "올리기" }).click();
