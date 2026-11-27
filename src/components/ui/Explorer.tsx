@@ -282,16 +282,11 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
               park={park}
               info={places[place.id]}
             />
-          ) : detail ? (
-            <section
-              className="inspector contextScroll surface"
-              key={interior || event || selected}
-            >
-              {interior ? (
-                <InteriorBar id={interior} name={place?.name.ko ?? "공연장"} />
-              ) : (
-                panel()
-              )}
+          ) : interior ? (
+            // 장소 카드가 없는 곳은 예전 좌하단 시설 카드를 띄우지 않는다(새 카드로 교체 예정).
+            // 실내 좌석 시야 패널만 이 자리를 쓴다.
+            <section className="inspector contextScroll surface" key={interior}>
+              <InteriorBar id={interior} name={place?.name.ko ?? "공연장"} />
             </section>
           ) : null}
           {mode === "공연" && (
