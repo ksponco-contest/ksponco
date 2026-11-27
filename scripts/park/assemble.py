@@ -305,6 +305,21 @@ for id, name, i in [
     g = features[i][1]
     poi("landmark_" + id, "plaza", name, g.representative_point().coords[0])
 guide_poi("landmark_fort", "plaza", "몽촌토성", (300, 520))
+# 안내도 범례의 문화역사존 장소. 번호 표식과 화단 중심을 판독했다(2026-11-27).
+for id, name, xy in [
+    ("rose", "장미광장", (697, 622)),
+    ("flower", "들꽃마루", (620, 639)),
+    ("sculpture", "조각공원", (354, 625)),
+    ("fountain", "음악분수", (258, 540)),
+]:
+    guide_poi("landmark_" + id, "plaza", name, xy)
+# 장소 카드가 있는 박물관·미술관은 건물과 같은 id로 라벨을 단다(공연장과 같은 방식).
+for id, name, i, aliases in [
+    ("osm_way_415026027", "한성백제박물관", 415026027, ()),
+    ("osm_way_75956850", "서울백제어린이박물관", 75956850, ("몽촌역사관",)),
+    ("osm_relation_6185424", "소마미술관", 6185424, ("SOMA",)),
+]:
+    osm_poi(id, "plaza", name, i, aliases=aliases)
 
 water = unary_union(zones["water"])
 # Bridges over water are drawn as raised decks (Bridges.tsx); draped on the terrain
