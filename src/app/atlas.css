@@ -256,13 +256,17 @@
   border-radius: 5px;
 }
 .eventStrip {
-  bottom: calc(var(--dock) + 64px);
+  /* 카드 아래 = 하단 메뉴(높이 52px) 위 14px. 줄 상자 바닥에는 카드 그림자 여백
+     (.eventTrack 34px + .eventCards 10px)이 있어 그만큼 뺀 값이다.
+     그래서 왼쪽 아래 보행 시점 버튼, 가운데 메뉴와 겹치지 않는다. */
+  bottom: calc(var(--dock) + 52px + 14px - 44px);
   left: var(--edge);
   right: calc(var(--edge) + 62px);
   pointer-events: none;
 }
+/* 그림자 여백은 투명하니 아래 메뉴와 지도를 가리지 않게 카드만 누를 수 있게 한다. */
 .eventStrip button,
-.eventTrack,
+.eventCards > *,
 .eventStrip .notice,
 .eventStrip .meta {
   pointer-events: auto;
@@ -281,11 +285,18 @@
   font-size: 15px;
   margin: 0;
 }
+/* 가로 스크롤 영역은 세로로도 잘라 내므로, 카드 그림자가 잘려 상자처럼 보이지 않게
+   스크롤 영역을 바깥으로 넓히고(음수 여백) 그만큼 안쪽 여백을 둔다. 카드 위치는 그대로다. */
 .eventTrack {
   width: fit-content;
-  max-width: 100%;
+  max-width: calc(100% + 48px);
+  margin: -6px -24px 0;
+  padding: 6px 24px 34px;
   overflow-x: auto;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+.eventTrack::-webkit-scrollbar {
+  display: none;
 }
 .eventCards {
   display: flex;
@@ -522,10 +533,8 @@
   color: rgba(27, 27, 27, 0.78);
   font-variant-numeric: tabular-nums;
 }
-/* No mask or filter here: either would stop the cards' backdrop blur from seeing the map. */
-.eventTrack {
-  padding: 0 2px;
-}
+/* No mask or filter here: either would stop the cards' backdrop blur from seeing the map.
+   여백은 위 .eventTrack 규칙(그림자 공간) 하나로 관리한다. */
 .eventStrip .stripHead {
   background: rgba(var(--tint), 0.82);
   backdrop-filter: blur(12px);
@@ -2825,4 +2834,13 @@
   height: 7px;
   border-radius: 50%;
   background: var(--zone);
+}
+
+/* 존 버튼 줄은 카드가 넷뿐이라 화면 가운데에 띄운다. */
+.atlas .zoneStrip {
+  left: 50%;
+  right: auto;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--edge));
 }
