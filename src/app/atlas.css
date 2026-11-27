@@ -4,7 +4,7 @@
   --side: 0px;
   --glass-bg: rgba(249, 251, 247, 0.85);
   --rim: 1px solid rgba(255, 255, 255, 0.82);
-  --depth: inset 0 1px 0 #fff, inset 0 -1px 1px #27362b15, 0 2px 9px #14291a20;
+  --depth: inset 0 1px 0 #fff, inset 0 -1px 1px #1b1b1b15, 0 2px 9px #1b1b1b20;
 }
 .atlas .mapcanvas {
   inset: 0;
@@ -19,10 +19,10 @@
 }
 .atlas .surface {
   background: #fcfdfbf7;
-  color: #19281f;
-  border: 1px solid #cdd6cc;
+  color: #1b1b1b;
+  border: 1px solid rgba(27, 27, 27, 0.12);
   border-radius: 14px;
-  box-shadow: 0 4px 18px #152b1b20;
+  box-shadow: 0 4px 18px #1b1b1b20;
   padding: 16px;
   overflow: auto;
   overscroll-behavior: contain;
@@ -80,7 +80,7 @@
   background: transparent;
 }
 .searchField:focus-within {
-  outline: 2px solid #477054;
+  outline: 2px solid #1b1b1b;
 }
 .atlas .searchResults {
   margin-top: 7px;
@@ -97,7 +97,7 @@
 }
 .statusDate,
 .statusDateShort {
-  color: #47564d;
+  color: rgba(27, 27, 27, 0.78);
 }
 .statusDateShort {
   display: none;
@@ -105,7 +105,7 @@
 .statusTime {
   font-size: 15px;
   font-weight: 750;
-  color: #19281f;
+  color: #1b1b1b;
   font-variant-numeric: tabular-nums;
 }
 .statusWeather {
@@ -113,8 +113,8 @@
   align-items: center;
   gap: 4px;
   padding-left: 12px;
-  border-left: 1px solid rgba(38, 80, 57, 0.16);
-  color: #47564d;
+  border-left: 1px solid rgba(27, 27, 27, 0.16);
+  color: rgba(27, 27, 27, 0.78);
 }
 .statusWeather svg {
   color: #c78a12;
@@ -123,7 +123,7 @@
   color: #5b6b8c;
 }
 .statusWeather b {
-  color: #19281f;
+  color: #1b1b1b;
   font-weight: 700;
 }
 .statusPop h2 {
@@ -189,7 +189,7 @@
   width: calc((100% - 8px) / 5);
   background: #fffffff0;
   border-radius: 11px;
-  box-shadow: 0 1px 4px #253d2926;
+  box-shadow: 0 1px 4px #1b1b1b26;
 }
 .atlasWalk,
 .atlasTools {
@@ -398,8 +398,8 @@
 /* ── 공연 카드: 포스터 색으로 물든 리퀴드 글래스 ───────────────────── */
 /* 틴트 조절값. 여기 숫자만 바꾸면 카드·상세 창에 함께 반영된다. */
 .atlas {
-  --tint: 238, 246, 240; /* 유리 색(R, G, B). 공원 녹색 기운의 흰색 */
-  --tint-ink: #173123; /* 유리 위 글자색 */
+  --tint: 255, 255, 255; /* 유리 색(R, G, B). 색 기운 없는 흰색 */
+  --tint-ink: #1b1b1b; /* 유리 위 글자색 */
   --card-glass: 0.22; /* 카드 유리 불투명도 (0 투명 ~ 1 불투명) */
   --card-glass-hover: 0.72; /* 마우스를 올린 카드의 유리 불투명도 */
   --card-blur: 18px; /* 카드 뒤 지도 흐림 정도 */
@@ -431,7 +431,7 @@
   border: 1px solid rgba(255, 255, 255, 0.75);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 10px 28px rgba(20, 41, 26, 0.2);
+    0 10px 28px rgba(27, 27, 27, 0.2);
   backdrop-filter: blur(var(--card-blur)) saturate(1.7);
   transition: box-shadow 260ms ease;
 }
@@ -440,7 +440,7 @@
   background-color: rgba(var(--tint), var(--card-glass-hover));
   box-shadow:
     inset 0 1px 0 #fff,
-    0 16px 34px rgba(20, 41, 26, 0.26);
+    0 16px 34px rgba(27, 27, 27, 0.26);
   outline: 0;
 }
 .posterTint {
@@ -462,7 +462,7 @@
   height: 104px;
   border-radius: 12px;
   box-shadow:
-    0 6px 14px rgba(20, 41, 26, 0.28),
+    0 6px 14px rgba(27, 27, 27, 0.28),
     0 0 0 1px rgba(255, 255, 255, 0.6);
 }
 .eventCardMeta {
@@ -477,18 +477,18 @@
   font-weight: 750;
   padding: 4px 9px;
   border-radius: 999px;
-  color: #265039;
+  color: #1b1b1b;
   background: rgba(255, 255, 255, 0.7);
-  box-shadow: inset 0 0 0 1px rgba(38, 80, 57, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(27, 27, 27, 0.14);
 }
 :is(.eventCardMeta b, .eventStatus)[data-live] {
   color: #fff;
-  background: #2f9d74;
-  box-shadow: 0 0 0 3px rgba(47, 157, 116, 0.22);
+  background: #1b1b1b;
+  box-shadow: 0 0 0 3px rgba(27, 27, 27, 0.22);
 }
 .eventCardMeta small {
   margin: 0;
-  color: #3e5446;
+  color: rgba(27, 27, 27, 0.78);
   font-weight: 600;
   line-height: 1.35;
 }
@@ -509,7 +509,7 @@
   align-items: center;
   gap: 5px;
   margin: 0;
-  color: #4b6252;
+  color: rgba(27, 27, 27, 0.78);
   font-variant-numeric: tabular-nums;
 }
 /* No mask or filter here: either would stop the cards' backdrop blur from seeing the map. */
@@ -552,7 +552,7 @@
   place-items: center;
   padding: calc(20px + env(safe-area-inset-top)) 16px
     calc(20px + env(safe-area-inset-bottom));
-  background: rgba(16, 32, 22, 0.22);
+  background: rgba(27, 27, 27, 0.22);
   backdrop-filter: blur(3px);
 }
 .eventDetailBeam {
@@ -576,7 +576,7 @@
   border: 1px solid rgba(255, 255, 255, 0.8);
   box-shadow:
     inset 0 1px 0 #fff,
-    0 30px 70px rgba(10, 26, 16, 0.35);
+    0 30px 70px rgba(27, 27, 27, 0.35);
   backdrop-filter: blur(var(--detail-blur)) saturate(1.6);
 }
 .eventDetail .posterTint {
@@ -592,7 +592,7 @@
 .eventDetailPoster .eventPoster {
   max-height: 100%;
   border-radius: 14px;
-  box-shadow: 0 14px 32px rgba(20, 41, 26, 0.35);
+  box-shadow: 0 14px 32px rgba(27, 27, 27, 0.35);
 }
 .eventDetailBody {
   min-height: 0;
@@ -617,7 +617,7 @@
   height: 36px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.72);
-  box-shadow: inset 0 0 0 1px rgba(38, 80, 57, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(27, 27, 27, 0.12);
 }
 .atlas .eventDetail h2 {
   font-size: 24px;
@@ -625,7 +625,7 @@
   word-break: keep-all;
 }
 .eventDetail .lead {
-  color: #3e5446;
+  color: rgba(27, 27, 27, 0.78);
   font-weight: 600;
 }
 .eventDetail dl {
@@ -635,7 +635,7 @@
   background: rgba(255, 255, 255, 0.55);
 }
 .eventDetail dt {
-  color: #5a6e60;
+  color: rgba(27, 27, 27, 0.66);
 }
 .eventActions {
   display: flex;
@@ -643,11 +643,11 @@
   gap: 8px;
 }
 .eventDetail .action {
-  background: #2f7d5c;
+  background: #1b1b1b;
   border-radius: 12px;
 }
 .eventDetail .action:hover {
-  background: #266a4d;
+  background: #2c2c2e;
 }
 .eventDetail .secondaryAction,
 .eventDetail .secondaryAction:hover {
@@ -656,7 +656,7 @@
 }
 .eventDetail .contextScroll section,
 .eventDetailBody section {
-  border-color: rgba(38, 80, 57, 0.12);
+  border-color: rgba(27, 27, 27, 0.12);
 }
 .eventLinks {
   display: flex;
@@ -672,9 +672,9 @@
   font-size: 13px;
   font-weight: 600;
   border-radius: 999px;
-  color: #265039;
+  color: #1b1b1b;
   background: rgba(255, 255, 255, 0.62);
-  box-shadow: inset 0 0 0 1px rgba(38, 80, 57, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(27, 27, 27, 0.12);
 }
 @media (prefers-reduced-motion: no-preference) {
   .eventStage {
@@ -736,7 +736,7 @@
   cursor: grabbing;
 }
 .walkPickTarget:focus-visible {
-  outline: 2px solid #156a48;
+  outline: 2px solid #1b1b1b;
 }
 .walkPickPin {
   position: absolute;
@@ -749,13 +749,13 @@
   transform: translate(-50%, calc(-100% - 7px));
   border: 2px solid white;
   border-radius: 50%;
-  background: #405c50;
+  background: rgba(27, 27, 27, 0.55);
   color: white;
-  box-shadow: 0 3px 10px #1a342e55;
+  box-shadow: 0 3px 10px #1b1b1b55;
   pointer-events: none;
 }
 .walkPickPin[data-valid="true"] {
-  background: #185d44;
+  background: #1b1b1b;
 }
 .walkPickPin[hidden] {
   display: none;
