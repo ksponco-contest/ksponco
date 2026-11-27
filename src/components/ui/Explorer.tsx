@@ -14,7 +14,9 @@ import {
   Ticket,
   SquareParking,
   AudioLines,
+  MessagesSquare,
 } from "lucide-react";
+import { CommunityBoard } from "@/features/community/Board";
 import { MapLayers } from "./MapLayers";
 import { RunningPerson } from "./RunningPerson";
 import { EgressPlanner } from "@/features/visit/Egress";
@@ -75,6 +77,7 @@ const modes = [
   ["막차런", RunningPerson],
   ["주차", SquareParking],
   ["혼잡도", AudioLines],
+  ["커뮤니티", MessagesSquare],
 ] as const;
 type Popup = "status" | "layers" | "facilities" | null;
 
@@ -302,6 +305,15 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
               close={() => changeMode("탐색")}
             />
           )}
+          {mode === "커뮤니티" && (
+            <CommunityBoard
+              hidden={detail || Boolean(query)}
+              places={pois}
+              events={feeds.events?.items ?? []}
+              choose={(p) => usePark.getState().select(p.id, p.position)}
+              close={() => changeMode("탐색")}
+            />
+          )}
           <button
             ref={walkButton}
             className="atlasWalk glass"
@@ -315,6 +327,7 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
             <i
               aria-hidden="true"
               style={{
+                width: "calc((100% - 8px) / " + modes.length + ")",
                 transform: "translateX(" + modes.findIndex(([label]) => label === mode) * 100 + "%)",
               }}
             />

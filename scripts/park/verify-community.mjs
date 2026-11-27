@@ -1,0 +1,95 @@
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { chromium } from "playwright-core";
+
+const base = process.env.PARK_URL || "http://localhost:3000";
+mkdirSync("docs/verification", { recursive: true });
+const browser = await chromium.launch({
+  channel: "chrome",
+  headless: true,
+  args: ["--no-proxy-server"],
+});
+
+try {
+  for (const mobile of [false, true]) {
+    const viewport = mobile
+      ? { width: 390, height: 844 }
+      : { width: 1440, height: 900 };
+    const page = await browser.newPage({ viewport, isMobile: mobile, hasTouch: mobile });
+    page.setDefaultTimeout(8000);
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(base);
+    await page.locator("canvas").waitFor();
+    await page.getByRole("button", { name: "커뮤니티", exact: true }).click();
+
+    const dialog = page.getByRole("dialog", { name: "올림픽공원 커뮤니티" });
+    await dialog.waitFor();
+    const rect = await dialog.boundingBox();
+    assert.ok(rect, "커뮤니티 중앙 패널이 없음");
+    assert.ok(
+      Math.abs(rect.x + rect.width / 2 - viewport.width / 2) <= 2,
+      `가운데 정렬이 아님: ${JSON.stringify(rect)}`,
+    );
+
+    const tabs = await dialog
+      .getByRole("navigation", { name: "게시판 고르기" })
+      .getByRole("button")
+      .allTextContents();
+    assert.deepEqual(tabs, ["찾아요", "같이 가요", "대기 꿀팁"]);
+    assert.deepEqual(
+      await dialog
+        .getByRole("navigation", { name: "찾는 종류" })
+        .getByRole("button")
+        .allTextContents(),
+      ["전체", "일행 놓침", "분실물", "인연 찾기"],
+    );
+
+    const cards = dialog.locator(".communityCard");
+    if ((await cards.count()) > 1) {
+      const heights = await cards.evaluateAll((items) =>
+        items.map((item) => item.getBoundingClientRect().height),
+      );
+      assert.ok(Math.max(...heights) - Math.min(...heights) <= 1, heights);
+    }
+    if (!mobile) {
+      const title = `브라우저 검증용 꿀팁 ${Date.now()}`;
+      await dialog.getByRole("button", { name: "글 남기기" }).click();
+      const form = page.getByRole("form", { name: "글 남기기" });
+      await form.getByLabel("게시판").selectOption("꿀팁");
+      const facility = form.getByLabel("공연장");
+      const placeNames = await facility.locator("option").allTextContents();
+      assert.ok(placeNames.slice(1).every((name) => name.trim()), placeNames);
+      await facility.selectOption("venue_kspodome");
+      const event = form.getByLabel("공연 태그 (선택)");
+      const eventValue = await event.locator("option").nth(1).getAttribute("value");
+      assert.ok(eventValue, "태그할 공연이 없음");
+      await event.selectOption(eventValue);
+      await form.getByLabel("제목").fill(title);
+      await form.getByLabel("내용").fill("공연과 장소가 함께 붙는지 확인합니다.");
+      await form.getByLabel("닉네임").fill("검증봇");
+      await form.getByRole("button", { name: "올리기" }).click();
+
+      await dialog.locator(".communityCard", { hasText: title }).click();
+      const detail = page.locator(".communityDetailBody");
+      await detail.locator("dt", { hasText: "공연" }).waitFor();
+      await detail.locator("dt", { hasText: "장소" }).waitFor();
+      await page.getByRole("button", { name: "수정" }).click();
+      const edit = page.getByRole("form", { name: "글 수정" });
+      await edit.getByLabel("제목").fill(`수정된 ${title}`);
+      await edit.getByRole("button", { name: "수정 완료" }).click();
+      await dialog.locator(".communityCard", { hasText: `수정된 ${title}` }).click();
+      await page.getByRole("button", { name: "삭제" }).click();
+      await dialog.getByText(`수정된 ${title}`).waitFor({ state: "detached" });
+    }
+
+    await page.screenshot({
+      path: `docs/verification/community${mobile ? "-mobile" : ""}.png`,
+    });
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+  console.log("community browser verification: pass");
+} finally {
+  await browser.close();
+}

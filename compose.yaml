@@ -36,5 +36,8 @@ services:
     env_file:
       - path: .env
         required: false
+    volumes:
+      # 커뮤니티 글은 이미지 밖에 둔다. 없으면 다시 배포할 때마다 글이 사라진다.
+      - ./var:/app/var
     ports:
       - "3000:3000"

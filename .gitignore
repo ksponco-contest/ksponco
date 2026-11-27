@@ -1,6 +1,8 @@
 node_modules/
 .next/
 out/
+# 커뮤니티 글 저장소(SQLite). 공원 데이터와 달리 방문객이 쓴 것이라 커밋하지 않는다.
+var/
 .env*
 !.env.example
 assets/
