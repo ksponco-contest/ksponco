@@ -34,7 +34,7 @@ export const kinds = {
   lawn: "잔디마당",
   station: "지하철역",
 };
-export type Mode = "탐색" | "공연" | "막차런" | "주차" | "혼잡도";
+export type Mode = "탐색" | "공연" | "막차런" | "주차" | "혼잡도" | "커뮤니티";
 export function Metadata({
   feed,
   name,
