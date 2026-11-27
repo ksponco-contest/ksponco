@@ -564,6 +564,7 @@
   isolation: isolate;
   display: grid;
   grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   max-height: min(
     660px,
     calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom))
@@ -594,9 +595,15 @@
   box-shadow: 0 14px 32px rgba(20, 41, 26, 0.35);
 }
 .eventDetailBody {
-  overflow: auto;
+  min-height: 0;
+  overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   padding: 22px 26px 18px;
+}
+.eventDetailBody::-webkit-scrollbar {
+  display: none;
 }
 .eventDetailBody header {
   display: flex;
