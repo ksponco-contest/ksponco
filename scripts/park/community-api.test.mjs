@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { community } from "../../src/server/community/handle.ts";
-import { openCommunity } from "../../src/server/community/db.ts";
+import { hashAuthor, openCommunity } from "../../src/server/community/db.ts";
 import { rateLimiter } from "../../src/lib/community/post.ts";
 
 const known = {
@@ -16,7 +16,7 @@ function server() {
   const db = openCommunity(":memory:");
   const limit = rateLimiter();
   let clock = NOW;
-  const call = (method, query = "", { body, author, at } = {}) => {
+  const call = (method, query = "", { body, author, actor, at } = {}) => {
     if (at) clock = at;
     return community(
       new Request(URL_BASE + query, {
@@ -24,7 +24,7 @@ function server() {
         headers: author ? { "x-park-author": author } : {},
         body: body === undefined ? undefined : JSON.stringify(body),
       }),
-      { db, known, limit, now: () => clock },
+      { db, known, limit, actor, now: () => clock },
     );
   };
   return { db, call };
@@ -36,6 +36,8 @@ const tip = {
   body: "북문 쪽 그늘이 낫습니다.",
   nickname: "올공러",
   facilityId: "venue_kspodome",
+  password: "secret1",
+  passwordConfirm: "secret1",
 };
 
 test("게시판을 주면 글 목록을 돌려준다", async (t) => {
@@ -77,11 +79,27 @@ test("글을 올리면 201로 받고 바로 목록에 보인다", async (t) => {
   );
 });
 
-test("글쓴이 표시 없이 올리면 거부한다", async (t) => {
+test("비로그인 글은 브라우저 토큰 없이도 비밀번호로 작성한다", async (t) => {
   const { db, call } = server();
   t.after(() => db.close());
   const res = await call("POST", "", { body: tip });
-  assert.equal(res.status, 400);
+  assert.equal(res.status, 201);
+  const text = await res.clone().text();
+  assert.equal(text.includes("secret1"), false);
+  assert.equal(text.includes("passwordHash"), false);
+});
+
+test("비로그인 글은 게시글 비밀번호와 확인이 필수다", async (t) => {
+  const { db, call } = server();
+  t.after(() => db.close());
+  for (const body of [
+    { ...tip, password: undefined, passwordConfirm: undefined },
+    { ...tip, passwordConfirm: "different" },
+  ]) {
+    const res = await call("POST", "", { body, author: "token-mine" });
+    assert.equal(res.status, 400);
+    assert.match((await res.json()).message, /비밀번호/);
+  }
 });
 
 test("검증에 걸린 글은 400과 함께 이유를 알려준다", async (t) => {
@@ -147,16 +165,20 @@ test("자기 글만 지울 수 있다", async (t) => {
 
   const stolen = await call("DELETE", "?id=" + post.id, {
     author: "token-other",
+    body: { password: "wrong1" },
   });
   assert.equal(stolen.status, 403);
 
-  const mine = await call("DELETE", "?id=" + post.id, { author: "token-mine" });
+  const mine = await call("DELETE", "?id=" + post.id, {
+    author: "token-mine",
+    body: { password: tip.password },
+  });
   assert.equal(mine.status, 204);
   const list = await (await call("GET", "?board=꿀팁")).json();
   assert.deepEqual(list.items, []);
 });
 
-test("자기 글은 수정할 수 있고 남의 토큰으로는 수정하지 못한다", async (t) => {
+test("비로그인 글은 게시글 비밀번호로만 수정할 수 있다", async (t) => {
   const { db, call } = server();
   t.after(() => db.close());
   const { post } = await (
@@ -182,7 +204,7 @@ test("자기 글은 수정할 수 있고 남의 토큰으로는 수정하지 못
 
   const stolen = await call("PUT", "?id=" + post.id, {
     author: "token-other",
-    body: { ...tip, title: "훔친 수정" },
+    body: { ...tip, title: "훔친 수정", password: "wrong1" },
   });
   assert.equal(stolen.status, 403);
   const list = await (await call("GET", "?board=꿀팁")).json();
@@ -197,28 +219,35 @@ test("잘못된 수정은 기존 글을 바꾸지 않는다", async (t) => {
   ).json();
   const invalid = await call("PUT", "?id=" + post.id, {
     author: "token-mine",
-    body: { ...tip, title: "" },
+    body: { ...tip, title: "", password: tip.password },
   });
   assert.equal(invalid.status, 400);
   const list = await (await call("GET", "?board=꿀팁")).json();
   assert.equal(list.items[0].title, tip.title);
 });
 
-test("수정할 글이나 글쓴이 표시가 없으면 거부한다", async (t) => {
+test("수정할 글이나 소유권 증명이 없으면 거부한다", async (t) => {
   const { db, call } = server();
   t.after(() => db.close());
   assert.equal(
     (await call("PUT", "", { body: tip, author: "token-mine" })).status,
     400,
   );
-  assert.equal((await call("PUT", "?id=아무거나", { body: tip })).status, 400);
+  assert.equal(
+    (
+      await call("PUT", "?id=아무거나", {
+        body: { ...tip, password: undefined, passwordConfirm: undefined },
+      })
+    ).status,
+    403,
+  );
 });
 
 test("지울 글을 가리키지 않으면 400으로 막는다", async (t) => {
   const { db, call } = server();
   t.after(() => db.close());
   assert.equal((await call("DELETE", "", { author: "token-mine" })).status, 400);
-  assert.equal((await call("DELETE", "?id=아무거나")).status, 400);
+  assert.equal((await call("DELETE", "?id=아무거나")).status, 404);
 });
 
 test("신고가 쌓이면 목록에서 사라진다", async (t) => {
@@ -244,6 +273,8 @@ test("찾아요 글은 유형으로 좁혀 받는다", async (t) => {
     body: "찾습니다",
     nickname: "올공러",
     contact: "https://open.kakao.com/o/abc",
+    password: "secret1",
+    passwordConfirm: "secret1",
   };
   await call("POST", "", {
     body: {
@@ -302,4 +333,93 @@ test("막힌 글은 도배 할당량을 깎지 않는다", async (t) => {
     at: new Date(NOW.getTime() + 1500),
   });
   assert.equal(fixed.status, 201, await fixed.clone().text());
+});
+
+test("로그인 글은 비밀번호 없이 작성하고 같은 계정만 수정·삭제한다", async (t) => {
+  const { db, call } = server();
+  t.after(() => db.close());
+  const owner = { userId: "user-1", nickname: "카카오올공러" };
+  const other = { userId: "user-2", nickname: "다른사람" };
+  const accountTip = {
+    ...tip,
+    password: undefined,
+    passwordConfirm: undefined,
+  };
+  const created = await call("POST", "", { body: accountTip, actor: owner });
+  assert.equal(created.status, 201);
+  const { post } = await created.json();
+
+  const detail = await call("GET", "?id=" + post.id, { actor: owner });
+  assert.equal(detail.status, 200);
+  assert.equal((await detail.json()).post.canManage, true);
+
+  const stolen = await call("PUT", "?id=" + post.id, {
+    body: { ...accountTip, title: "훔친 글" },
+    actor: other,
+  });
+  assert.equal(stolen.status, 403);
+
+  const changed = await call("PUT", "?id=" + post.id, {
+    body: { ...accountTip, title: "계정으로 고친 글" },
+    actor: owner,
+  });
+  assert.equal(changed.status, 200);
+  assert.equal((await changed.json()).post.title, "계정으로 고친 글");
+  assert.equal(
+    (await call("DELETE", "?id=" + post.id, { actor: owner })).status,
+    204,
+  );
+});
+
+test("기존 글은 기존 브라우저 토큰으로 계속 수정·삭제한다", async (t) => {
+  const { db, call } = server();
+  t.after(() => db.close());
+  const legacy = db.create(
+    {
+      board: "꿀팁",
+      title: tip.title,
+      body: tip.body,
+      nickname: tip.nickname,
+      facilityId: tip.facilityId,
+      expiresAt: null,
+    },
+    hashAuthor("legacy-token"),
+    NOW,
+  );
+  const changed = await call("PUT", "?id=" + legacy.id, {
+    author: "legacy-token",
+    body: { ...tip, title: "기존 글 수정", password: undefined, passwordConfirm: undefined },
+  });
+  assert.equal(changed.status, 200);
+  assert.equal(
+    (await call("DELETE", "?id=" + legacy.id, { author: "legacy-token" }))
+      .status,
+    204,
+  );
+});
+
+test("요청 본문의 authorId로 글 소유권을 위조할 수 없다", async (t) => {
+  const { db, call } = server();
+  t.after(() => db.close());
+  const owner = { userId: "user-1", nickname: "주인" };
+  const accountTip = { ...tip, password: undefined, passwordConfirm: undefined };
+  const { post } = await (
+    await call("POST", "", { body: accountTip, actor: owner })
+  ).json();
+  const forged = await call("DELETE", "?id=" + post.id, {
+    body: { authorId: "user-1" },
+    actor: { userId: "user-2", nickname: "공격자" },
+  });
+  assert.equal(forged.status, 403);
+});
+
+test("상세 조회는 만료·숨김·없는 글을 404로 답한다", async (t) => {
+  const { db, call } = server();
+  t.after(() => db.close());
+  assert.equal((await call("GET", "?id=missing")).status, 404);
+  const { post } = await (
+    await call("POST", "", { body: tip, author: "token" })
+  ).json();
+  for (let i = 0; i < 3; i++) await call("PATCH", "?id=" + post.id);
+  assert.equal((await call("GET", "?id=" + post.id)).status, 404);
 });

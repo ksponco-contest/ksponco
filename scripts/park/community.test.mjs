@@ -138,7 +138,7 @@ test("본문이나 연락처에 전화번호를 적으면 거부하고 오픈채
 });
 
 // ── 게시판별 필수 입력 ────────────────────────────────────────────────
-test("동행 글은 공연과 연락처와 공연 날짜가 모두 있어야 한다", () => {
+test("동행 글은 공연과 공연 날짜가 필수이고 연락 링크는 선택이다", () => {
   const value = ok({
     board: "동행",
     title: "12/6 같이 가실 분",
@@ -166,9 +166,17 @@ test("동행 글은 공연과 연락처와 공연 날짜가 모두 있어야 한
     board: "동행",
     eventId: "event_1001",
     eventTitle: "콘서트",
-    happensOn: "2026-12-06",
     facilityId: undefined,
   });
+  const withoutContact = ok({
+    board: "동행",
+    eventId: "event_1001",
+    eventTitle: "콘서트",
+    happensOn: "2026-12-06",
+    contact: undefined,
+    facilityId: undefined,
+  });
+  assert.equal(withoutContact.contact, undefined);
 });
 
 test("꿀팁 글은 공연장이 있어야 한다", () => {
@@ -209,14 +217,14 @@ test("찾아요 글에 유형이 없으면 거부한다", () => {
   });
 });
 
-test("일행·분실 글은 장소와 시각과 연락처가 있어야 한다", () => {
+test("일행·분실 글은 장소와 시각이 필수이고 연락 링크는 선택이다", () => {
   for (const topic of ["일행", "분실"]) {
     ok({
       board: "찾아요",
       topic,
       facilityId: "plaza_평화의광장",
       happensOn: "2026-11-27T19:30",
-      contact: "https://open.kakao.com/o/abc",
+      contact: undefined,
     });
     no({
       board: "찾아요",
@@ -246,7 +254,7 @@ test("인연 글은 공연 id가 없어도 공연 제목만 적으면 받는다"
     board: "찾아요",
     topic: "인연",
     eventTitle: "지난달 그 콘서트",
-    contact: "https://open.kakao.com/o/abc",
+    contact: undefined,
     facilityId: undefined,
   });
   assert.equal(typed.eventId, undefined);
