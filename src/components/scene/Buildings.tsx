@@ -67,6 +67,7 @@ function Landmark({ b, labeled }: { b: ParkBuilding; labeled: boolean }) {
         <Html
           position={[0, b.height + 9, 0]}
           center
+          zIndexRange={[8, 1]}
           style={{ pointerEvents: "none" }}
         >
           <span className="maplabel">{b.name?.ko}</span>
@@ -148,19 +149,23 @@ export function Buildings({
             polygonOffset
             polygonOffsetFactor={-2}
           />
-          <Html
-            center
-            position={[
-              active.center[0],
-              getElevation(...active.center) + active.height + 8,
-              active.center[1],
-            ]}
-            style={{ pointerEvents: "none" }}
-          >
-            <span className="maplabel">
-              {active.name?.ko ?? "이름 미확인 건물"}
-            </span>
-          </Html>
+          {/* 지도 라벨(POI)이 있는 건물은 Labels가 이름을 그린다. */}
+          {!labeled.has(active.id) && (
+            <Html
+              center
+              position={[
+                active.center[0],
+                getElevation(...active.center) + active.height + 8,
+                active.center[1],
+              ]}
+              zIndexRange={[8, 1]}
+              style={{ pointerEvents: "none" }}
+            >
+              <span className="maplabel">
+                {active.name?.ko ?? "이름 미확인 건물"}
+              </span>
+            </Html>
+          )}
         </mesh>
       )}
       {buildings

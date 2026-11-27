@@ -36,6 +36,9 @@ import { nearbySubwayStations } from "@/lib/geo/subway-stations";
 import { usePark } from "@/stores/parkStore";
 import { InteriorBar } from "./InteriorControls";
 import { ParkStatus } from "./ParkStatus";
+import { PlaceCard } from "./PlaceCard";
+import { places } from "@/lib/park/places";
+import { ZoneStrip } from "./ZoneStrip";
 import type { ParkData, FacilityData } from "@/types/park";
 const Scene = memo(
   dynamic(() => import("../scene/ParkCanvas"), {
@@ -79,12 +82,14 @@ const modes = [
   ["혼잡도", AudioLines],
   ["커뮤니티", MessagesSquare],
 ] as const;
-type Popup = "status" | "layers" | "facilities" | null;
+type Popup = "status" | "layers" | null;
 
 function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
   const [mode, setMode] = useState<Mode>("탐색");
   const [popup, setPopup] = useState<Popup>(null);
   const [query, setQuery] = useState("");
+  // 탐색 탭을 누르면 뜨는 존 버튼 줄. 공연 줄처럼 바깥을 눌러도 닫히지 않는다.
+  const [zoneStrip, setZoneStrip] = useState(false);
   const view = usePark((s) => s.view);
   const selected = usePark((s) => s.selectedId);
   const event = usePark((s) => s.eventId);
@@ -163,6 +168,8 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
     state.select(null);
     setQuery("");
     setPopup(null);
+    setZoneStrip(false);
+    state.setZone(null);
     for (const [key, label] of [
       ["events", "공연"],
       ["parking", "주차"],
@@ -273,16 +280,18 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
               pois={pois}
               feed={feeds.events}
             />
-          ) : detail ? (
-            <section
-              className="inspector contextScroll surface"
-              key={interior || event || selected}
-            >
-              {interior ? (
-                <InteriorBar id={interior} name={place?.name.ko ?? "공연장"} />
-              ) : (
-                panel()
-              )}
+          ) : place && places[place.id] && !interior ? (
+            <PlaceCard
+              key={place.id}
+              p={place}
+              park={park}
+              info={places[place.id]}
+            />
+          ) : interior ? (
+            // 장소 카드가 없는 곳은 예전 좌하단 시설 카드를 띄우지 않는다(새 카드로 교체 예정).
+            // 실내 좌석 시야 패널만 이 자리를 쓴다.
+            <section className="inspector contextScroll surface" key={interior}>
+              <InteriorBar id={interior} name={place?.name.ko ?? "공연장"} />
             </section>
           ) : null}
           {mode === "공연" && (
@@ -335,12 +344,16 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
               <button
                 key={m}
                 aria-current={m === mode ? "page" : undefined}
-                data-popup={m === "탐색" ? "facilities" : undefined}
-                className={m === "탐색" ? "popupAnchor" : ""}
+                aria-expanded={m === "탐색" ? zoneStrip : undefined}
                 onClick={() => {
-                  if (m === "탐색" && mode === m && !detail)
-                    toggle("facilities");
-                  else changeMode(m);
+                  if (m !== "탐색") return changeMode(m);
+                  if (mode === m && !detail && zoneStrip) {
+                    setZoneStrip(false);
+                    usePark.getState().setZone(null);
+                    return;
+                  }
+                  changeMode(m);
+                  setZoneStrip(true);
                 }}
               >
                 <Icon size={18} />
@@ -348,10 +361,8 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
               </button>
             ))}
           </nav>
-          {popup === "facilities" && (
-            <section className="inspector surface popupAnchor">
-              {panel()}
-            </section>
+          {mode === "탐색" && zoneStrip && (
+            <ZoneStrip hidden={detail || Boolean(query)} pois={pois} />
           )}
           <div className="atlasTools">
             <Controls home={home} />

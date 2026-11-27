@@ -82,7 +82,7 @@ export function Metadata({
   );
 }
 const parkingNumber = new Intl.NumberFormat("ko-KR");
-function RoutePlanner({ park, p }: { park: ParkData; p: Poi }) {
+export function RoutePlanner({ park, p }: { park: ParkData; p: Poi }) {
   const gates = useMemo(
     () =>
       park.pois

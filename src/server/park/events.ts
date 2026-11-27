@@ -4,6 +4,7 @@ const officialSite = "https://www.ksponco.or.kr/olympicpark";
 const places = [
   ["체조경기장", "venue_kspodome"],
   ["KSPO DOME", "venue_kspodome"],
+  ["뮤즈라이브", "facility_muse_live"],
   ["올림픽홀", "venue_hall"],
   ["핸드볼", "venue_handball"],
   ["라이브 아레나", "venue_handball"],
