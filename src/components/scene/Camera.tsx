@@ -9,7 +9,9 @@ import { seoulDate } from "@/features/visit/types";
 import { getElevation } from "@/lib/geo/elevation";
 import { poiIcon, subwayLineColors } from "@/lib/park/icons";
 import { LONE_TREE } from "./LoneTree";
-import { places } from "@/lib/park/places";
+import { places, zoneColors } from "@/lib/park/places";
+import { zoneIds, zoneNames } from "@/lib/park/zones";
+import { buildingPoi } from "@/lib/geo/facility";
 import Image from "next/image";
 
 // Keep the subway exits just outside the park reachable from the map.
@@ -203,6 +205,20 @@ export function Labels({ park }: { park: ParkData }) {
     // 공연장처럼 POI가 있는 건물은 hover 라벨도 여기서 그린다(Buildings와 중복 방지).
     hovered = usePark((s) => s.hoveredId);
   const buildings = usePark((s) => s.layers.buildings);
+  // 탐색 탭에서 존을 고르면 그 존 장소만 라벨로 남긴다. 라벨이 없던 건물도 이때는 라벨을 단다.
+  const zone = usePark((s) => s.zone);
+  const zoneSet = useMemo(() => (zone ? new Set(zoneIds(zone)) : null), [zone]);
+  const candidates = useMemo(
+    () => [
+      ...park.pois,
+      ...park.buildings
+        .filter(
+          (b) => zoneSet?.has(b.id) && !park.pois.some((p) => p.id === b.id),
+        )
+        .map(buildingPoi),
+    ],
+    [park, zoneSet],
+  );
   const layers = usePark((s) => s.layers),
     data = useVisit((s) => s.data);
   const marks = useMemo(() => {
@@ -242,7 +258,9 @@ export function Labels({ park }: { park: ParkData }) {
   const last = useRef(""),
     elapsed = useRef(0);
   const heights = new Map(
-    park.buildings.filter((b) => b.venueId).map((b) => [b.id, b.height]),
+    park.buildings
+      .filter((b) => b.venueId || zoneSet?.has(b.id))
+      .map((b) => [b.id, b.height]),
   );
   // 라벨만 나홀로나무 꼭대기 위로 올린다(선택 고리는 지면에 둔다).
   const labelHeight = (id: string) =>
@@ -253,7 +271,7 @@ export function Labels({ park }: { park: ParkData }) {
     elapsed.current = 0;
     const boxes: { x: number; y: number; w: number }[] = [];
     const list: typeof labels = [];
-    const order = [...park.pois].sort(
+    const order = [...candidates].sort(
       (a, b) =>
         Number(b.id === selected) - Number(a.id === selected) ||
         Number(b.id === hovered) - Number(a.id === hovered) ||
@@ -263,7 +281,10 @@ export function Labels({ park }: { park: ParkData }) {
         Number(b.kind === "venue") - Number(a.kind === "venue"),
     );
     for (const p of order) {
-      if (
+      if (zoneSet) {
+        if (!zoneSet.has(p.id) && p.id !== selected && p.id !== hovered)
+          continue;
+      } else if (
         (!enabled && !marks.has(p.id) && p.id !== hovered) ||
         (p.kind === "venue" && !buildings) ||
         (camera.position.y > 650 &&
@@ -287,16 +308,32 @@ export function Labels({ park }: { park: ParkData }) {
         w =
           (compactStation ? 6 : 18) + (p.subwayLines?.length ?? 0) * 9 +
           (poiIcon(p) && !marks.has(p.id) ? 20 : 0) +
-          Math.min(19, (marks.get(p.id)?.title ?? p.name.ko).length) * 5.5;
-      const offsets = compactStation ? [0, 32, -32] : [0];
+          Math.min(
+            19,
+            (
+              marks.get(p.id)?.title ??
+              (zoneSet && zoneNames.get(p.id)) ??
+              p.name.ko
+            ).length,
+          ) * 5.5;
+      // 존 라벨은 모두 보여야 하므로 겹치면 위아래로 비켜 놓는다.
+      const offsets = compactStation
+        ? [0, 32, -32]
+        : zoneSet
+          ? [0, 34, -34, 68]
+          : [0];
+      // 존 모드는 라벨 실제 폭(반폭 합)으로 겹침을 판단해 촘촘히 놓는다.
+      const apart = (b: { x: number; w: number }) =>
+        Math.abs(b.x - x) < (zoneSet ? (w + b.w) / 2 + 8 : w + b.w);
       const offsetY = offsets.find((offset) =>
         Math.abs(y + offset) < size.height / 2 - 16 &&
-        !boxes.some((b) => Math.abs(b.x - x) < w + b.w && Math.abs(b.y - y - offset) < 32),
+        !boxes.some((b) => apart(b) && Math.abs(b.y - y - offset) < 32),
       );
       if (offsetY === undefined) continue;
       boxes.push({ x, y: y + offsetY, w });
       list.push({ poi: p, offsetY });
-      if (list.length >= (camera.position.y > 650 ? 11 : 14)) break;
+      if (list.length >= (zoneSet ? 30 : camera.position.y > 650 ? 11 : 14))
+        break;
     }
     const key = list.map(({ poi, offsetY }) => `${poi.id}:${offsetY}`).join("|");
     if (key !== last.current) {
@@ -337,9 +374,15 @@ export function Labels({ park }: { park: ParkData }) {
             className={
               "maplabel " +
               (marks.has(p.id) ? "overlayLabel " : "") +
-              (p.kind === "venue" ? "venue" : "")
+              (p.kind === "venue" ? "venue " : "") +
+              (zone && zoneSet?.has(p.id) ? "zoneLabel" : "")
             }
-            style={offsetY ? { translate: `0 ${offsetY}px` } : undefined}
+            style={
+              {
+                ...(offsetY ? { translate: `0 ${offsetY}px` } : {}),
+                ...(zone ? { "--zone": zoneColors[zone] } : {}),
+              } as React.CSSProperties
+            }
             onPointerDown={(e) => e.stopPropagation()}
             onPointerUp={(e) => e.stopPropagation()}
             onClick={(e) => {
@@ -362,7 +405,9 @@ export function Labels({ park }: { park: ParkData }) {
             {poiIcon(p) && !marks.has(p.id) && (
               <Image src={poiIcon(p)!} width={16} height={16} alt="" />
             )}
-            {marks.get(p.id)?.title ?? p.name.ko}
+            {marks.get(p.id)?.title ??
+              (zone && zoneNames.get(p.id)) ??
+              p.name.ko}
           </button>
         </Html>
       ))}

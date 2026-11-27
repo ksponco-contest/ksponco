@@ -2744,3 +2744,85 @@
   }
 }
 
+/* ── 탐색 탭: 안내도 존 버튼 줄 ─────────────────────────────────── */
+/* 공연 카드와 같은 유리 상자(eventCard 변수)를 쓰고, 고른 존은 유리를 진하게만 한다. */
+.zoneBeam {
+  flex: 0 0 160px;
+}
+.zoneCard {
+  width: 100%;
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px 15px;
+  text-align: left;
+  color: var(--tint-ink);
+  border-radius: 24px;
+  background: rgba(var(--tint), var(--card-glass));
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 10px 28px rgba(27, 27, 27, 0.2);
+  backdrop-filter: blur(var(--card-blur)) saturate(1.7);
+  transition: box-shadow 260ms ease;
+}
+.zoneCard:is(:hover, :focus-visible),
+.zoneCard[aria-pressed="true"] {
+  background-color: rgba(var(--tint), var(--card-glass-hover));
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 16px 34px rgba(27, 27, 27, 0.26);
+}
+.zoneCard:focus:not(:focus-visible) {
+  outline: none;
+}
+.zoneCardHead {
+  display: grid;
+  grid-template-columns: 9px auto;
+  align-items: center;
+  column-gap: 7px;
+  row-gap: 2px;
+}
+.zoneCardHead i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--zone);
+}
+.zoneCardHead strong {
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: -0.4px;
+  white-space: nowrap;
+}
+.zoneCardHead small {
+  grid-column: 2;
+  font-size: 11px;
+  color: rgba(27, 27, 27, 0.5);
+  white-space: nowrap;
+}
+.zoneCardCount {
+  font-size: 13px;
+  font-weight: 600;
+}
+.zoneCardCount b {
+  margin-right: 2px;
+  font-size: 24px;
+  font-weight: 750;
+  letter-spacing: -0.5px;
+  color: var(--zone);
+}
+/* 존을 고른 동안 지도 라벨에 존 색 점을 붙인다. */
+.maplabel.zoneLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 650;
+  border-color: color-mix(in srgb, var(--zone) 45%, white);
+}
+.maplabel.zoneLabel::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--zone);
+}
