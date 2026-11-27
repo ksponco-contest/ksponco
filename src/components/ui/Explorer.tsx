@@ -11,6 +11,9 @@ import {
   Minus,
   Plus,
   Search,
+  Ticket,
+  SquareParking,
+  AudioLines,
 } from "lucide-react";
 import { MapLayers } from "./MapLayers";
 import { WalkPanel } from "./WalkPanel";
@@ -34,6 +37,15 @@ const Scene = memo(
     loading: () => <p className="status">지도 준비 중…</p>,
   }),
 );
+function RunningPerson({ size = 24 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      {/* Pictogrammers Material Design Icons: exit-run (Apache-2.0). */}
+      <path d="M13.34,8.17C12.41,8.17 11.65,7.4 11.65,6.47A1.69,1.69 0 0,1 13.34,4.78C14.28,4.78 15.04,5.54 15.04,6.47C15.04,7.4 14.28,8.17 13.34,8.17M10.3,19.93L4.37,18.75L4.71,17.05L8.86,17.9L10.21,11.04L8.69,11.64V14.5H7V10.54L11.4,8.67L12.07,8.59C12.67,8.59 13.17,8.93 13.5,9.44L14.36,10.79C15.04,12 16.39,12.82 18,12.82V14.5C16.14,14.5 14.44,13.67 13.34,12.4L12.84,14.94L14.61,16.63V23H12.92V17.9L11.14,16.21L10.3,19.93M21,23H19V3H6V16.11L4,15.69V1H21V23M6,23H4V19.78L6,20.2V23Z" />
+    </svg>
+  );
+}
+
 function Controls({ home }: { home: () => void }) {
   return (
     <div className="controls" role="group" aria-label="지도 조작">
@@ -61,7 +73,13 @@ function Controls({ home }: { home: () => void }) {
     </div>
   );
 }
-const modes = ["탐색", "공연", "주차", "혼잡도"] as const;
+const modes = [
+  ["탐색", Compass],
+  ["공연", Ticket],
+  ["막차런", RunningPerson],
+  ["주차", SquareParking],
+  ["혼잡도", AudioLines],
+] as const;
 type Popup = "status" | "layers" | "facilities" | null;
 
 function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
@@ -259,6 +277,11 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
               {panel("", true)}
             </section>
           )}
+          {mode === "막차런" && !detail && !query && (
+            <section className="inspector contextScroll surface">
+              {panel()}
+            </section>
+          )}
           <button
             ref={walkButton}
             className="atlasWalk glass"
@@ -272,10 +295,10 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
             <i
               aria-hidden="true"
               style={{
-                transform: "translateX(" + modes.indexOf(mode) * 100 + "%)",
+                transform: "translateX(" + modes.findIndex(([label]) => label === mode) * 100 + "%)",
               }}
             />
-            {modes.map((m) => (
+            {modes.map(([m, Icon]) => (
               <button
                 key={m}
                 aria-current={m === mode ? "page" : undefined}
@@ -287,7 +310,8 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
                   else changeMode(m);
                 }}
               >
-                {m}
+                <Icon size={18} />
+                <span>{m}</span>
               </button>
             ))}
           </nav>

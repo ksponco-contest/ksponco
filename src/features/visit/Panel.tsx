@@ -24,7 +24,7 @@ import { usePark } from "@/stores/parkStore";
 
 import { FacilityInfo } from "@/components/ui/FacilityInfo";
 import { InteriorButton } from "@/components/ui/InteriorControls";
-
+import { EgressPlanner } from "./Egress";
 import type { ParkData, FacilityData, Poi, Vec2 } from "@/types/park";
 export const kinds = {
   venue: "공연장",
@@ -35,7 +35,7 @@ export const kinds = {
   lawn: "잔디마당",
   station: "지하철역",
 };
-export type Mode = "탐색" | "공연" | "주차" | "혼잡도";
+export type Mode = "탐색" | "공연" | "막차런" | "주차" | "혼잡도";
 export function Metadata({ feed, name }: { feed?: Feed; name: FeedName }) {
   if (!feed)
     return (
@@ -608,6 +608,14 @@ export function VisitPanel({
             <Metadata name="events" feed={data.events} />
           )}
       </>
+    );
+  if (mode === "막차런")
+    return (
+      <EgressPlanner
+        venues={pois.filter((q) => q.kind === "venue")}
+        upcoming={upcoming}
+        choose={chooseEvent}
+      />
     );
   return (
     <>

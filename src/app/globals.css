@@ -282,6 +282,326 @@ summary {
 .routeInput select {
   margin-left: 12px;
 }
+.egressField {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.egressField > :is(input, select, span) {
+  min-width: 0;
+  max-width: 68%;
+}
+.egressField + .egressField {
+  border-top: 1px solid var(--line);
+}
+.egressField > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.egressField input,
+.egressField select {
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 7px 8px;
+  font-size: 14px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.egressField > select,
+.egressField > input[type="text"] {
+  width: min(220px, 68%);
+}
+.egressTimeLabel {
+  flex: none;
+}
+.egressTime {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.egressTime select {
+  padding: 7px 4px 7px 8px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--line);
+}
+.egressTime select:hover {
+  border-color: #cdd3da;
+}
+.egressTime b {
+  font-weight: 600;
+  color: var(--muted);
+}
+.egressTime small {
+  margin-right: 2px;
+}
+.egressSection {
+  margin-top: 26px;
+}
+.egressField input[type="date"],
+.egressField input[type="time"] {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  transition: border-color 0.12s;
+}
+.egressField input[type="date"]:hover,
+.egressField input[type="time"]:hover {
+  border-color: #cdd3da;
+}
+.egressField input:focus-visible,
+.egressField select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-color: transparent;
+}
+.egressField ::-webkit-calendar-picker-indicator {
+  margin-left: 6px;
+  padding: 0;
+  opacity: 0.45;
+  cursor: pointer;
+}
+.egressField ::-webkit-calendar-picker-indicator:hover {
+  opacity: 0.8;
+}
+.egressTimeline {
+  list-style: none;
+  margin: 14px 0 4px;
+  padding: 14px 14px 14px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+}
+.egressTimeline li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  gap: 20px;
+  padding: 0 0 14px 14px;
+}
+.egressTimeline li::before {
+  content: "";
+  position: absolute;
+  left: 70px;
+  top: 6px;
+  width: 7px;
+  height: 7px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: #c4ccd4;
+}
+.egressTimeline li::after {
+  content: "";
+  position: absolute;
+  left: 70px;
+  top: 13px;
+  bottom: 0;
+  border-left: 2px dotted #d4dae0;
+}
+.egressTimeline li:last-child {
+  padding-bottom: 0;
+}
+.egressTimeline li:last-child::after {
+  display: none;
+}
+.egressTimeline .egressArrival::before {
+  background: var(--accent);
+  width: 11px;
+  height: 11px;
+  margin-left: -5px;
+  top: 4px;
+}
+.egressTimeline time {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  line-height: 1.45;
+}
+.egressTimeline span {
+  display: block;
+  min-width: 0;
+}
+.egressTimeline strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+  word-break: keep-all;
+}
+.egressTimeline small {
+  display: block;
+  margin-top: 1px;
+}
+.egressArrival strong {
+  color: var(--accent);
+}
+.egressMore {
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 13px;
+  color: var(--muted);
+  justify-content: center;
+}
+.egressShowtimes {
+  padding: 8px 0 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.egressShowtimes summary {
+  color: var(--muted);
+}
+.egressShowtimes dl {
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+.egressEventPicker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.egressEventPicker select {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+}
+.egressEventPicker button {
+  padding: 9px 10px;
+  white-space: nowrap;
+}
+.egressRouteIntro {
+  margin: 6px 0 14px !important;
+  font-size: 12.5px !important;
+  line-height: 1.65 !important;
+}
+.egressFieldHelp {
+  margin: -4px 0 12px !important;
+  font-size: 12px !important;
+}
+.egressDestination input {
+  font-weight: 600;
+}
+.egressField input[type="number"] {
+  width: 62px;
+  text-align: right;
+}
+.egressAnswer {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 14px 0 10px;
+  font-size: 14px;
+  color: var(--muted);
+  word-break: keep-all;
+}
+.egressAnswer strong {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.egressAnswer em {
+  flex-basis: 100%;
+  margin-top: 2px;
+  font-style: normal;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--accent);
+}
+.egressWarning,
+.egressHint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+.egressWarning {
+  background: #fff5e8;
+  color: #9a5b06;
+}
+.egressWarning svg {
+  flex: none;
+  margin-top: 2px;
+}
+.egressHint {
+  background: var(--bg);
+}
+.egressHint strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--ink);
+  font-size: 15px;
+}
+.egressRoute strong {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  font-size: 15px;
+}
+.egressRoute time {
+  flex: none;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.egressMethod {
+  margin-top: 10px;
+}
+.egressMethod dl {
+  margin: 14px 0;
+  gap: 8px 12px;
+}
+.egressMethod p {
+  font-size: 12px;
+}
+@media (max-width: 420px) {
+  .egressField {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .egressField > :is(input, select, span),
+  .egressField > select,
+  .egressField > input[type="text"] {
+    width: 100%;
+    max-width: none;
+  }
+  .egressField > span > :is(input, select) {
+    min-width: 0;
+  }
+  .egressEventPicker {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .egressEventPicker button {
+    justify-self: start;
+  }
+}
+.egressRoute[aria-pressed="true"] time,
+.egressRoute[aria-pressed="true"] strong {
+  color: var(--accent);
+}
 .layerSwitch.seed-switch__root {
   display: flex;
   align-items: center;

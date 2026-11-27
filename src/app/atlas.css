@@ -166,13 +166,19 @@
   bottom: var(--dock);
   padding: 4px;
   height: 52px;
-  width: min(320px, 44vw);
+  width: min(360px, 50vw);
 }
 .atlasNav button {
   flex: 1;
   z-index: 1;
   border-radius: 11px;
   font-weight: 550;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  font-size: 11px;
 }
 .atlasNav button[aria-current] {
   font-weight: 750;
@@ -182,7 +188,7 @@
   left: 4px;
   top: 4px;
   bottom: 4px;
-  width: calc((100% - 8px) / 4);
+  width: calc((100% - 8px) / 5);
   background: #fffffff0;
   border-radius: 11px;
   box-shadow: 0 1px 4px #253d2926;
@@ -337,7 +343,7 @@
     width: calc(100% - 24px);
   }
   .atlasNav {
-    width: min(60vw, 300px);
+    width: min(78vw, 330px);
     height: 46px;
   }
   .atlasWalk span {

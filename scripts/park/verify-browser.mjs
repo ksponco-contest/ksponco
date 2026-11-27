@@ -2,7 +2,9 @@ import { chromium } from "playwright-core";
 import { PerspectiveCamera, Vector3 } from "three";
 import { mkdirSync, readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-const base = process.env.PARK_URL || "http://127.0.0.1:3000";
+// localhost, not 127.0.0.1: the dev server blocks cross-origin /_next requests
+// from a host it was not started on, which leaves the scene stuck on its loader.
+const base = process.env.PARK_URL || "http://localhost:3000";
 mkdirSync("docs/verification", { recursive: true });
 const browser = await chromium.launch({
   channel: "chrome",
@@ -68,6 +70,97 @@ try {
       .getByText(/도보 .+분 예상/)
       .waitFor();
     await page.getByRole("button", { name: "공연 상세 닫기" }).click();
+    await menu("막차런").click();
+    await page
+      .getByRole("heading", { name: "막차런", exact: true })
+      .waitFor();
+    await page.locator(".row").filter({ hasText: "KSPO DOME" }).first().click();
+    const eventPicker = page.getByLabel("공연 선택");
+    assert.ok((await eventPicker.locator("option").count()) > 2);
+    await eventPicker.selectOption("");
+    await page.getByLabel("공연 날짜").fill("2026-12-25");
+    assert.equal(await page.getByLabel("막차 시간표").count(), 0);
+    const concert = await eventPicker
+      .locator("option")
+      .filter({ hasText: "조용필" })
+      .getAttribute("value");
+    await eventPicker.selectOption(concert);
+    assert.equal(await page.getByLabel("공연 날짜").inputValue(), "2026-11-27");
+    await page.getByLabel("공연 날짜").fill("2026-11-28");
+    await page.getByLabel("공연이 끝나는 시각", { exact: true }).selectOption("21");
+    await page.getByLabel("공연이 끝나는 시각 분").selectOption("00");
+    await page.getByRole("button", { name: "고속버스", exact: true }).click();
+    const busDestination = await page.getByLabel("목적지").boundingBox();
+    assert.ok(busDestination?.width > 180, busDestination);
+    await page.getByRole("button", { name: "기차", exact: true }).click();
+    // A train journey ends at a terminal we timed, so the leg beyond the park
+    // is not something the visitor has to supply.
+    // A subway last train is not a train-ticket deadline.
+    await page
+      .locator(".egressHint")
+      .filter({ hasText: "기차 출발 시각을 넣어주세요" })
+      .waitFor();
+    // Train journeys end at a terminal whose ride we timed from the CSVs.
+    await page
+      .locator('.egressField select[aria-label="목적지"]')
+      .selectOption("suseo");
+    // The deadline is named after the chosen way home, not a generic label.
+    // A 24 hour clock the page owns: the native control renders 오후 11:00 in a
+    // Korean browser, next to our own 23:00 in every answer below it.
+    await page.getByLabel("기차 출발 시각", { exact: true }).selectOption("23");
+    await page.getByLabel("기차 출발 시각 분").selectOption("00");
+    // The ride to the terminal is quoted from the operator's own figures.
+    await page
+      .locator(".egressHint")
+      .filter({ hasText: /지하철 \d+분/ })
+      .waitFor();
+    const answer = page.locator(".egressAnswer");
+    await answer.waitFor();
+    assert.match(await answer.textContent(), /\d{2}:\d{2}.+(여유|부족)/);
+    // The regular 22:00 guidance is qualified because late events can adjust gates.
+    await page.locator(".egressWarning").filter({ hasText: "22:00" }).waitFor();
+    assert.match(await page.locator(".egressWarning").textContent(), /현장 안내/);
+    const exits = page.locator(".egressRoute");
+    assert.ok((await exits.count()) > 1);
+    assert.match(await exits.first().textContent(), /\d+m · 오르막 [\d.]+m/);
+    const offered = await exits.allTextContents();
+    // These five have no mapped footway into the park, so they cannot be offered.
+    for (const unreachable of [
+      "몽촌토성역 2번",
+      "몽촌토성역 3번",
+      "몽촌토성역 4번",
+      "한성백제역 1번",
+      "한성백제역 4번",
+    ])
+      assert.ok(
+        !offered.some((t) => t.includes(unreachable)),
+        unreachable,
+      );
+    await exits.first().click();
+    assert.equal(await exits.first().getAttribute("aria-pressed"), "true");
+    await page.getByText("선택 경로의 계산 근거와 정확도").click();
+    await page.getByText(/일반 지도에 없는 공연장/).waitFor();
+    if (!mobile)
+      await page.screenshot({
+        style: ".debug{display:none}",
+        path: "docs/verification/egress.png",
+      });
+    await page.getByRole("button", { name: "지하철", exact: true }).click();
+    assert.equal(await page.getByLabel("목적역행 막차 출발 시각").count(), 0);
+    await page.getByLabel("목적역").fill("서울역");
+    assert.equal(
+      await page.locator('.egressField select[aria-label="목적지"]').count(),
+      0,
+    );
+    await page
+      .locator(".egressHint")
+      .filter({ hasText: "서울역" })
+      .filter({ hasText: "공식 시간표" })
+      .waitFor();
+    assert.match(
+      await page.locator(".egressHint").filter({ hasText: "서울역" }).textContent(),
+      /\d{2}:\d{2} 출발.+\d{2}:\d{2} 도착.+환승.+가장 늦은 경로/,
+    );
     await menu("주차").click();
     await page.locator(".modeSummary").waitFor();
     await menu("혼잡도").click();

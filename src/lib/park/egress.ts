@@ -1,0 +1,303 @@
+import type { Vec2 } from "@/types/park";
+
+/** A walk measured at build time by scripts/park/egress.mjs. */
+export interface EgressRoute {
+  venue: string;
+  venueName: string;
+  target: string;
+  targetName: string;
+  kind: "exit" | "parking";
+  station?: string;
+  lines?: number[];
+  via: { id: string; name: string } | null;
+  meters: number;
+  ascent: number;
+  points: Vec2[];
+}
+
+// ponytail: all four are untested estimates, so they stay named constants the
+// panel can expose as dials rather than numbers buried in the arithmetic.
+/** Relaxed pace, metres per minute (4.8 km/h). */
+export const WALK_SPEED = 80;
+/** Minutes added per metre climbed — Naismith's rule, 10 m to the minute. */
+export const ASCENT_PENALTY = 0.1;
+/** Minutes spent on the platform waiting for a train. */
+export const TRAIN_WAIT = 5;
+/** Minutes lost leaving the hall itself: aisles, stairs, the crowd at the door. */
+export const EGRESS_DELAY = 10;
+/**
+ * Minutes between reaching the terminal station and the train or coach leaving.
+ * Arriving as the doors close is missing it: there is still a concourse to
+ * cross, a gate to pass and a platform to find.
+ * ponytail: an estimate, like the others — tune it, do not bury it.
+ */
+export const TERMINAL_BUFFER = 7;
+
+/** The park closes to pedestrians here — see the operations feed, 05:00–22:00. */
+export const PARK_WALK_CLOSES = "22:00";
+
+/** Which timetable runs on a given date. Last trains differ across all three. */
+export const SERVICE_DAYS = ["weekday", "saturday", "holiday"] as const;
+export type ServiceDay = (typeof SERVICE_DAYS)[number];
+
+// shortcut: the published event feed only reaches 2027, update this list when
+// events for a later year are admitted. Source: KASI 2026·2027 calendar data.
+export const KOREAN_PUBLIC_HOLIDAYS = [
+  "2026-01-01",
+  "2026-02-16", "2026-02-17", "2026-02-18",
+  "2026-03-01", "2026-03-02",
+  "2026-05-05", "2026-05-24", "2026-05-25",
+  "2026-06-03", "2026-06-06",
+  "2026-08-15", "2026-08-17",
+  "2026-09-24", "2026-09-25", "2026-09-26",
+  "2026-10-03", "2026-10-05", "2026-10-09", "2026-12-25",
+  "2027-01-01",
+] as const;
+
+export function serviceDay(date: string, holidays: string[] = []): ServiceDay {
+  if (holidays.includes(date)) return "holiday";
+  // Parsed as UTC so the weekday is the one on the calendar, whatever the host.
+  const weekday = new Date(date + "T00:00:00Z").getUTCDay();
+  return weekday === 6 ? "saturday" : weekday === 0 ? "holiday" : "weekday";
+}
+
+/** One last train, as scripts/park/transit.mjs records it. */
+export interface LastTrain {
+  station: string;
+  line: number;
+  direction: string;
+  day: ServiceDay;
+  destination: string;
+  time: string;
+}
+export interface LastTrainTable {
+  source: string;
+  checkedAt: string;
+  trains: LastTrain[];
+}
+
+/** What makes one last train distinct from another. */
+type TrainKey = Omit<LastTrain, "time">;
+const identity = (t: TrainKey) =>
+  [t.station, t.line, t.direction, t.day, t.destination].join("|");
+
+// A last train at 00:12 belongs to the evening that preceded it, so it runs
+// later than one at 23:49 even though the clock reads a smaller number.
+const serviceMinutes = (clock: string) => {
+  const m = minutesOf(clock);
+  return m < 180 ? m + 1440 : m;
+};
+
+/**
+ * The last train to leave for. Line and direction are optional because the
+ * visitor may not have told us: with either missing, every train that still
+ * matches is a candidate and the earliest one wins, so the advice errs towards
+ * leaving too soon rather than too late. Returns null when nothing matches —
+ * never a neighbouring train instead.
+ */
+export function lastTrainFor(
+  table: LastTrainTable,
+  where: Partial<TrainKey> & Pick<TrainKey, "station" | "day">,
+) {
+  const candidates = table.trains.filter(
+    (t) =>
+      t.station === where.station &&
+      t.day === where.day &&
+      (where.line === undefined || t.line === where.line) &&
+      (where.direction === undefined || t.direction === where.direction) &&
+      (where.destination === undefined || t.destination === where.destination),
+  );
+  if (!candidates.length) return null;
+  return candidates.reduce((earliest, t) =>
+    serviceMinutes(t.time) < serviceMinutes(earliest.time) ? t : earliest,
+  ).time;
+}
+
+/**
+ * A ticket time the visitor typed beats the last train, because it is the train
+ * they actually have to catch. With neither, there is no deadline to work from.
+ */
+export function resolveDeadline({
+  time,
+  lastTrain,
+}: {
+  time?: string;
+  lastTrain?: string | null;
+}) {
+  const clock = time || lastTrain;
+  if (!clock) return null;
+  return {
+    minutes: minutesOf(clock),
+    source: time ? ("given" as const) : ("lasttrain" as const),
+  };
+}
+
+/**
+ * Rejects a snapshot rather than letting a wrong last train reach a visitor who
+ * will act on it. Duplicates matter most: they make the answer depend on order.
+ */
+export function validateLastTrains(table: LastTrainTable) {
+  const seen = new Set<string>();
+  for (const t of table.trains) {
+    if (
+      typeof t.line !== "number" ||
+      !t.station ||
+      !t.direction ||
+      !t.day ||
+      !t.destination ||
+      !t.time
+    )
+      throw Error("막차 항목에 필수 값이 없습니다.");
+    if (!SERVICE_DAYS.includes(t.day))
+      throw Error("막차 요일 구분을 알 수 없습니다.");
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t.time))
+      throw Error("막차 시각 형식이 올바르지 않습니다.");
+    const key = identity(t);
+    if (seen.has(key)) throw Error("막차 항목이 중복됩니다.");
+    seen.add(key);
+  }
+  return table;
+}
+
+/**
+ * Drops journeys that ride back through a station the visitor could simply
+ * have walked to. Reaching 한성백제 on foot to take one stop to 올림픽공원 and
+ * board the same train the 올림픽공원 plan boards is longer on foot and longer
+ * underground; it is a detour wearing the clothes of an alternative. Plans
+ * arrive best first, so only one already kept can rule another out.
+ */
+export function withoutBacktracks<T>(
+  plans: T[],
+  read: (plan: T) => { station: string; stops: string[] },
+): T[] {
+  const kept: T[] = [];
+  for (const plan of plans) {
+    const { stops } = read(plan);
+    if (!kept.some((other) => stops.includes(read(other).station)))
+      kept.push(plan);
+  }
+  return kept;
+}
+
+const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+
+/**
+ * The feed writes every showtime of a run into one free-text line, in whatever
+ * shape the promoter sent — "11월 8일(일) 16시", "토 오후 5시", "6PM". Reading it
+ * saves the visitor some arithmetic, but a wrong end time becomes a wrong
+ * departure time and a missed last train, so this only answers when the date
+ * pins exactly one showtime. Anything else returns null and the field is left
+ * for the visitor to fill in.
+ */
+export function showEndsAt(
+  event: { time?: string; duration?: string },
+  date: string,
+): string | null {
+  const runs = Number(event.duration?.match(/(\d+)\s*분/)?.[1]);
+  const text = event.time;
+  if (!text || !Number.isFinite(runs) || runs <= 0) return null;
+  const [, month, dayOfMonth] = date.split("-").map(Number);
+  const weekday = WEEKDAYS[new Date(date + "T00:00:00Z").getUTCDay()];
+
+  // Every clock in the line, with where it sits, so each can be attributed to
+  // whichever date or weekday was named most recently before it.
+  const clocks = [
+    ...text.matchAll(
+      // The minutes are optional because "6PM" and "오후 6시" both occur, and a
+      // bare number with neither marker is a date fragment the guard drops.
+      /(오전|오후)?\s*(\d{1,2})\s*(?::\s*(\d{2})(?::\d{2})?|시\s*(?:(\d{1,2})\s*분)?)?\s*(AM|PM)?/gi,
+    ),
+  ].flatMap((match) => {
+    const [whole, half, rawHour, colon, korean, meridiem] = match;
+    // A bare number is part of a date, not a time of day.
+    if (!half && !colon && !whole.includes("시") && !meridiem) return [];
+    let hour = Number(rawHour);
+    const minute = Number(colon ?? korean ?? 0);
+    if (hour > 23 || minute > 59) return [];
+    if ((half === "오후" || /pm/i.test(meridiem ?? "")) && hour < 12) hour += 12;
+    if ((half === "오전" || /am/i.test(meridiem ?? "")) && hour === 12) hour = 0;
+    return [{ at: match.index, minutes: hour * 60 + minute }];
+  });
+  if (!clocks.length) return null;
+
+  // An explicit month and day wins over a bare weekday, which can repeat across
+  // a multi-week run. A clock belongs to the last marker before it, and only if
+  // no other marker of the same kind sits in between.
+  const marks = (pattern: RegExp) => [...text.matchAll(pattern)].map((m) => m.index);
+  const dated = marks(new RegExp(`${month}\\s*[월.]\\s*${dayOfMonth}(?!\\d)`, "g"));
+  const every = dated.length
+    ? marks(/\d{1,2}\s*[월.]\s*\d{1,2}(?!\d)/g)
+    : marks(new RegExp(`[${WEEKDAYS.join("")}](?!요일)`, "g"));
+  const owners = dated.length ? dated : marks(new RegExp(`${weekday}(?!요일)`, "g"));
+  if (!owners.length) return null;
+  const starts = [
+    ...new Set(
+      clocks
+        .filter((clock) => {
+          const owner = owners.filter((index) => index < clock.at).at(-1);
+          return (
+            owner !== undefined &&
+            !every.some((index) => index > owner && index < clock.at)
+          );
+        })
+        .map((clock) => clock.minutes),
+    ),
+  ];
+  // Two showtimes on the same day, or none at all, is not something to guess.
+  return starts.length === 1 ? clockOf(starts[0] + runs) : null;
+}
+
+export const walkMinutes = (route: EgressRoute) =>
+  route.meters / WALK_SPEED + route.ascent * ASCENT_PENALTY;
+
+/** "21:40" to minutes past midnight. */
+export const minutesOf = (clock: string) => {
+  const [h, m] = clock.split(":").map(Number);
+  return h * 60 + m;
+};
+
+export const clockOf = (minutes: number) => {
+  const m = ((Math.round(minutes) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+};
+
+/**
+ * Works backwards from the train the visitor has to catch to the moment they
+ * have to be out of their seat. `slack` is how long they can linger after the
+ * show ends; negative means this route does not make the train.
+ */
+export function leaveBy({
+  deadline,
+  homeMinutes,
+  route,
+  endsAt,
+  closes = PARK_WALK_CLOSES,
+  terminalBuffer = 0,
+}: {
+  /** Minutes past midnight of the train or last service. */
+  deadline: number;
+  /** Minutes from the station to home, which only the visitor knows. */
+  homeMinutes: number;
+  route: EgressRoute;
+  /** Minutes past midnight the performance ends. */
+  endsAt: number;
+  /** When the park shuts to pedestrians, if the operations feed says. */
+  closes?: string;
+  /** Time needed inside the terminal once the subway ride is over. */
+  terminalBuffer?: number;
+}) {
+  // Last trains run past midnight, so a deadline before the curtain is tomorrow.
+  const due = deadline < endsAt ? deadline + 1440 : deadline;
+  const walk = walkMinutes(route);
+  const leaveAt =
+    due - terminalBuffer - homeMinutes - TRAIN_WAIT - walk - EGRESS_DELAY;
+  return {
+    leaveAt,
+    walk,
+    slack: leaveAt - endsAt,
+    /** The show runs too late for this train. */
+    missed: leaveAt < endsAt,
+    /** They would still be in the park after it closes to pedestrians. */
+    afterParkCloses: leaveAt + EGRESS_DELAY + walk > minutesOf(closes),
+  };
+}
