@@ -131,17 +131,14 @@ test("댓글 비밀번호를 5번 틀리면 15분 동안 대입을 막는다", a
   })).status, 204);
 });
 
-test("댓글 신고가 세 번 쌓이면 공개 목록에서 숨긴다", async (t) => {
+test("댓글 신고 요청은 받지 않고 댓글은 계속 공개한다", async (t) => {
   const { db, call } = await server();
   t.after(() => db.close());
   const made = await call("POST", { body: proof });
   const { comment } = await made.json();
-  for (const reports of [1, 2, 3]) {
-    const res = await call("PATCH", { commentId: comment.id });
-    assert.equal(res.status, 200);
-    assert.equal((await res.json()).reports, reports);
-  }
-  assert.deepEqual((await (await call("GET")).json()).items, []);
+  assert.equal((await call("PATCH", { commentId: comment.id })).status, 405);
+  const items = (await (await call("GET")).json()).items;
+  assert.equal(items[0].id, comment.id);
 });
 
 test("글을 지우면 댓글도 함께 지워지고 만료·숨김 글은 댓글을 받지 않는다", async (t) => {

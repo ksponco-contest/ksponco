@@ -53,6 +53,18 @@ try {
       );
       assert.ok(Math.max(...heights) - Math.min(...heights) <= 1, heights);
     }
+    await cards.first().click();
+    await page.waitForURL(/\/community\/[^/]+$/);
+    const back = page.getByRole("link", { name: "커뮤니티로 돌아가기" });
+    await back.waitFor();
+    const backBox = await back.boundingBox();
+    assert.ok(backBox && backBox.height >= 38, `뒤로가기 UI가 깨짐: ${JSON.stringify(backBox)}`);
+    assert.equal(await page.getByRole("button", { name: "신고", exact: true }).count(), 0);
+    assert.equal(await page.getByRole("button", { name: "댓글 신고" }).count(), 0);
+    await back.click();
+    await page.waitForURL(base + "/?mode=community");
+    await page.getByRole("dialog", { name: "올림픽공원 커뮤니티" }).waitFor();
+
     if (!mobile) {
       const title = `브라우저 검증용 꿀팁 ${Date.now()}`;
       await dialog.getByRole("button", { name: "글 남기기" }).click();

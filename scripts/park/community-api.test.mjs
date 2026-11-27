@@ -278,19 +278,15 @@ test("지울 글을 가리키지 않으면 400으로 막는다", async (t) => {
   assert.equal((await call("DELETE", "?id=아무거나")).status, 404);
 });
 
-test("신고가 쌓이면 목록에서 사라진다", async (t) => {
+test("신고 요청은 받지 않고 글은 계속 공개한다", async (t) => {
   const { db, call } = server();
   t.after(() => db.close());
   const { post } = await (
     await call("POST", "", { body: tip, author: "token-mine" })
   ).json();
-  for (const expected of [1, 2, 3]) {
-    const res = await call("PATCH", "?id=" + post.id);
-    assert.equal(res.status, 200);
-    assert.equal((await res.json()).reports, expected);
-  }
+  assert.equal((await call("PATCH", "?id=" + post.id)).status, 405);
   const list = await (await call("GET", "?board=꿀팁")).json();
-  assert.deepEqual(list.items, []);
+  assert.equal(list.items[0].id, post.id);
 });
 
 test("찾아요 글은 유형으로 좁혀 받는다", async (t) => {
@@ -390,13 +386,8 @@ test("기존 글은 기존 브라우저 토큰으로 계속 수정·삭제한다
   );
 });
 
-test("상세 조회는 만료·숨김·없는 글을 404로 답한다", async (t) => {
+test("상세 조회는 만료·없는 글을 404로 답한다", async (t) => {
   const { db, call } = server();
   t.after(() => db.close());
   assert.equal((await call("GET", "?id=missing")).status, 404);
-  const { post } = await (
-    await call("POST", "", { body: tip, author: "token" })
-  ).json();
-  for (let i = 0; i < 3; i++) await call("PATCH", "?id=" + post.id);
-  assert.equal((await call("GET", "?id=" + post.id)).status, 404);
 });
