@@ -3,17 +3,18 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, CalendarDays, Flag, MapPin, Pencil, Trash2 } from "lucide-react";
-import { authClient } from "@/lib/auth-client";
+import { useAuthSession } from "@/lib/auth-client";
 import { contactHref, hasPlaceName, type Post } from "@/lib/community/post";
 import type { Entry } from "@/features/visit/types";
 import type { Poi } from "@/types/park";
 import { useCommunity, getPost } from "./client";
 import { ago, BOARD_LABEL, Compose, TOPIC_LABEL, when } from "./Board";
 import { Comments } from "./Comments";
+import { AuthButton } from "./AuthButton";
 
 export function PostPage({ id, places, events }: { id: string; places: Poi[]; events: Entry[] }) {
   const router = useRouter();
-  const session = authClient.useSession();
+  const session = useAuthSession();
   const remove = useCommunity((state) => state.remove);
   const report = useCommunity((state) => state.report);
   const [post, setPost] = useState<Post | null>(null);
@@ -71,13 +72,7 @@ export function PostPage({ id, places, events }: { id: string; places: Poi[]; ev
       <article className="communityArticle surface">
         <nav className="communityPageNav">
           <button onClick={() => router.back()}><ArrowLeft size={16} /> 뒤로</button>
-          {session.data ? (
-            <button onClick={() => authClient.signOut()}>{session.data.user.name} · 로그아웃</button>
-          ) : (
-            <button onClick={() => authClient.signIn.social({ provider: "kakao", callbackURL: window.location.pathname })}>
-              카카오로 로그인
-            </button>
-          )}
+          <AuthButton />
         </nav>
         <header className="communityArticleHead">
           <b>{post.topic ? TOPIC_LABEL[post.topic] : BOARD_LABEL[post.board]}</b>

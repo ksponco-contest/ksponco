@@ -366,7 +366,7 @@ test("막힌 글은 도배 할당량을 깎지 않는다", async (t) => {
 test("로그인 글은 비밀번호 없이 작성하고 같은 계정만 수정·삭제한다", async (t) => {
   const { db, call } = server();
   t.after(() => db.close());
-  const owner = { userId: "user-1", nickname: "카카오올공러" };
+  const owner = { userId: "user-1", nickname: "로그인올공러" };
   const other = { userId: "user-2", nickname: "다른사람" };
   const accountTip = {
     ...tip,

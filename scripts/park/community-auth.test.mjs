@@ -1,38 +1,90 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  authConfigured,
-  sessionActor,
-} from "../../src/lib/auth.ts";
+import { openCommunityAuth } from "../../src/server/community/auth.ts";
+import { localAuth } from "../../src/server/community/auth-handle.ts";
+import { passwordAttempts } from "../../src/lib/community/password.ts";
 
-test("카카오와 세션 환경변수가 모두 있을 때만 로그인을 켠다", () => {
-  assert.equal(authConfigured({}), false);
-  assert.equal(
-    authConfigured({
-      BETTER_AUTH_SECRET: "a".repeat(32),
-      KAKAO_CLIENT_ID: "client",
-      KAKAO_CLIENT_SECRET: "secret",
-    }),
-    true,
-  );
-  assert.equal(
-    authConfigured({
-      BETTER_AUTH_SECRET: "short",
-      KAKAO_CLIENT_ID: "client",
-      KAKAO_CLIENT_SECRET: "secret",
-    }),
-    false,
-  );
+const URL = "http://localhost/api/auth";
+const NOW = new Date("2026-11-28T00:00:00.000Z");
+
+function server() {
+  const store = openCommunityAuth(":memory:");
+  let now = NOW;
+  const loginLimit = passwordAttempts();
+  const call = (method, body, cookie) =>
+    localAuth(new Request(URL, {
+      method,
+      headers: {
+        ...(body ? { "content-type": "application/json" } : {}),
+        ...(cookie ? { cookie } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    }), { store, loginLimit, now: () => now });
+  return { store, call, setNow(value) { now = value; } };
+}
+
+const credentials = { nickname: "올공러", password: "secret1" };
+
+test("닉네임과 비밀번호로 가입하고 HttpOnly 세션을 만든다", async (t) => {
+  const { store, call } = server();
+  t.after(() => store.close());
+  const response = await call("POST", { action: "register", ...credentials });
+  assert.equal(response.status, 201);
+  const data = await response.json();
+  assert.equal(data.user.nickname, "올공러");
+  assert.equal(JSON.stringify(data).includes("secret1"), false);
+  const cookie = response.headers.get("set-cookie");
+  assert.match(cookie, /^park-session=/);
+  assert.match(cookie, /HttpOnly/i);
+  assert.match(cookie, /SameSite=Lax/i);
 });
 
-test("권한 actor는 서버 세션의 사용자 id와 닉네임으로만 만든다", () => {
-  assert.equal(sessionActor(null), null);
-  assert.deepEqual(
-    sessionActor({ user: { id: "user-1", name: " 카카오 올공러 " } }),
-    { userId: "user-1", nickname: "카카오 올공러" },
-  );
-  assert.deepEqual(
-    sessionActor({ user: { id: "user-2", name: "" } }),
-    { userId: "user-2", nickname: "올공러" },
-  );
+test("가입한 비밀번호만 로그인되고 중복 닉네임은 막는다", async (t) => {
+  const { store, call } = server();
+  t.after(() => store.close());
+  assert.equal((await call("POST", { action: "register", ...credentials })).status, 201);
+  assert.equal((await call("POST", { action: "register", ...credentials })).status, 409);
+  assert.equal((await call("POST", { action: "login", ...credentials, password: "wrong1" })).status, 401);
+  assert.equal((await call("POST", { action: "login", ...credentials })).status, 200);
+});
+
+test("세션 쿠키로 사용자를 읽고 로그아웃하면 세션을 지운다", async (t) => {
+  const { store, call } = server();
+  t.after(() => store.close());
+  const joined = await call("POST", { action: "register", ...credentials });
+  const cookie = joined.headers.get("set-cookie").split(";")[0];
+  const session = await call("GET", undefined, cookie);
+  assert.equal(session.status, 200);
+  assert.equal((await session.json()).user.nickname, "올공러");
+  const logout = await call("DELETE", undefined, cookie);
+  assert.equal(logout.status, 204);
+  assert.match(logout.headers.get("set-cookie"), /Max-Age=0/);
+  assert.equal((await call("GET", undefined, cookie)).status, 401);
+});
+
+test("닉네임·비밀번호 경계와 만료된 세션을 거부한다", async (t) => {
+  const { store, call, setNow } = server();
+  t.after(() => store.close());
+  for (const body of [
+    { action: "register", nickname: " ", password: "secret1" },
+    { action: "register", nickname: "올공러", password: "short" },
+    { action: "register", nickname: "가".repeat(13), password: "secret1" },
+  ]) assert.equal((await call("POST", body)).status, 400);
+
+  const joined = await call("POST", { action: "register", ...credentials });
+  const cookie = joined.headers.get("set-cookie").split(";")[0];
+  setNow(new Date(NOW.getTime() + 8 * 86400000));
+  assert.equal((await call("GET", undefined, cookie)).status, 401);
+});
+
+test("로그인 비밀번호를 5번 틀리면 15분 동안 대입을 막는다", async (t) => {
+  const { store, call, setNow } = server();
+  t.after(() => store.close());
+  await call("POST", { action: "register", ...credentials });
+  for (let attempt = 0; attempt < 5; attempt++)
+    assert.equal((await call("POST", { action: "login", ...credentials, password: "wrong1" })).status, 401);
+  const blocked = await call("POST", { action: "login", ...credentials });
+  assert.equal(blocked.status, 429);
+  setNow(new Date(NOW.getTime() + 15 * 60 * 1000));
+  assert.equal((await call("POST", { action: "login", ...credentials })).status, 200);
 });

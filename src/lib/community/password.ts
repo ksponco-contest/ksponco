@@ -6,11 +6,11 @@ const KEY_LENGTH = 32;
 const ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
 const ATTEMPT_MAX = 5;
 
-export function validatePassword(value: unknown) {
+export function validatePassword(value: unknown, label = "게시글 비밀번호") {
   if (typeof value !== "string" || value.length < PASSWORD_MIN)
-    return { ok: false as const, message: `게시글 비밀번호는 ${PASSWORD_MIN}자 이상 입력해주세요.` };
+    return { ok: false as const, message: `${label}는 ${PASSWORD_MIN}자 이상 입력해주세요.` };
   if (value.length > PASSWORD_MAX)
-    return { ok: false as const, message: `게시글 비밀번호는 ${PASSWORD_MAX}자까지 쓸 수 있습니다.` };
+    return { ok: false as const, message: `${label}는 ${PASSWORD_MAX}자까지 쓸 수 있습니다.` };
   return { ok: true as const, value };
 }
 

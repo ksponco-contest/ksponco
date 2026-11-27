@@ -84,4 +84,30 @@ export function migrateCommunity(db: DatabaseSync) {
       throw error;
     }
   }
+
+  if (!applied.get("003_local_auth")) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS community_user (
+          id           TEXT PRIMARY KEY,
+          nickname     TEXT NOT NULL UNIQUE COLLATE NOCASE,
+          passwordHash TEXT NOT NULL,
+          createdAt    TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS community_session (
+          tokenHash TEXT PRIMARY KEY,
+          userId    TEXT NOT NULL REFERENCES community_user(id) ON DELETE CASCADE,
+          createdAt TEXT NOT NULL,
+          expiresAt TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS community_session_expiry ON community_session(expiresAt);
+      `);
+      record.run("003_local_auth", new Date().toISOString());
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  }
 }

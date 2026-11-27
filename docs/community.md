@@ -6,13 +6,13 @@
 
 - 글 목록과 상세는 로그인 없이 볼 수 있다.
 - 비로그인 사용자는 닉네임과 6~64자 게시글 비밀번호로 글을 쓰고, 같은 비밀번호로 수정·삭제한다.
-- 카카오 로그인 사용자는 게시글 비밀번호 없이 글을 쓰고 자기 계정의 글을 수정·삭제한다.
-- 댓글 열람은 공개이고 작성·삭제는 카카오 로그인 사용자만 가능하다.
+- 닉네임·비밀번호 로그인 사용자는 게시글 비밀번호 없이 글을 쓰고 자기 계정의 글을 수정·삭제한다.
+- 댓글 열람은 공개이고 작성·삭제는 로그인 사용자만 가능하다.
 - 오픈채팅 링크는 선택 사항이다. 전화번호는 글과 댓글에 쓸 수 없다.
 - 게시글 카드는 공유 가능한 `/community/[id]` 상세 페이지로 이동한다.
 - 좋아요, 인기글 고정과 서비스 내부 1:1 채팅은 현재 범위에 없다.
 
-카카오 로그인을 설정하지 않아도 익명 글 기능은 동작한다. 이 경우 로그인과 댓글 작성만 사용할 수 없다.
+로그인은 외부 서비스 없이 같은 SQLite에서 처리한다. 처음 쓰는 닉네임은 로그인 창의 `처음 가입`으로 등록한다.
 
 ## 게시판과 만료
 
@@ -32,20 +32,20 @@
 flowchart LR
   A[커뮤니티 목록] --> B[/community/id 상세]
   A --> C[글 남기기]
-  C --> D{카카오 세션}
+  C --> D{로그인 세션}
   D -->|있음| E[계정 소유 글]
   D -->|없음| F[닉네임 + 게시글 비밀번호]
   B --> G[공개 댓글 열람]
   G --> H{로그인}
   H -->|있음| I[댓글 작성/본인 삭제]
-  H -->|없음| J[카카오 로그인 안내]
+  H -->|없음| J[닉네임·비밀번호 로그인]
 ```
 
 ### 게시글 소유권
 
 새 글은 두 방식 중 하나로 소유권을 저장한다.
 
-- 로그인 글: Better Auth 세션의 서버 사용자 ID를 `authorId`로 저장한다. 요청 본문이 보낸 사용자 ID는 믿지 않는다.
+- 로그인 글: 로컬 세션의 서버 사용자 ID를 `authorId`로 저장한다. 요청 본문이 보낸 사용자 ID는 믿지 않는다.
 - 비로그인 글: 게시글 비밀번호를 Node `scrypt`와 무작위 salt로 해시해 `passwordHash`로 저장한다. 평문 비밀번호는 저장·응답하지 않는다.
 
 비밀번호를 같은 글에서 5번 틀리면 세션 사용자, 프록시 접속 주소 또는 브라우저 토큰으로 식별한 시도를 15분간 막는다. 정상 비밀번호가 확인되면 실패 기록을 지운다. 이전 버전의 글은 기존 브라우저 토큰 해시(`authorKey`)로 계속 관리할 수 있다.
@@ -64,7 +64,8 @@ flowchart LR
 | 브라우저 HTTP 상태 | `src/features/community/client.ts` |
 | 글·댓글 검증과 속도 제한 | `src/lib/community/post.ts` |
 | 비밀번호 해시와 대입 제한 | `src/lib/community/password.ts` |
-| Better Auth·카카오 세션 | `src/lib/auth.ts` |
+| 닉네임·비밀번호 인증 API | `src/server/community/auth-handle.ts` |
+| 사용자·세션 저장 | `src/server/community/auth.ts` |
 | 게시글 HTTP 처리 | `src/server/community/handle.ts` |
 | 댓글 HTTP 처리 | `src/server/community/comments.ts` |
 | SQLite 조회·저장 | `src/server/community/db.ts` |
@@ -99,20 +100,15 @@ flowchart LR
 1. `001_current_post`: 기존 게시글 스키마 보장
 2. `002_post_owner_and_comment`: 소유권 열과 댓글 테이블·인덱스 추가
 
-기존 글과 `authorKey`를 보존하며 반복 실행해도 중복 적용하지 않는다. Better Auth의 `user`, `session`, `account`, `verification` 테이블도 같은 SQLite 파일에 저장된다.
+3. `003_local_auth`: `community_user`와 `community_session` 테이블·인덱스 추가
+
+기존 글과 `authorKey`를 보존하며 반복 실행해도 중복 적용하지 않는다. 사용자 비밀번호는 게시글 비밀번호와 동일하게 `scrypt` 해시만 저장하고, 세션은 원문 대신 SHA-256 해시를 저장한다.
 
 Docker 프로덕션은 `./var:/app/var` 볼륨이 전제다. 이 볼륨이 없으면 컨테이너를 다시 만들 때 글·댓글·로그인 세션이 사라진다.
 
-## 카카오 로그인 설정
+## 로컬 로그인
 
-```env
-BETTER_AUTH_URL=http://localhost:3000
-BETTER_AUTH_SECRET=32자-이상의-무작위-문자열
-KAKAO_CLIENT_ID=...
-KAKAO_CLIENT_SECRET=...
-```
-
-Kakao Developers에는 `{BETTER_AUTH_URL}/api/auth/callback/kakao`를 Redirect URI로 등록한다. 기본 이메일 scope는 요청하지 않고 닉네임·프로필 이미지만 요청한다. Better Auth의 필수 email 열에는 카카오 ID 기반 내부 placeholder를 넣으며 사용자에게 노출하거나 메일 발송에 사용하지 않는다.
+닉네임은 1~12자, 비밀번호는 6~64자다. 세션 쿠키는 `HttpOnly`, `SameSite=Lax`, 7일 만료로 발급하며 로그아웃하면 서버 세션과 쿠키를 함께 지운다. 별도 OAuth 키나 인증 환경변수는 필요 없다.
 
 ## 검증
 
@@ -124,7 +120,7 @@ npm run build
 PARK_SCREENSHOT_DIR=/tmp/community-e2e node scripts/park/verify-community.mjs
 ```
 
-2026-11-28 기준 전체 테스트는 111개다. 브라우저 검증은 데스크톱·모바일 중앙 정렬, 카드 높이, 이름 없는 장소 제외와 비밀번호 글 작성 → 상세 URL → 수정 → 삭제를 실제 API·SQLite까지 왕복한다. 카카오 실제 OAuth는 자격증명이 있는 개발 앱에서 별도로 확인해야 한다.
+2026-11-28 기준 전체 테스트는 114개다. 브라우저 검증은 데스크톱·모바일 중앙 정렬, 카드 높이, 이름 없는 장소 제외와 비밀번호 글 작성 → 상세 URL → 닉네임·비밀번호 로그인 → 댓글 → 수정 → 삭제를 실제 API·SQLite까지 왕복한다.
 
 ## 의도적으로 제외한 기능
 
@@ -138,4 +134,4 @@ PARK_SCREENSHOT_DIR=/tmp/community-e2e node scripts/park/verify-community.mjs
 - 글·댓글 도배 및 비밀번호 실패 기록은 프로세스 메모리다. 서버를 여러 대로 늘리면 Redis 같은 공유 저장소가 필요하다.
 - 신고자 식별과 중복 신고 방지가 없어 한 사람이 세 번 신고할 수 있다.
 - 사람 찾기 글의 제3자 개인정보를 자동으로 완전히 판별하지 못한다.
-- 실제 카카오 로그인은 개발·운영 도메인별 Redirect URI와 자격증명 설정이 필요하다.
+- 사용자 비밀번호 찾기·변경은 MVP 범위에 없다. 비밀번호를 잃으면 계정을 복구할 수 없다.

@@ -2274,6 +2274,60 @@
   resize: vertical;
   line-height: 1.5;
 }
+.communityAuth {
+  width: min(390px, calc(100vw - 28px));
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.96);
+}
+.communityAuth > header,
+.communityAuth > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.communityAuth > header h2,
+.communityAuth > p {
+  margin: 0;
+}
+.communityAuth > header button {
+  margin-left: auto;
+}
+.communityAuth > p {
+  font-size: 13px;
+  line-height: 1.5;
+  opacity: 0.68;
+}
+.communityAuth label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.communityAuth input {
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid #1b1b1b24;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+}
+.communityAuth > div {
+  justify-content: flex-end;
+}
+.communityAuth > div button {
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: #1b1b1b0d;
+  font-weight: 650;
+}
+.communityAuth > div button[type="submit"] {
+  color: #fff;
+  background: #1b1b1b;
+}
 
 /* 공유 가능한 게시글 상세 페이지 */
 .communityPage {

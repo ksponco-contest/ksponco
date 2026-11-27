@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Flag, Trash2 } from "lucide-react";
-import { authClient } from "@/lib/auth-client";
+import { useAuthSession } from "@/lib/auth-client";
 import type { Comment } from "@/lib/community/post";
 import {
   getComments,
@@ -9,9 +9,10 @@ import {
   reportComment,
   writeComment,
 } from "./client";
+import { AuthButton } from "./AuthButton";
 
 export function Comments({ postId }: { postId: string }) {
-  const session = authClient.useSession();
+  const session = useAuthSession();
   const [items, setItems] = useState<Comment[]>([]);
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
@@ -81,7 +82,7 @@ export function Comments({ postId }: { postId: string }) {
       ) : (
         <p className="notice">아직 댓글이 없어요.</p>
       )}
-      {session.data ? (
+      {session ? (
         <form onSubmit={submit}>
           <label htmlFor="comment-body">댓글 남기기</label>
           <textarea
@@ -95,15 +96,7 @@ export function Comments({ postId }: { postId: string }) {
           <button type="submit" disabled={busy}>{busy ? "등록 중…" : "댓글 등록"}</button>
         </form>
       ) : (
-        <button
-          className="communityKakao"
-          onClick={() =>
-            authClient.signIn.social({
-              provider: "kakao",
-              callbackURL: window.location.pathname,
-            })
-          }
-        >카카오로 로그인</button>
+        <AuthButton className="communityLogin" loggedOutLabel="로그인하고 댓글 쓰기" />
       )}
       {message && <p className="communityError" role="alert">{message}</p>}
     </section>
