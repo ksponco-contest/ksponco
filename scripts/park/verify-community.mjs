@@ -92,10 +92,18 @@ try {
 
       await form.getByRole("button", { name: "올리기" }).click();
       await form.getByRole("alert").filter({ hasText: "비밀번호" }).waitFor();
-      await form.getByLabel("게시글 비밀번호", { exact: true }).fill("secret1");
+      const postPassword = form.getByLabel("게시글 비밀번호", { exact: true });
+      const postPasswordConfirm = form.getByLabel("비밀번호 확인");
+      assert.equal(await postPassword.getAttribute("aria-invalid"), "true");
+      assert.match(
+        await postPassword.evaluate((input) => getComputedStyle(input).borderColor),
+        /rgb\((?:1\d\d|2[0-5]\d),\s*(?:[0-8]?\d),\s*(?:[0-8]?\d)\)/,
+      );
+      await postPassword.fill("1234");
       await form.getByRole("button", { name: "올리기" }).click();
       await form.getByRole("alert").filter({ hasText: "일치" }).waitFor();
-      await form.getByLabel("비밀번호 확인").fill("secret1");
+      assert.equal(await postPasswordConfirm.getAttribute("aria-invalid"), "true");
+      await postPasswordConfirm.fill("1234");
       await form.getByRole("button", { name: "올리기" }).click();
 
       await dialog.locator(".communityCard", { hasText: title }).click();
@@ -124,7 +132,7 @@ try {
       await comment.getByRole("button", { name: "확인" }).click();
       assert.equal((await commentDelete).status(), 204);
       await comment.waitFor({ state: "detached" });
-      await page.getByLabel("수정·삭제 비밀번호").fill("secret1");
+      await page.getByLabel("수정·삭제 비밀번호").fill("1234");
       await page.getByRole("button", { name: "수정" }).click();
       const edit = page.getByRole("form", { name: "글 수정" });
       await edit.getByLabel("제목").fill(`수정된 ${title}`);

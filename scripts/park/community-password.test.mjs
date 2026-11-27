@@ -8,11 +8,11 @@ import {
   verifyPassword,
 } from "../../src/lib/community/password.ts";
 
-test("게시글 비밀번호는 6~64자만 받는다", () => {
-  assert.equal(PASSWORD_MIN, 6);
+test("게시글 비밀번호는 4~64자만 받는다", () => {
+  assert.equal(PASSWORD_MIN, 4);
   assert.equal(PASSWORD_MAX, 64);
-  assert.equal(validatePassword("가".repeat(5)).ok, false);
-  assert.equal(validatePassword("가".repeat(6)).ok, true);
+  assert.equal(validatePassword("가".repeat(3)).ok, false);
+  assert.equal(validatePassword("가".repeat(4)).ok, true);
   assert.equal(validatePassword("가".repeat(64)).ok, true);
   assert.equal(validatePassword("가".repeat(65)).ok, false);
 });

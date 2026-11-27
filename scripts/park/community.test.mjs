@@ -29,9 +29,9 @@ const known = {
 const NOW = new Date("2026-11-27T12:00:00+09:00");
 
 test("게시글 비밀번호와 확인값의 실패 이유를 화면에 보여준다", () => {
-  assert.match(postPasswordError("", ""), /6자/);
-  assert.match(postPasswordError("secret1", ""), /일치/);
-  assert.equal(postPasswordError("secret1", "secret1"), "");
+  assert.match(postPasswordError("", ""), /4자/);
+  assert.match(postPasswordError("pass", ""), /일치/);
+  assert.equal(postPasswordError("pass", "pass"), "");
 });
 
 test("작성한 값이 있을 때만 닫기 전 확인한다", () => {

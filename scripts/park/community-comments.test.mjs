@@ -17,8 +17,8 @@ const draft = {
 const proof = {
   nickname: "댓글러",
   body: "도움됐어요",
-  password: "secret1",
-  passwordConfirm: "secret1",
+  password: "1234",
+  passwordConfirm: "1234",
 };
 
 async function server() {
@@ -65,6 +65,7 @@ test("댓글 닉네임·비밀번호·비밀번호 확인은 필수다", async (
   for (const body of [
     { ...proof, nickname: " " },
     { ...proof, password: undefined },
+    { ...proof, password: "123", passwordConfirm: "123" },
     { ...proof, passwordConfirm: "different" },
   ]) {
     const res = await call("POST", { body });

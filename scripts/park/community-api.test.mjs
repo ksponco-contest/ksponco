@@ -96,12 +96,17 @@ test("글은 게시글 비밀번호와 확인이 필수다", async (t) => {
   t.after(() => db.close());
   for (const body of [
     { ...tip, password: undefined, passwordConfirm: undefined },
+    { ...tip, password: "123", passwordConfirm: "123" },
     { ...tip, passwordConfirm: "different" },
   ]) {
     const res = await call("POST", "", { body, author: "token-mine" });
     assert.equal(res.status, 400);
     assert.match((await res.json()).message, /비밀번호/);
   }
+  assert.equal((await call("POST", "", {
+    body: { ...tip, password: "1234", passwordConfirm: "1234" },
+    author: "four-character-password",
+  })).status, 201);
 });
 
 test("검증에 걸린 글은 400과 함께 이유를 알려준다", async (t) => {
