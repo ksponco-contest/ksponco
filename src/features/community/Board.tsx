@@ -22,8 +22,6 @@ import {
 } from "@/lib/community/post";
 import { useCommunity, type Draft } from "./client";
 import { postPath } from "./client";
-import { useAuthSession } from "@/lib/auth-client";
-import { AuthButton } from "./AuthButton";
 import { seoulDate, type Entry } from "@/features/visit/types";
 import type { Poi } from "@/types/park";
 
@@ -85,7 +83,6 @@ export function CommunityBoard({
   const { board, topic, items, state, message } = useCommunity();
   const show = useCommunity((s) => s.show);
   const router = useRouter();
-  const session = useAuthSession();
   const [writing, setWriting] = useState(false);
   const namedPlaces = useMemo(() => places.filter(hasPlaceName), [places]);
   useEffect(() => {
@@ -107,7 +104,6 @@ export function CommunityBoard({
               <small><MessagesSquare size={14} /> 올림픽공원 커뮤니티</small>
               <h2 id="community-main-title">지금 올림픽공원은...</h2>
             </div>
-            <AuthButton className="communityLogin" />
             <button aria-label="커뮤니티 닫기" onClick={close}>
               <X size={18} />
             </button>
@@ -216,7 +212,6 @@ export function Compose({
   close: () => void;
 }) {
   const { write, edit } = useCommunity();
-  const session = useAuthSession();
   const [board, setBoard] = useState<Board>(initial);
   const [topic, setTopic] = useState<Topic>(initialTopic ?? "일행");
   const [form, setForm] = useState({
@@ -454,7 +449,7 @@ export function Compose({
               placeholder="https://open.kakao.com/..."
             />
           </label>
-          {!session && !post && (
+          {!post && (
             <>
               <label>
                 게시글 비밀번호
@@ -498,7 +493,7 @@ export function Compose({
           )}
           <p className="communityNotice">
             누구나 보는 글입니다. 전화번호는 남길 수 없어요. 오픈채팅 링크는
-            선택이며, {session ? "로그인한 계정" : "게시글 비밀번호"}으로 수정·삭제합니다.
+            선택이며, 게시글 비밀번호로 수정·삭제합니다.
           </p>
         </div>
         {/* 되돌아온 이유는 스크롤 밖으로 밀리면 안 보인다. 단추 옆에 붙여 둔다.

@@ -2,7 +2,7 @@ import park from "../../../../../public/data/park.json";
 import { hasPlaceName } from "@/lib/community/post";
 import { readFeed } from "@/server/park/service";
 import { community } from "@/server/community/handle";
-import { actorFromRequest, communityRuntime } from "@/server/community/runtime";
+import { communityRuntime } from "@/server/community/runtime";
 export const dynamic = "force-dynamic";
 
 const facilityIds = park.pois.filter(hasPlaceName).map((p) => p.id);
@@ -20,7 +20,6 @@ async function handle(request: Request) {
     limit: runtime.postLimit,
     passwordLimit: runtime.passwordLimit,
     known: await known(),
-    actor: actorFromRequest(request),
   });
 }
 

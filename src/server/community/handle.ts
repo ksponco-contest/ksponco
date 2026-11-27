@@ -6,13 +6,11 @@ import { hashAuthor } from "./db.ts";
 import type { Community, StoredOwner, Viewer } from "./db.ts";
 
 export const AUTHOR_HEADER = "x-park-author";
-export interface Actor { userId: string; nickname: string }
 export interface Deps {
   db: Community;
   known: Known;
   limit: ReturnType<typeof rateLimiter>;
   passwordLimit?: ReturnType<typeof passwordAttempts>;
-  actor?: Actor | null;
   now?: () => Date;
 }
 
@@ -28,22 +26,17 @@ async function bodyOf(request: Request, optional = false) {
     return null;
   }
 }
-function viewer(actor: Actor | null | undefined, author: string | null): Viewer {
-  return {
-    userId: actor?.userId,
-    authorKey: author ? hashAuthor(author) : undefined,
-  };
+function viewer(author: string | null): Viewer {
+  return { authorKey: author ? hashAuthor(author) : undefined };
 }
 async function owns(
   owner: StoredOwner,
-  actor: Actor | null | undefined,
   author: string | null,
   password: unknown,
   attempts?: ReturnType<typeof passwordAttempts>,
   attemptKey?: string,
   now = Date.now(),
 ) {
-  if (owner.authorId) return owner.authorId === actor?.userId;
   if (owner.passwordHash) {
     if (attempts?.blocked(attemptKey!, now)) return "blocked" as const;
     const matched = await verifyPassword(password, owner.passwordHash);
@@ -54,14 +47,14 @@ async function owns(
   return Boolean(author) && owner.authorKey === hashAuthor(author!);
 }
 
-function passwordAttemptKey(request: Request, id: string, actor?: Actor | null, author?: string | null) {
+function passwordAttemptKey(request: Request, id: string, author?: string | null) {
   const remote = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return `${id}:${actor?.userId ?? remote ?? (author ? hashAuthor(author) : "anonymous")}`;
+  return `${id}:${remote ?? (author ? hashAuthor(author) : "anonymous")}`;
 }
 
 export async function community(
   request: Request,
-  { db, known, limit, passwordLimit, actor, now = () => new Date() }: Deps,
+  { db, known, limit, passwordLimit, now = () => new Date() }: Deps,
 ): Promise<Response> {
   const query = new URL(request.url).searchParams;
   const author = request.headers.get(AUTHOR_HEADER);
@@ -69,14 +62,14 @@ export async function community(
 
   if (request.method === "GET") {
     if (id) {
-      const post = db.get(id, viewer(actor, author), now());
+      const post = db.get(id, viewer(author), now());
       return post ? json({ post }) : fail("글을 찾을 수 없습니다.", 404);
     }
     const board = query.get("board") as Board;
     if (!BOARDS.includes(board)) return fail("게시판을 확인해주세요.", 400);
     const topic = (query.get("topic") as Topic) || undefined;
     if (topic && !TOPICS.includes(topic)) return fail("무엇을 찾는 글인지 확인해주세요.", 400);
-    return json({ items: db.list({ board, topic, now: now() }, viewer(actor, author)) });
+    return json({ items: db.list({ board, topic, now: now() }, viewer(author)) });
   }
 
   if (request.method === "POST") {
@@ -84,17 +77,12 @@ export async function community(
     if (!body) return fail("보낸 내용을 읽지 못했습니다.", 400);
     const checked = validatePost(body, known, now());
     if (!checked.ok) return fail(checked.message, 400);
-    let owner;
-    if (actor) {
-      owner = { kind: "account" as const, userId: actor.userId };
-    } else {
-      const password = validatePassword(body.password);
-      if (!password.ok) return fail(password.message, 400);
-      if (body.password !== body.passwordConfirm)
-        return fail("게시글 비밀번호 확인이 일치하지 않습니다.", 400);
-      owner = { kind: "password" as const, passwordHash: await hashPassword(password.value) };
-    }
-    const key = actor?.userId ?? (author ? hashAuthor(author) : "anonymous");
+    const password = validatePassword(body.password);
+    if (!password.ok) return fail(password.message, 400);
+    if (body.password !== body.passwordConfirm)
+      return fail("게시글 비밀번호 확인이 일치하지 않습니다.", 400);
+    const owner = { kind: "password" as const, passwordHash: await hashPassword(password.value) };
+    const key = author ? hashAuthor(author) : "anonymous";
     const allowed = limit.check(key, now().getTime());
     if (!allowed.ok) return fail(allowed.message, 429);
     return json({ post: db.create(checked.value, owner, now()) }, 201);
@@ -109,8 +97,8 @@ export async function community(
     const owner = db.owner(id);
     if (!owner) return fail("글을 찾을 수 없습니다.", 404);
     const authorized = await owns(
-      owner, actor, author, body.password, passwordLimit,
-      passwordAttemptKey(request, id, actor, author), now().getTime(),
+      owner, author, body.password, passwordLimit,
+      passwordAttemptKey(request, id, author), now().getTime(),
     );
     if (authorized === "blocked") return fail("비밀번호를 여러 번 틀렸습니다. 15분 후 다시 시도해주세요.", 429);
     if (!authorized)
@@ -126,8 +114,8 @@ export async function community(
     const body = await bodyOf(request, true);
     if (body === null) return fail("보낸 내용을 읽지 못했습니다.", 400);
     const authorized = await owns(
-      owner, actor, author, body.password, passwordLimit,
-      passwordAttemptKey(request, id, actor, author), now().getTime(),
+      owner, author, body.password, passwordLimit,
+      passwordAttemptKey(request, id, author), now().getTime(),
     );
     if (authorized === "blocked") return fail("비밀번호를 여러 번 틀렸습니다. 15분 후 다시 시도해주세요.", 429);
     if (!authorized)

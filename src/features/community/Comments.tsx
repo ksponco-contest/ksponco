@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Flag, Trash2 } from "lucide-react";
-import { useAuthSession } from "@/lib/auth-client";
 import type { Comment } from "@/lib/community/post";
 import {
   getComments,
@@ -9,12 +8,15 @@ import {
   reportComment,
   writeComment,
 } from "./client";
-import { AuthButton } from "./AuthButton";
 
 export function Comments({ postId }: { postId: string }) {
-  const session = useAuthSession();
   const [items, setItems] = useState<Comment[]>([]);
+  const [nickname, setNickname] = useState("");
   const [body, setBody] = useState("");
+  const [password, setPassword] = useState("");
+  const [passwordConfirm, setPasswordConfirm] = useState("");
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [deletePassword, setDeletePassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -39,8 +41,10 @@ export function Comments({ postId }: { postId: string }) {
     event.preventDefault();
     setBusy(true);
     try {
-      await writeComment(postId, body);
+      await writeComment(postId, { nickname, body, password, passwordConfirm });
       setBody("");
+      setPassword("");
+      setPasswordConfirm("");
       await load();
     } catch (error) {
       setMessage((error as Error).message);
@@ -67,13 +71,45 @@ export function Comments({ postId }: { postId: string }) {
                   }}
                 ><Flag size={13} /> 신고</button>
                 {comment.canDelete && (
-                  <button
-                    aria-label="댓글 삭제"
-                    onClick={async () => {
-                      await removeComment(postId, comment.id);
-                      await load();
-                    }}
-                  ><Trash2 size={13} /> 삭제</button>
+                  deleting === comment.id ? (
+                    <form
+                      className="communityCommentDelete"
+                      onSubmit={async (event) => {
+                        event.preventDefault();
+                        try {
+                          await removeComment(postId, comment.id, deletePassword);
+                          setDeleting(null);
+                          setDeletePassword("");
+                          await load();
+                        } catch (error) {
+                          setMessage((error as Error).message);
+                        }
+                      }}
+                    >
+                      <label>
+                        댓글 비밀번호
+                        <input
+                          type="password"
+                          value={deletePassword}
+                          minLength={6}
+                          maxLength={64}
+                          required
+                          autoComplete="current-password"
+                          onChange={(event) => setDeletePassword(event.target.value)}
+                        />
+                      </label>
+                      <button type="submit">확인</button>
+                      <button type="button" onClick={() => setDeleting(null)}>취소</button>
+                    </form>
+                  ) : (
+                    <button
+                      aria-label="댓글 삭제"
+                      onClick={() => {
+                        setDeleting(comment.id);
+                        setDeletePassword("");
+                      }}
+                    ><Trash2 size={13} /> 삭제</button>
+                  )
                 )}
               </div>
             </li>
@@ -82,8 +118,16 @@ export function Comments({ postId }: { postId: string }) {
       ) : (
         <p className="notice">아직 댓글이 없어요.</p>
       )}
-      {session ? (
-        <form onSubmit={submit}>
+      <form onSubmit={submit}>
+          <label htmlFor="comment-nickname">닉네임</label>
+          <input
+            id="comment-nickname"
+            value={nickname}
+            maxLength={12}
+            required
+            autoComplete="nickname"
+            onChange={(event) => setNickname(event.target.value)}
+          />
           <label htmlFor="comment-body">댓글 남기기</label>
           <textarea
             id="comment-body"
@@ -93,11 +137,30 @@ export function Comments({ postId }: { postId: string }) {
             rows={3}
             onChange={(event) => setBody(event.target.value)}
           />
+          <label htmlFor="comment-password">댓글 비밀번호</label>
+          <input
+            id="comment-password"
+            type="password"
+            value={password}
+            minLength={6}
+            maxLength={64}
+            required
+            autoComplete="new-password"
+            onChange={(event) => setPassword(event.target.value)}
+          />
+          <label htmlFor="comment-password-confirm">비밀번호 확인</label>
+          <input
+            id="comment-password-confirm"
+            type="password"
+            value={passwordConfirm}
+            minLength={6}
+            maxLength={64}
+            required
+            autoComplete="new-password"
+            onChange={(event) => setPasswordConfirm(event.target.value)}
+          />
           <button type="submit" disabled={busy}>{busy ? "등록 중…" : "댓글 등록"}</button>
-        </form>
-      ) : (
-        <AuthButton className="communityLogin" loggedOutLabel="로그인하고 댓글 쓰기" />
-      )}
+      </form>
       {message && <p className="communityError" role="alert">{message}</p>}
     </section>
   );

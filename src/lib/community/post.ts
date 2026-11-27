@@ -45,7 +45,7 @@ export interface Post extends PostDraft {
   createdAt: string;
   reports: number;
   updatedAt?: string | null;
-  access?: "account" | "password" | "legacy";
+  access?: "password" | "legacy";
   canManage?: boolean;
 }
 

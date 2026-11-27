@@ -19,11 +19,9 @@ const PUBLIC = FIELDS.join(", ");
 
 export type PostOwner =
   | { kind: "legacy"; authorKey: string }
-  | { kind: "account"; userId: string }
   | { kind: "password"; passwordHash: string };
-export interface Viewer { userId?: string; authorKey?: string }
+export interface Viewer { authorKey?: string }
 export interface StoredOwner {
-  authorId: string | null;
   passwordHash: string | null;
   authorKey: string;
 }
@@ -36,24 +34,23 @@ export interface Community {
   update(id: string, draft: PostDraft, legacyAuthorKey?: string): Post | null;
   remove(id: string, legacyAuthorKey?: string): boolean;
   report(id: string): number;
-  listComments(postId: string, viewerId?: string, now?: Date): Comment[] | null;
-  createComment(postId: string, body: string, actor: { userId: string; nickname: string }, now?: Date): Comment | null;
-  removeComment(postId: string, commentId: string, userId: string): "removed" | "forbidden" | "not_found";
+  listComments(postId: string, now?: Date): Comment[] | null;
+  createComment(postId: string, body: string, nickname: string, passwordHash: string, now?: Date): Comment | null;
+  commentPassword(postId: string, commentId: string): string | null | undefined;
+  removeComment(postId: string, commentId: string): boolean;
   reportComment(postId: string, commentId: string): number;
   close(): void;
 }
 
 type Row = Record<string, unknown>;
 function ownerKind(row: Row): Post["access"] {
-  if (row.authorId) return "account";
   if (row.passwordHash) return "password";
   return "legacy";
 }
 function publicPost(row: Row, viewer: Viewer = {}): Post {
   const access = ownerKind(row);
   const canManage =
-    (access === "account" && row.authorId === viewer.userId) ||
-    (access === "legacy" && Boolean(viewer.authorKey) && row.authorKey === viewer.authorKey);
+    access === "legacy" && Boolean(viewer.authorKey) && row.authorKey === viewer.authorKey;
   const post = Object.fromEntries(FIELDS.map((field) => [field, row[field]])) as unknown as Post;
   return { ...post, access, canManage };
 }
@@ -63,20 +60,20 @@ export function openCommunity(file = process.env.PARK_COMMUNITY_DB || "var/commu
   const db = new DatabaseSync(file);
   migrateCommunity(db);
 
-  const insert = db.prepare(`INSERT INTO post (${PUBLIC}, authorKey, authorId, passwordHash)
-    VALUES (${FIELDS.map(() => "?").join(", ")}, ?, ?, ?)`);
+  const insert = db.prepare(`INSERT INTO post (${PUBLIC}, authorKey, passwordHash)
+    VALUES (${FIELDS.map(() => "?").join(", ")}, ?, ?)`);
   const sweep = db.prepare("DELETE FROM post WHERE expiresAt IS NOT NULL AND expiresAt <= ?");
-  const select = db.prepare(`SELECT ${PUBLIC}, authorKey, authorId, passwordHash FROM post
+  const select = db.prepare(`SELECT ${PUBLIC}, authorKey, passwordHash FROM post
     WHERE board = ? AND (? IS NULL OR topic = ?) AND reports < ?
     ORDER BY createdAt DESC, rowid DESC`);
-  const selectOne = db.prepare(`SELECT ${PUBLIC}, authorKey, authorId, passwordHash FROM post
+  const selectOne = db.prepare(`SELECT ${PUBLIC}, authorKey, passwordHash FROM post
     WHERE id = ? AND reports < ? AND (expiresAt IS NULL OR expiresAt > ?)`);
-  const selectOwner = db.prepare("SELECT authorId, passwordHash, authorKey FROM post WHERE id = ?");
+  const selectOwner = db.prepare("SELECT passwordHash, authorKey FROM post WHERE id = ?");
   const mutable = FIELDS.filter((field) => !["id", "reports", "createdAt", "updatedAt"].includes(field));
   const updateAny = db.prepare(`UPDATE post SET ${mutable.map((field) => `${field} = ?`).join(", ")}, updatedAt = ?
-    WHERE id = ? RETURNING ${PUBLIC}, authorKey, authorId, passwordHash`);
+    WHERE id = ? RETURNING ${PUBLIC}, authorKey, passwordHash`);
   const updateLegacy = db.prepare(`UPDATE post SET ${mutable.map((field) => `${field} = ?`).join(", ")}, updatedAt = ?
-    WHERE id = ? AND authorKey = ? RETURNING ${PUBLIC}, authorKey, authorId, passwordHash`);
+    WHERE id = ? AND authorKey = ? RETURNING ${PUBLIC}, authorKey, passwordHash`);
   const delAny = db.prepare("DELETE FROM post WHERE id = ?");
   const delLegacy = db.prepare("DELETE FROM post WHERE id = ? AND authorKey = ?");
   const flag = db.prepare("UPDATE post SET reports = reports + 1 WHERE id = ?");
@@ -84,10 +81,10 @@ export function openCommunity(file = process.env.PARK_COMMUNITY_DB || "var/commu
   const activePost = db.prepare(`SELECT 1 FROM post WHERE id = ? AND reports < ?
     AND (expiresAt IS NULL OR expiresAt > ?)`);
   const insertComment = db.prepare(`INSERT INTO comment
-    (id, postId, authorId, nickname, body, reports, createdAt) VALUES (?, ?, ?, ?, ?, 0, ?)`);
-  const selectComments = db.prepare(`SELECT id, postId, authorId, nickname, body, reports, createdAt
+    (id, postId, nickname, body, passwordHash, reports, createdAt) VALUES (?, ?, ?, ?, ?, 0, ?)`);
+  const selectComments = db.prepare(`SELECT id, postId, nickname, body, reports, createdAt
     FROM comment WHERE postId = ? AND reports < ? ORDER BY createdAt ASC, rowid ASC LIMIT 100`);
-  const commentOwner = db.prepare("SELECT authorId FROM comment WHERE id = ? AND postId = ?");
+  const commentOwner = db.prepare("SELECT passwordHash FROM comment WHERE id = ? AND postId = ?");
   const delComment = db.prepare("DELETE FROM comment WHERE id = ? AND postId = ?");
   const flagComment = db.prepare("UPDATE comment SET reports = reports + 1 WHERE id = ? AND postId = ?");
   const countComment = db.prepare("SELECT reports FROM comment WHERE id = ? AND postId = ?");
@@ -116,7 +113,6 @@ export function openCommunity(file = process.env.PARK_COMMUNITY_DB || "var/commu
       insert.run(
         ...FIELDS.map((field) => post[field] ?? null),
         owner.kind === "legacy" ? owner.authorKey : "",
-        owner.kind === "account" ? owner.userId : null,
         owner.kind === "password" ? owner.passwordHash : null,
       );
       return post;
@@ -136,30 +132,30 @@ export function openCommunity(file = process.env.PARK_COMMUNITY_DB || "var/commu
       if (flag.run(id).changes === 0) return 0;
       return (counted.get(id) as { reports: number }).reports;
     },
-    listComments(postId, viewerId, now = new Date()) {
+    listComments(postId, now = new Date()) {
       if (!activePost.get(postId, REPORTS_HIDDEN, now.toISOString())) return null;
       return (selectComments.all(postId, REPORTS_HIDDEN) as Row[]).map((row) => ({
         id: row.id as string, postId: row.postId as string,
         nickname: row.nickname as string, body: row.body as string,
         reports: row.reports as number, createdAt: row.createdAt as string,
-        canDelete: Boolean(viewerId) && row.authorId === viewerId,
+        canDelete: true,
       }));
     },
-    createComment(postId, body, actor, now = new Date()) {
+    createComment(postId, body, nickname, passwordHash, now = new Date()) {
       if (!activePost.get(postId, REPORTS_HIDDEN, now.toISOString())) return null;
       const comment: Comment = {
-        id: randomUUID(), postId, nickname: actor.nickname, body, reports: 0,
+        id: randomUUID(), postId, nickname, body, reports: 0,
         createdAt: now.toISOString(), canDelete: true,
       };
-      insertComment.run(comment.id, postId, actor.userId, actor.nickname, body, comment.createdAt);
+      insertComment.run(comment.id, postId, nickname, body, passwordHash, comment.createdAt);
       return comment;
     },
-    removeComment(postId, commentId, userId) {
-      const found = commentOwner.get(commentId, postId) as { authorId: string } | undefined;
-      if (!found) return "not_found";
-      if (found.authorId !== userId) return "forbidden";
-      delComment.run(commentId, postId);
-      return "removed";
+    commentPassword(postId, commentId) {
+      const found = commentOwner.get(commentId, postId) as { passwordHash: string | null } | undefined;
+      return found?.passwordHash;
+    },
+    removeComment(postId, commentId) {
+      return delComment.run(commentId, postId).changes > 0;
     },
     reportComment(postId, commentId) {
       if (flagComment.run(commentId, postId).changes === 0) return 0;

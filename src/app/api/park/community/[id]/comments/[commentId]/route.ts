@@ -1,5 +1,5 @@
 import { comments } from "@/server/community/comments";
-import { actorFromRequest, communityRuntime } from "@/server/community/runtime";
+import { communityRuntime } from "@/server/community/runtime";
 
 type Context = { params: Promise<{ id: string; commentId: string }> };
 async function handle(request: Request, { params }: Context) {
@@ -10,7 +10,7 @@ async function handle(request: Request, { params }: Context) {
     {
       db: runtime.db,
       limit: runtime.commentLimit,
-      actor: actorFromRequest(request),
+      passwordLimit: runtime.commentPasswordLimit,
     },
     { postId: id, commentId },
   );

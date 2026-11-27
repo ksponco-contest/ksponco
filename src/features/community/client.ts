@@ -56,11 +56,17 @@ export async function getComments(postId: string): Promise<Comment[]> {
   const data = await callNested("GET", postId);
   return data.items;
 }
-export async function writeComment(postId: string, body: string): Promise<Comment> {
-  return (await callNested("POST", postId, undefined, { body })).comment;
+export interface CommentDraft {
+  nickname: string;
+  body: string;
+  password: string;
+  passwordConfirm: string;
 }
-export async function removeComment(postId: string, commentId: string) {
-  await callNested("DELETE", postId, commentId);
+export async function writeComment(postId: string, draft: CommentDraft): Promise<Comment> {
+  return (await callNested("POST", postId, undefined, draft)).comment;
+}
+export async function removeComment(postId: string, commentId: string, password: string) {
+  await callNested("DELETE", postId, commentId, { password });
 }
 export async function reportComment(postId: string, commentId: string) {
   await callNested("PATCH", postId, commentId);
@@ -71,7 +77,10 @@ async function callNested(method: string, postId: string, commentId?: string, bo
   const res = await fetch(path, {
     method,
     cache: "no-store",
-    headers: body ? { "content-type": "application/json" } : {},
+    headers: {
+      "x-park-author": authorToken(),
+      ...(body ? { "content-type": "application/json" } : {}),
+    },
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = res.status === 204 ? {} : await res.json().catch(() => ({}));

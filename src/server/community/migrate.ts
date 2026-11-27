@@ -110,4 +110,33 @@ export function migrateCommunity(db: DatabaseSync) {
       throw error;
     }
   }
+
+  if (!applied.get("004_anonymous_comments")) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.exec(`
+        CREATE TABLE comment_anonymous (
+          id           TEXT PRIMARY KEY,
+          postId       TEXT NOT NULL REFERENCES post(id) ON DELETE CASCADE,
+          nickname     TEXT NOT NULL,
+          body         TEXT NOT NULL,
+          passwordHash TEXT,
+          reports      INTEGER NOT NULL DEFAULT 0,
+          createdAt    TEXT NOT NULL
+        );
+        INSERT INTO comment_anonymous (id, postId, nickname, body, reports, createdAt)
+          SELECT id, postId, nickname, body, reports, createdAt FROM comment;
+        DROP TABLE comment;
+        ALTER TABLE comment_anonymous RENAME TO comment;
+        CREATE INDEX comment_post ON comment(postId, createdAt ASC);
+        DROP TABLE IF EXISTS community_session;
+        DROP TABLE IF EXISTS community_user;
+      `);
+      record.run("004_anonymous_comments", new Date().toISOString());
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  }
 }
