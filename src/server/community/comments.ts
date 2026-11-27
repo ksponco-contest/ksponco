@@ -69,9 +69,5 @@ export async function comments(
     db.removeComment(postId, commentId);
     return new Response(null, { status: 204 });
   }
-  if (request.method === "PATCH") {
-    const reports = db.reportComment(postId, commentId);
-    return reports ? json({ reports }) : fail("댓글을 찾을 수 없습니다.", 404);
-  }
   return fail("다룰 수 없는 요청입니다.", 405);
 }

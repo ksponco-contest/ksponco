@@ -16,4 +16,4 @@ async function handle(request: Request, { params }: Context) {
   );
 }
 
-export { handle as DELETE, handle as PATCH };
+export { handle as DELETE };

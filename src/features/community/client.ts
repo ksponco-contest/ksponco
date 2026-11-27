@@ -68,9 +68,6 @@ export async function writeComment(postId: string, draft: CommentDraft): Promise
 export async function removeComment(postId: string, commentId: string, password: string) {
   await callNested("DELETE", postId, commentId, { password });
 }
-export async function reportComment(postId: string, commentId: string) {
-  await callNested("PATCH", postId, commentId);
-}
 async function callNested(method: string, postId: string, commentId?: string, body?: unknown) {
   const path = `/api/park/community/${encodeURIComponent(postId)}/comments` +
     (commentId ? `/${encodeURIComponent(commentId)}` : "");
@@ -100,7 +97,6 @@ interface State {
   write: (draft: Draft, proof?: PasswordProof) => Promise<Post>;
   edit: (id: string, draft: Draft, proof?: PasswordProof) => Promise<Post>;
   remove: (id: string, proof?: PasswordProof) => Promise<void>;
-  report: (id: string) => Promise<void>;
 }
 
 export const useCommunity = create<State>((set, get) => ({
@@ -151,10 +147,6 @@ export const useCommunity = create<State>((set, get) => ({
   async remove(id, proof) {
     await call("DELETE", "?id=" + encodeURIComponent(id), proof);
     remember(mine().filter((kept) => kept !== id));
-    await get().load();
-  },
-  async report(id) {
-    await call("PATCH", "?id=" + encodeURIComponent(id));
     await get().load();
   },
 }));

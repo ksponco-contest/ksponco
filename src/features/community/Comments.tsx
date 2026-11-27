@@ -1,11 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Flag, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import type { Comment } from "@/lib/community/post";
 import {
   getComments,
   removeComment,
-  reportComment,
   writeComment,
 } from "./client";
 
@@ -63,13 +62,6 @@ export function Comments({ postId }: { postId: string }) {
               <header><b>{comment.nickname}</b><time>{new Date(comment.createdAt).toLocaleString("ko-KR")}</time></header>
               <p>{comment.body}</p>
               <div>
-                <button
-                  aria-label="댓글 신고"
-                  onClick={async () => {
-                    await reportComment(postId, comment.id);
-                    await load();
-                  }}
-                ><Flag size={13} /> 신고</button>
                 {comment.canDelete && (
                   deleting === comment.id ? (
                     <form

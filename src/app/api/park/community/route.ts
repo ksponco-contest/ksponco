@@ -28,5 +28,4 @@ export {
   handle as POST,
   handle as PUT,
   handle as DELETE,
-  handle as PATCH,
 };

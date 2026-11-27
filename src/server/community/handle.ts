@@ -125,11 +125,5 @@ export async function community(
       : fail("글을 찾을 수 없습니다.", 404);
   }
 
-  if (request.method === "PATCH") {
-    if (!id) return fail("신고할 글을 확인할 수 없습니다.", 400);
-    const reports = db.report(id);
-    return reports ? json({ reports }) : fail("글을 찾을 수 없습니다.", 404);
-  }
-
   return fail("다룰 수 없는 요청입니다.", 405);
 }

@@ -2299,11 +2299,16 @@
 .communityPageNav {
   justify-content: space-between;
 }
-.communityPageNav button {
+.communityPageNav :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-height: 38px;
   padding: 0 13px;
   border-radius: 11px;
+  color: inherit;
   font-weight: 650;
+  text-decoration: none;
   background: #1b1b1b0d;
 }
 .communityArticleHead {

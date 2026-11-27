@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, CalendarDays, Flag, MapPin, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, CalendarDays, MapPin, Pencil, Trash2 } from "lucide-react";
 import { contactHref, hasPlaceName, type Post } from "@/lib/community/post";
 import type { Entry } from "@/features/visit/types";
 import type { Poi } from "@/types/park";
@@ -13,7 +13,6 @@ import { Comments } from "./Comments";
 export function PostPage({ id, places, events }: { id: string; places: Poi[]; events: Entry[] }) {
   const router = useRouter();
   const remove = useCommunity((state) => state.remove);
-  const report = useCommunity((state) => state.report);
   const [post, setPost] = useState<Post | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [message, setMessage] = useState("");
@@ -54,7 +53,7 @@ export function PostPage({ id, places, events }: { id: string; places: Poi[]; ev
     return (
       <main className="communityPage" aria-label="게시글 상세">
         <section className="communityArticle surface">
-          <Link href="/"><ArrowLeft size={16} /> 커뮤니티로 돌아가기</Link>
+          <Link href="/?mode=community"><ArrowLeft size={16} /> 커뮤니티로 돌아가기</Link>
           <p className={state === "error" ? "communityError" : "notice"} role="status">
             {state === "loading" ? "글을 불러오는 중…" : message}
           </p>
@@ -68,7 +67,7 @@ export function PostPage({ id, places, events }: { id: string; places: Poi[]; ev
     <main className="communityPage" aria-label="게시글 상세">
       <article className="communityArticle surface">
         <nav className="communityPageNav">
-          <button onClick={() => router.back()}><ArrowLeft size={16} /> 뒤로</button>
+          <Link href="/?mode=community"><ArrowLeft size={16} /> 커뮤니티로 돌아가기</Link>
         </nav>
         <header className="communityArticleHead">
           <b>{post.topic ? TOPIC_LABEL[post.topic] : BOARD_LABEL[post.board]}</b>
@@ -96,7 +95,6 @@ export function PostPage({ id, places, events }: { id: string; places: Poi[]; ev
           </label>
         )}
         <div className="communityActions">
-          <button onClick={async () => { await report(post.id); router.push("/"); }}><Flag size={14} /> 신고</button>
           {mayManage && (
             <>
               <button disabled={post.access === "password" && password.length < 6} onClick={() => setEditing(true)}>
