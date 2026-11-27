@@ -13,6 +13,7 @@ import { DirectionalLight, Object3D } from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
 import { VisitLayers } from "./VisitLayers";
+import { EgressWalker } from "./EgressWalker";
 import { Walker } from "./Walker";
 import { WalkPickSurface, type PickDeparture } from "./WalkPickSurface";
 import { Fixtures } from "./Fixtures";
@@ -213,6 +214,7 @@ export default function ParkCanvas({
             <>
               <Labels park={park} />
               <VisitLayers park={park} />
+              <EgressWalker park={park} />
             </>
           )}
           {view === "pick" && <WalkPickSurface park={park} resolveRef={pickDeparture} />}

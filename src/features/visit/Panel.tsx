@@ -24,7 +24,6 @@ import { usePark } from "@/stores/parkStore";
 
 import { FacilityInfo } from "@/components/ui/FacilityInfo";
 import { InteriorButton } from "@/components/ui/InteriorControls";
-import { EgressPlanner } from "./Egress";
 import type { ParkData, FacilityData, Poi, Vec2 } from "@/types/park";
 export const kinds = {
   venue: "공연장",
@@ -287,7 +286,7 @@ function EventCard({
 }
 
 /** 카드·상세 뒤에 깔리는 흐린 포스터. 공식 이미지 서버가 리퍼러를 막아 img로 그린다. */
-function PosterTint({ event }: { event: Entry }) {
+export function PosterTint({ event }: { event: Entry }) {
   const [failed, setFailed] = useState(false);
   if (!event.imageUrl || failed) return null;
   return (
@@ -426,7 +425,7 @@ export function EventDetail({
   );
 }
 
-function eventDates(event: Entry) {
+export function eventDates(event: Entry) {
   const compact = (date: string) => date.slice(5).replace("-", ".");
   const start = event.start!;
   const end = event.end!;
@@ -437,7 +436,7 @@ function eventDates(event: Entry) {
       : start + " – " + end;
 }
 
-function EventPoster({
+export function EventPoster({
   event,
   detail = false,
 }: {
@@ -608,14 +607,6 @@ export function VisitPanel({
             <Metadata name="events" feed={data.events} />
           )}
       </>
-    );
-  if (mode === "막차런")
-    return (
-      <EgressPlanner
-        venues={pois.filter((q) => q.kind === "venue")}
-        upcoming={upcoming}
-        choose={chooseEvent}
-      />
     );
   return (
     <>

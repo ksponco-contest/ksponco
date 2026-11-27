@@ -16,6 +16,9 @@ import {
   AudioLines,
 } from "lucide-react";
 import { MapLayers } from "./MapLayers";
+import { RunningPerson } from "./RunningPerson";
+import { EgressPlanner } from "@/features/visit/Egress";
+import { seoulDate } from "@/features/visit/types";
 import { WalkPanel } from "./WalkPanel";
 import type { PickDeparture } from "../scene/WalkPickSurface";
 import { Input } from "./Input";
@@ -37,14 +40,6 @@ const Scene = memo(
     loading: () => <p className="status">지도 준비 중…</p>,
   }),
 );
-function RunningPerson({ size = 24 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      {/* Pictogrammers Material Design Icons: exit-run (Apache-2.0). */}
-      <path d="M13.34,8.17C12.41,8.17 11.65,7.4 11.65,6.47A1.69,1.69 0 0,1 13.34,4.78C14.28,4.78 15.04,5.54 15.04,6.47C15.04,7.4 14.28,8.17 13.34,8.17M10.3,19.93L4.37,18.75L4.71,17.05L8.86,17.9L10.21,11.04L8.69,11.64V14.5H7V10.54L11.4,8.67L12.07,8.59C12.67,8.59 13.17,8.93 13.5,9.44L14.36,10.79C15.04,12 16.39,12.82 18,12.82V14.5C16.14,14.5 14.44,13.67 13.34,12.4L12.84,14.94L14.61,16.63V23H12.92V17.9L11.14,16.21L10.3,19.93M21,23H19V3H6V16.11L4,15.69V1H21V23M6,23H4V19.78L6,20.2V23Z" />
-    </svg>
-  );
-}
 
 function Controls({ home }: { home: () => void }) {
   return (
@@ -277,10 +272,20 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
               {panel("", true)}
             </section>
           )}
-          {mode === "막차런" && !detail && !query && (
-            <section className="inspector contextScroll surface">
-              {panel()}
-            </section>
+          {mode === "막차런" && (
+            <EgressPlanner
+              hidden={detail || Boolean(query)}
+              venues={pois.filter((q) => q.kind === "venue")}
+              places={pois}
+              upcoming={(feeds.events?.items ?? []).filter(
+                (e) => e.end! >= seoulDate(),
+              )}
+              choose={(e) => {
+                const q = pois.find((p) => p.id === e.facilityId);
+                usePark.getState().select(q?.id ?? null, q?.position, e.id);
+              }}
+              close={() => changeMode("탐색")}
+            />
           )}
           <button
             ref={walkButton}

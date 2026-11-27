@@ -1,5 +1,23 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ChevronRight, TrainFront, TriangleAlert } from "lucide-react";
+import Image from "next/image";
+import {
+  ArrowLeft,
+  BusFront,
+  CalendarDays,
+  Check,
+  Clock3,
+  ChevronRight,
+  ChevronUp,
+  Navigation,
+  Pause,
+  Play,
+  RotateCcw,
+  Route as RouteIcon,
+  TrainFront,
+  TrainFrontTunnel,
+  TriangleAlert,
+  X,
+} from "lucide-react";
 import {
   clockOf,
   lastTrainFor,
@@ -7,7 +25,10 @@ import {
   minutesOf,
   resolveDeadline,
   serviceDay,
-  showEndsAt,
+  showDates,
+  showtimesOn,
+  runMinutes,
+  ASSUMED_RUN,
   withoutBacktracks,
   validateLastTrains,
   EGRESS_DELAY,
@@ -20,14 +41,18 @@ import {
 } from "@/lib/park/egress";
 import { usePark } from "@/stores/parkStore";
 import { useVisit } from "./client";
+import { useEgressNav } from "./egressNav";
+import { EventPoster, PosterTint, eventDates } from "./Panel";
 import { seoulDate, type Entry } from "./types";
-import type { Poi } from "@/types/park";
+import { poiIcon } from "@/lib/park/icons";
+import { RunningPerson } from "@/components/ui/RunningPerson";
+import type { Poi, Vec2 } from "@/types/park";
 
 /** How the visitor is getting home, and what their deadline is called. */
 const modes = [
-  { id: "기차", deadline: "기차 출발", kind: "train" },
-  { id: "고속버스", deadline: "버스 출발", kind: "bus" },
-  { id: "지하철", deadline: "목적역행 막차 출발", kind: null },
+  { id: "기차", deadline: "기차 출발", kind: "train", Icon: TrainFront, hint: "KTX·SRT 역까지" },
+  { id: "고속버스", deadline: "버스 출발", kind: "bus", Icon: BusFront, hint: "터미널까지" },
+  { id: "지하철", deadline: "목적역행 막차 출발", kind: null, Icon: TrainFrontTunnel, hint: "막차 시간표로" },
 ] as const;
 type Mode = (typeof modes)[number]["id"];
 
@@ -161,10 +186,12 @@ function TimeField({
     ? value.split(":")
     : ["", ""];
   return (
-    <div className="egressField">
-      <span className="egressTimeLabel">{label}</span>
-      <span className="egressTime">
-        {badge && <small>{badge}</small>}
+    <div className="egressInput">
+      <span className="egressInputLabel">
+        {label}
+        {badge && <small className="egressBadge">{badge}</small>}
+      </span>
+      <span className="egressClock" data-empty={!hour || undefined}>
         <select
           aria-label={label}
           value={hour}
@@ -179,7 +206,7 @@ function TimeField({
             </option>
           ))}
         </select>
-        <b>:</b>
+        <b aria-hidden="true">:</b>
         <select
           aria-label={`${label} 분`}
           value={minute}
@@ -195,6 +222,66 @@ function TimeField({
       </span>
     </div>
   );
+}
+
+const WEEKDAY_NAMES = ["일", "월", "화", "수", "목", "금", "토"];
+/** "2026-11-28" → "11.28 (토)" */
+const shortDate = (date: string) =>
+  `${Number(date.slice(5, 7))}.${Number(date.slice(8, 10))} (${
+    WEEKDAY_NAMES[new Date(date + "T00:00:00Z").getUTCDay()]
+  })`;
+/** 오늘 이후 가장 가까운 공연일과 그날의 시작 시각. 시각을 못 읽으면 없음. */
+const nextShow = (event: Entry) => {
+  const dates = showDates(event);
+  return dates.find((d) => d.date >= seoulDate()) ?? null;
+};
+
+/** 공연 포스터 썸네일. 공식 이미지 서버가 리퍼러를 막아 원본을 그대로 쓴다. */
+function Poster({ event }: { event: Entry }) {
+  const [failed, setFailed] = useState(false);
+  if (!event.imageUrl || failed)
+    return (
+      <span className="egressPoster egressPosterEmpty" aria-hidden="true">
+        <CalendarDays size={22} />
+      </span>
+    );
+  return (
+    <Image
+      className="egressPoster"
+      src={event.imageUrl}
+      width={120}
+      height={160}
+      alt=""
+      unoptimized
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+/** 경로 위에서 경유 출입문이 놓인 지점(0~1). 안내 문구를 바꿀 때 쓴다. */
+function fractionNear(points: Vec2[], target?: Vec2) {
+  if (!target || points.length < 2) return null;
+  const lengths = [0];
+  for (let i = 1; i < points.length; i++)
+    lengths.push(
+      lengths[i - 1] +
+        Math.hypot(
+          points[i][0] - points[i - 1][0],
+          points[i][1] - points[i - 1][1],
+        ),
+    );
+  let best = Infinity,
+    at = 0;
+  points.forEach(([x, z], i) => {
+    const d = Math.hypot(x - target[0], z - target[1]);
+    if (d < best) {
+      best = d;
+      at = lengths[i];
+    }
+  });
+  const total = lengths.at(-1)!;
+  return total ? at / total : null;
 }
 
 /** "올림픽공원역 3번 출구" is a way into 올림픽공원, the station transit names. */
@@ -223,12 +310,19 @@ const destinationName = (value: string, stations: string[] = []) => {
  */
 export function EgressPlanner({
   venues,
+  places,
   upcoming,
   choose,
+  hidden = false,
+  close,
 }: {
   venues: Poi[];
+  /** 경유 출입문 위치를 찾을 공원 장소 전체. */
+  places: Poi[];
   upcoming: Entry[];
   choose: (e: Entry) => void;
+  hidden?: boolean;
+  close: () => void;
 }) {
   const [routes, setRoutes] = useState<EgressRoute[] | null>(null),
     [trains, setTrains] = useState<LastTrainTable | null>(null),
@@ -240,13 +334,18 @@ export function EgressPlanner({
     // and date it was typed for, so picking another goes back to the feed.
     [typedEnd, setTypedEnd] = useState(""),
     [typedEndKey, setTypedEndKey] = useState(""),
+    // 하루에 회차가 여럿일 때 고른 시작 시각. 공연·날짜가 바뀌면 무효가 된다.
+    [pickedStart, setPickedStart] = useState<{ key: string; minutes: number } | null>(null),
     [mode, setMode] = useState<Mode>("기차"),
     [departure, setDeparture] = useState(""),
     [terminal, setTerminal] = useState<string | null>(null),
     [eventId, setEventId] = useState<string | null>(null),
     [destination, setDestination] = useState(""),
     [picked, setPicked] = useState<string | null>(null),
-    [showAll, setShowAll] = useState(false);
+    [showAll, setShowAll] = useState(false),
+    // 화면만의 상태: 보고 있는 단계, 길 안내 중 창을 접었는지.
+    [step, setStep] = useState<0 | 1 | 2 | 3>(0),
+    [collapsed, setCollapsed] = useState(false);
   const [subwayResult, setSubwayResult] = useState<{
     key: string;
     routes: OfficialSubwayRoute[];
@@ -277,7 +376,13 @@ export function EgressPlanner({
       });
     return () => ctrl.abort();
   }, []);
-  useEffect(() => () => useVisit.getState().setRoute([]), []);
+  useEffect(
+    () => () => {
+      useVisit.getState().setRoute([]);
+      useEgressNav.getState().stop();
+    },
+    [],
+  );
 
   // The park's own opening hours, so the warning cannot drift from the feed.
   const operations = useVisit((s) => s.data.operations);
@@ -302,8 +407,20 @@ export function EgressPlanner({
   const venueEvents = upcoming.filter((e) => e.facilityId === venue);
   const event = venueEvents.find((e) => e.id === eventId);
   // The showtime the feed names for this very date, when it names exactly one.
-  const feedEndsAt = event ? showEndsAt(event, date) : null;
+  // The start the feed names for this date, and how long the show runs. With
+  // several showtimes the visitor picks one; until then the latest is assumed,
+  // since that is the one a last train is most likely to be tight for.
   const endKey = (eventId ?? "") + "|" + date;
+  const runs = event ? runMinutes(event) : null;
+  const showDays = event ? showDates(event) : [];
+  const starts = event ? showtimesOn(event, date) : [];
+  const start =
+    pickedStart?.key === endKey && starts.includes(pickedStart.minutes)
+      ? pickedStart.minutes
+      : (starts.at(-1) ?? null);
+  const runAssumed = start !== null && !runs;
+  const feedEndsAt =
+    start === null ? null : clockOf(start + (runs ?? ASSUMED_RUN));
   const typed = typedEndKey === endKey ? typedEnd : "";
   const endsAt = typed || feedEndsAt || "21:00";
   const endsFromFeed = Boolean(feedEndsAt) && !typed;
@@ -444,373 +561,767 @@ export function EgressPlanner({
   const deadlineName =
     (modes.find((m) => m.id === mode) ?? modes[0]).deadline + " 시각";
 
-  if (failed)
-    return (
-      <>
-        <h2>막차런</h2>
-        <p>퇴장 경로 데이터를 불러오지 못했습니다.</p>
-      </>
-    );
-  if (!venue)
-    return (
-      <>
-        <h2>막차런</h2>
-        <p className="lead">
-          공연이 끝나고 열차를 타려면 몇 시에 어느 문으로 나가야 하는지
-          계산합니다.
-        </p>
-        <h3>어느 공연장인가요?</h3>
-        {venues.map((v) => (
-          <button
-            key={v.id}
-            className="row"
-            onClick={() => {
-              const first = upcoming.find((e) => e.facilityId === v.id);
-              setVenue(v.id);
-              setEventId(first?.id ?? null);
-              if (first?.start) setDate(first.start);
-              setPicked(null);
-            }}
-          >
-            <span>
-              {v.name.ko}
-              <small>
-                {upcoming.filter((e) => e.facilityId === v.id).length
-                  ? `예정 공연 ${upcoming.filter((e) => e.facilityId === v.id).length}개`
-                  : "날짜 직접 입력"}
-              </small>
-            </span>
-            <ChevronRight size={15} />
-          </button>
-        ))}
-      </>
-    );
-  return (
-    <>
-      <button
-        className="back"
-        onClick={() => {
-          setVenue(null);
-          setPicked(null);
-          useVisit.getState().setRoute([]);
-        }}
-      >
-        <ArrowLeft size={16} />
-        공연장 다시 고르기
-      </button>
-      <h2>막차런</h2>
-      <p className="lead">{venues.find((v) => v.id === venue)?.name.ko}</p>
-      <h3>어떤 공연인가요?</h3>
-      <div className="egressEventPicker">
-        <select
-          aria-label="공연 선택"
-          value={eventId ?? ""}
-          onChange={(e) => {
-            const next = venueEvents.find((item) => item.id === e.target.value);
-            setEventId(next?.id ?? null);
-            if (next?.start) setDate(next.start);
-          }}
-        >
-          <option value="">공연 없이 날짜 직접 입력</option>
-          {venueEvents.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.start} · {item.title}
-            </option>
-          ))}
-        </select>
-        {event && (
-          <button className="secondaryAction" onClick={() => choose(event)}>
-            공연 정보
-          </button>
-        )}
-      </div>
-      <label className="egressField">
-        공연 날짜
-        <input
-          type="date"
-          value={date}
-          min={event?.start}
-          max={event?.end}
-          onChange={(e) => setDate(e.target.value || date)}
-        />
-      </label>
-      <TimeField
-        label="공연이 끝나는 시각"
-        value={endsAt}
-        badge={endsFromFeed ? "공연 정보에서" : undefined}
-        onChange={(next) => {
-          setTypedEnd(next);
-          setTypedEndKey(endKey);
-        }}
-      />
-      {(event?.time || event?.duration) && (
-        // The feed writes every showtime into one run-on string, so it stays
-        // out of the way until someone needs it to work out the end time.
-        <details className="egressShowtimes">
-          <summary>이 공연의 회차 안내</summary>
-          <dl>
-            {[
-              ["공연 시간", event.time],
-              ["소요 시간", event.duration],
-            ]
-              .filter(([, v]) => v)
-              .map(([k, v]) => (
-                <div className="dlrow" key={k}>
-                  <dt>{k}</dt>
-                  <dd>{v}</dd>
-                </div>
-              ))}
-          </dl>
-        </details>
-      )}
-      <h3 className="egressSection">집에 어떻게 가세요?</h3>
-      <div className="segments">
-        {modes.map((m) => (
-          <button
-            key={m.id}
-            aria-pressed={mode === m.id}
-            onClick={() => setMode(m.id)}
-          >
-            {m.id}
-          </button>
-        ))}
-      </div>
-      {!!terminals.length && (
-        <label className="egressField">
-          어디로 가세요
-          <select
-            aria-label="목적지"
-            value={chosen?.id ?? ""}
-            onChange={(e) => setTerminal(e.target.value)}
-          >
-            {terminals.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
-                {t.note ? ` (${t.note})` : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {mode === "지하철" && (
-        <>
-          <label className="egressField egressDestination">
-            목적역
-            <input
-              type="text"
-              list="egress-stations"
-              value={destination}
-              placeholder="역 이름을 입력하세요"
-              autoComplete="off"
-              onChange={(e) => setDestination(e.target.value)}
-            />
-            <datalist id="egress-stations">
-              {transit?.stations.map((station) => (
-                <option key={station} value={stationLabel(station)} />
-              ))}
-            </datalist>
-          </label>
-          <p className="egressFieldHelp">
-            목적역을 넣으면 공식 시간표에서 환승이 연결되는 마지막 경로와 가장
-            유리한 공원역을 찾습니다. 목록에 없는 수도권 역도 넣어보세요.
-          </p>
-        </>
-      )}
-      {mode !== "지하철" && (
-        <TimeField
-          label={deadlineName}
-          value={departure}
-          onChange={setDeparture}
-        />
-      )}
-      {!candidates.length ? (
-        <p>
-          {routes
-            ? "걸어갈 수 있는 역 출구가 없습니다."
-            : "퇴장 경로를 불러오는 중…"}
-        </p>
-      ) : !best ? (
-        <p className="egressHint">
-          {mode === "지하철" && !destination.trim()
-            ? "목적역을 입력하고 목록에서 선택해주세요."
-            : null}
-          {mode === "지하철" && destination.trim() && !destinationStation
+  const venuePoi = venues.find((v) => v.id === venue);
+  const modeInfo = modes.find((m) => m.id === mode) ?? modes[0];
+  const view: 0 | 1 | 2 | 3 = !venue ? 0 : step === 3 && !best ? 2 : step;
+  const destinationLabel = chosen
+    ? chosen.label
+    : destinationStation
+      ? stationLabel(destinationStation)
+      : "목적지";
+
+  const pickVenue = (v: Poi) => {
+    const events = upcoming.filter((e) => e.facilityId === v.id);
+    if (v.id !== venue) {
+      const first = events[0];
+      setVenue(v.id);
+      setEventId(first?.id ?? null);
+      const day = first && (nextShow(first)?.date ?? first.start);
+      if (day) setDate(day);
+      setPicked(null);
+      useVisit.getState().setRoute([]);
+      useEgressNav.getState().stop();
+    }
+    setStep(events.length ? 1 : 2);
+  };
+  const pickEvent = (next: Entry | null) => {
+    setEventId(next?.id ?? null);
+    const day = next && (nextShow(next)?.date ?? next.start);
+    if (day) setDate(day);
+    setStep(2);
+  };
+  const showRoute = (plan: (typeof plans)[number]) => {
+    setPicked(plan.route.target);
+    useEgressNav.getState().stop();
+    usePark.getState().command({ kind: "route", points: plan.route.points });
+    useVisit.getState().setRoute(plan.route.points);
+  };
+  const startNav = () => {
+    if (!selectedPlan) return;
+    setPicked(selectedPlan.route.target);
+    useVisit.getState().setRoute(selectedPlan.route.points);
+    useEgressNav
+      .getState()
+      .start(
+        selectedPlan.route.points,
+        venuePoi?.name.ko ?? selectedPlan.route.venueName,
+        selectedPlan.route.targetName,
+      );
+    setCollapsed(true);
+  };
+
+  const hint =
+    !candidates.length
+      ? routes
+        ? "걸어갈 수 있는 역 출구가 없습니다."
+        : "퇴장 경로를 불러오는 중…"
+      : best
+        ? null
+        : mode === "지하철" && !destination.trim()
+          ? "목적역을 입력하고 목록에서 선택해주세요."
+          : mode === "지하철" && !destinationStation
             ? "역 이름만 넣어주세요."
-            : null}
-          {mode === "지하철" && destinationStation && subwayLoading
-            ? "공식 시간표에서 마지막 환승 경로를 찾는 중입니다."
-            : null}
-          {mode === "지하철" && destinationStation && !subwayLoading && subwayFailed && !trains
-            ? "지하철 경로 API와 막차 시간표를 불러오지 못했습니다."
-            : null}
-          {mode === "지하철" && destinationStation && !subwayLoading && !subwayFailed
-            ? `${stationLabel(destinationStation)}까지 운행하는 심야 경로를 찾지 못했습니다.`
-            : null}
-          {mode !== "지하철" ? `${deadlineName}을 넣어주세요.` : null}
-        </p>
-      ) : (
-        <>
-          <p className="egressAnswer" role="status">
-            <strong>{clockOf(best.leaveAt)}</strong>
-            {best.missed
-              ? `에 나와야 하는데 공연이 ${endsAt}에 끝납니다 · ${Math.round(-best.slack)}분 부족`
-              : `에는 나오세요 · 공연 후 ${Math.round(best.slack)}분 여유`}
-            {best.route.via && (
-              <em>
-                {best.route.via.name} → {best.route.targetName}
-              </em>
-            )}
-          </p>
-          {best.ride && chosen && (
-            <p className="egressHint">
-              {best.route.targetName}에서 {chosen.label}까지 지하철{" "}
-              {Math.round(best.ride.minutes)}분
-              {best.ride.transfers > 0 &&
-                ` · ${(best.ride.transferStations ?? []).join(" → ")} 환승`}
-              .{" "}
-              {best.ride.via === "api"
-                ? "서울교통공사 최단경로이동정보에서 잰 실제 운행 시간입니다."
-                : "서울교통공사 역간·환승 소요시간에 환승 대기를 더한 추정입니다."}
-            </p>
-          )}
-          {mode === "지하철" && best.journey && destinationStation && (
-            <p className="egressHint">
-              <span>
-                <strong>{clockOf(best.due.minutes)} 막차</strong>
-                {best.route.targetName}에서 {best.journey.line}호선{" "}
-                {best.journey.direction}을 타면 {stationLabel(destinationStation)}까지
-                약 {Math.ceil(best.journey.minutes)}분입니다. 이 목적역에 실제로
-                도착하는 가장 늦은 직통 열차를 기준으로 계산했습니다.
-              </span>
-            </p>
-          )}
-          {mode === "지하철" && best.subway && destinationStation && (
-            <p className="egressHint">
-              <span>
-                <strong>{best.subway.path.departAt} 출발 · {best.subway.path.arriveAt} 도착</strong>
-                {best.route.targetName}에서 {best.subway.path.legs[0].line}{" "}
-                {best.subway.path.legs[0].direction} 열차를 탑니다. {stationLabel(destinationStation)}까지
-                약 {Math.ceil(best.subway.path.minutes)}분
-                {best.subway.path.transfers.length > 0 &&
-                  ` · ${best.subway.path.transfers.join(" → ")} 환승`}
-                입니다. 공식 시간표에서 목적역까지 연결되는 가장 늦은 경로입니다.
-              </span>
-            </p>
-          )}
-          {best.afterParkCloses && (
-            <p className="egressWarning" role="status">
-              <TriangleAlert size={15} />
-              일반 도보 이용은 {closes}까지입니다. 심야 공연 때는 출입문
-              개방이 조정될 수 있으니 공연 당일 현장 안내를 우선하세요.
-            </p>
-          )}
-          {chosen && plans.length < candidates.length && (
-            <p className="egressHint">
-              {chosen.label}까지 가는 시간을 실제로 잰 역의 출구만 나옵니다.
-              측정하지 못한 역은 추천에서 제외했습니다.
-            </p>
-          )}
-          <h3 className="egressSection">추천 동선</h3>
-          <p className="egressRouteIntro">
-            늦게 나와도 되는 순서입니다. 역마다 가장 가까운 출구 하나씩만
-            보여드립니다. 누르면 단계별 시각과 공원 안 보행 경로가 나옵니다.
-          </p>
-          {shown.map((plan) => (
+            : mode === "지하철" && subwayLoading
+              ? "공식 시간표에서 마지막 환승 경로를 찾는 중입니다."
+              : mode === "지하철" && subwayFailed && !trains
+                ? "지하철 경로 API와 막차 시간표를 불러오지 못했습니다."
+                : mode === "지하철" && !subwayFailed
+                  ? `${stationLabel(destinationStation!)}까지 운행하는 심야 경로를 찾지 못했습니다.`
+                  : mode !== "지하철"
+                    ? `${deadlineName}을 넣어주세요.`
+                    : null;
+
+  const titles = [
+    "어느 공연장인가요?",
+    "어떤 공연인가요?",
+    "언제, 어떻게 가세요?",
+    "추천 동선",
+  ];
+  const stepNames = ["공연장", "공연", "귀가", "동선"];
+  const canOpen = (n: number) =>
+    n === 0 || (Boolean(venue) && (n < 3 || Boolean(best)));
+
+  const summary = [
+    { step: 0, label: "공연장", value: venuePoi?.name.ko },
+    {
+      step: 1,
+      label: "공연",
+      value: venue ? (event?.title ?? "날짜 직접 입력") : undefined,
+    },
+    { step: 2, label: "날짜", value: venue ? date : undefined },
+    {
+      step: 2,
+      label: "시간",
+      value: venue
+        ? start !== null && !typed
+          ? `${clockOf(start)}–${endsAt}`
+          : `${endsAt} 종료`
+        : undefined,
+    },
+    {
+      step: 2,
+      label: "귀가",
+      value: venue
+        ? mode + (chosen ? ` · ${chosen.label}` : destinationStation ? ` · ${stationLabel(destinationStation)}` : "")
+        : undefined,
+    },
+  ];
+
+  const body = failed ? (
+    <p className="egressHint">퇴장 경로 데이터를 불러오지 못했습니다.</p>
+  ) : view === 0 ? (
+    <>
+      <p className="egressLead">
+        공연이 끝나고 열차를 타려면 몇 시에 어느 문으로 나가야 하는지
+        계산합니다.
+      </p>
+      <div className="egressVenues">
+        {venues.map((v) => {
+          const count = upcoming.filter((e) => e.facilityId === v.id).length;
+          return (
             <button
-              key={plan.route.target}
-              className="row egressRoute"
-              aria-pressed={picked === plan.route.target}
-              onClick={() => {
-                setPicked(plan.route.target);
-                usePark
-                  .getState()
-                  .command({ kind: "route", points: plan.route.points });
-                useVisit.getState().setRoute(plan.route.points);
-              }}
+              key={v.id}
+              className="egressOption egressVenue"
+              aria-pressed={venue === v.id}
+              onClick={() => pickVenue(v)}
             >
-              <span className="eventRowInfo">
-                <strong>
-                  <TrainFront size={14} /> {plan.route.targetName}
-                </strong>
-                <small>
-                  {plan.route.via ? plan.route.via.name + " 경유 · " : ""}
-                  {plan.route.meters}m · 오르막 {plan.route.ascent}m · 도보{" "}
-                  {Math.ceil(plan.walk)}분
-                </small>
+              <span className="egressVenueIcon">
+                {poiIcon(v) ? (
+                  <Image src={poiIcon(v)!} width={26} height={26} alt="" />
+                ) : (
+                  <RunningPerson size={20} />
+                )}
               </span>
-              <time>{clockOf(plan.leaveAt)}</time>
+              <span className="egressOptionText">
+                <strong>{v.name.ko}</strong>
+                <small>{count ? `예정 공연 ${count}개` : "날짜 직접 입력"}</small>
+              </span>
+              <ChevronRight size={16} />
+            </button>
+          );
+        })}
+      </div>
+    </>
+  ) : view === 1 ? (
+    <div className="egressEvents">
+      {venueEvents.map((item) => (
+        <button
+          key={item.id}
+          className="egressOption egressEvent"
+          aria-pressed={eventId === item.id}
+          onClick={() => pickEvent(item)}
+        >
+          <Poster event={item} />
+          <span className="egressOptionText">
+            <strong>{item.title}</strong>
+            <small>
+              <CalendarDays size={13} />
+              {eventDates(item)}
+            </small>
+            {(() => {
+              const next = nextShow(item);
+              return next ? (
+                <small>
+                  <Clock3 size={13} />
+                  {shortDate(next.date)} {next.starts.map(clockOf).join(" · ")}
+                </small>
+              ) : null;
+            })()}
+          </span>
+        </button>
+      ))}
+      <button
+        className="egressOption egressEvent egressManual"
+        aria-pressed={!eventId}
+        onClick={() => pickEvent(null)}
+      >
+        <span className="egressPoster egressPosterEmpty" aria-hidden="true">
+          <CalendarDays size={22} />
+        </span>
+        <span className="egressOptionText">
+          <strong>공연 없이 날짜 직접 입력</strong>
+          <small>목록에 없는 공연이면 날짜와 시각만 넣어요</small>
+        </span>
+      </button>
+    </div>
+  ) : view === 2 ? (
+    <>
+      <section className="egressCard">
+        <header className="egressCardHead">
+          <h3>공연 시간</h3>
+          {event && (
+            <button className="egressLink" onClick={() => choose(event)}>
+              공연 정보 <ChevronRight size={14} />
+            </button>
+          )}
+        </header>
+        {showDays.length ? (
+          <div className="egressGroup egressGroupFirst">
+            <span className="egressInputLabel">공연 날짜</span>
+            <div className="egressChips egressDates" role="group" aria-label="공연 날짜">
+              {showDays.map((d) => (
+                <button
+                  key={d.date}
+                  className="egressChip egressDate"
+                  aria-pressed={d.date === date}
+                  onClick={() => setDate(d.date)}
+                >
+                  <strong>{shortDate(d.date)}</strong>
+                  <small>{d.starts.map(clockOf).join(" · ")}</small>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="egressInputs egressInputsOne egressGroupFirst">
+            <label className="egressInput">
+              <span className="egressInputLabel">공연 날짜</span>
+              <input
+                type="date"
+                value={date}
+                min={event?.start}
+                max={event?.end}
+                onChange={(e) => setDate(e.target.value || date)}
+              />
+            </label>
+          </div>
+        )}
+        {starts.length > 1 && (
+          <div className="egressGroup">
+            <span className="egressInputLabel">회차</span>
+            <div className="egressChips" role="group" aria-label="회차">
+              {starts.map((minutes, index) => (
+                <button
+                  key={minutes}
+                  className="egressChip"
+                  aria-pressed={start === minutes}
+                  onClick={() => setPickedStart({ key: endKey, minutes })}
+                >
+                  {index + 1}회 {clockOf(minutes)}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="egressInputs egressTimes">
+          <div className="egressInput">
+            <span className="egressInputLabel">
+              시작 시각
+              {start !== null && <small className="egressBadge">공연 정보</small>}
+            </span>
+            <span className="egressClock egressClockStatic">
+              {start !== null ? clockOf(start) : "--:--"}
+            </span>
+          </div>
+          <TimeField
+            label="끝나는 시각"
+            value={endsAt}
+            badge={
+              typed
+                ? "직접 입력"
+                : endsFromFeed
+                  ? runAssumed
+                    ? `${ASSUMED_RUN}분 가정`
+                    : `${runs}분 공연`
+                  : "기본값"
+            }
+            onChange={(next) => {
+              setTypedEnd(next);
+              setTypedEndKey(endKey);
+            }}
+          />
+        </div>
+        {!typed && (
+          <p className="egressFieldHelp egressTimesHelp">
+            {start === null
+              ? event
+                ? "이 날짜의 시작 시각을 공연 정보에서 찾지 못했어요. 끝나는 시각을 직접 넣어주세요."
+                : "끝나는 시각을 넣어주세요."
+              : runAssumed
+                ? `공연 정보에 소요 시간이 없어 ${ASSUMED_RUN}분으로 가정했어요. 다르면 끝나는 시각을 고쳐주세요.`
+                : `${clockOf(start)} 시작 + ${runs}분 공연으로 계산했어요.`}
+          </p>
+        )}
+        {(event?.time || event?.duration) && (
+          // The feed writes every showtime into one run-on string, so it stays
+          // out of the way until someone needs it to work out the end time.
+          <details className="egressShowtimes">
+            <summary>이 공연의 회차 안내</summary>
+            <dl>
+              {[
+                ["공연 시간", event.time],
+                ["소요 시간", event.duration],
+              ]
+                .filter(([, v]) => v)
+                .map(([k, v]) => (
+                  <div className="dlrow" key={k}>
+                    <dt>{k}</dt>
+                    <dd>{v}</dd>
+                  </div>
+                ))}
+            </dl>
+          </details>
+        )}
+      </section>
+      <section className="egressCard">
+        <header className="egressCardHead">
+          <h3>집에 어떻게 가세요?</h3>
+        </header>
+        <div className="egressModes" role="group" aria-label="귀가 수단">
+          {modes.map((m) => (
+            <button
+              key={m.id}
+              className="egressMode"
+              aria-pressed={mode === m.id}
+              onClick={() => setMode(m.id)}
+            >
+              <m.Icon size={20} />
+              <strong>{m.id}</strong>
+              <small>{m.hint}</small>
             </button>
           ))}
-          {plans.length > shown.length && (
-            <button className="egressMore" onClick={() => setShowAll(true)}>
-              모든 출구 {plans.length}곳 비교하기
-            </button>
-          )}
-          {showAll && (
-            <button className="egressMore" onClick={() => setShowAll(false)}>
-              추천만 보기
-            </button>
-          )}
-          {selectedPlan && (
-            <ol className="egressTimeline">
-              {timeline({
-                plan: selectedPlan,
-                legs:
-                  selectedPlan.subway?.path.legs ?? selectedPlan.ride?.legs ?? [],
-                absolute: Boolean(selectedPlan.subway),
-                destination: chosen
-                  ? chosen.label
-                  : destinationStation
-                    ? stationLabel(destinationStation)
-                    : "목적지",
-              }).map((step, index, all) => (
-                <li
-                  key={step.at + step.title}
-                  className={index === all.length - 1 ? "egressArrival" : undefined}
+        </div>
+        {!!terminals.length && (
+          <div className="egressGroup">
+            <span className="egressInputLabel">어디로 가세요</span>
+            <div className="egressChips" role="group" aria-label="목적지">
+              {terminals.map((t) => (
+                <button
+                  key={t.id}
+                  className="egressChip"
+                  aria-pressed={chosen?.id === t.id}
+                  onClick={() => setTerminal(t.id)}
                 >
-                  <time>{step.at}</time>
-                  <span>
-                    <strong>{step.title}</strong>
-                    <small>{step.note}</small>
-                  </span>
-                </li>
+                  {t.label}
+                  {t.note && <small>{t.note}</small>}
+                </button>
               ))}
-            </ol>
-          )}
-          {selectedPlan && (
-            <details className="egressMethod">
-              <summary>선택 경로의 계산 근거와 정확도</summary>
-              <dl>
-                <div className="dlrow"><dt>객석 출발</dt><dd>{clockOf(selectedPlan.leaveAt)}</dd></div>
-                <div className="dlrow"><dt>공연장 퇴장</dt><dd>+{EGRESS_DELAY}분</dd></div>
-                <div className="dlrow"><dt>공원 안 보행</dt><dd>{selectedPlan.route.meters}m · 오르막 {selectedPlan.route.ascent}m · 약 {Math.ceil(selectedPlan.walk)}분</dd></div>
-                <div className="dlrow"><dt>역 출구 도착</dt><dd>{clockOf(selectedPlan.leaveAt + EGRESS_DELAY + selectedPlan.walk)} · {selectedPlan.route.via?.name ?? "연결 산책로"} 경유</dd></div>
-                <div className="dlrow"><dt>승강장 여유</dt><dd>+{TRAIN_WAIT}분</dd></div>
-                <div className="dlrow"><dt>{deadlineName}</dt><dd>{clockOf(selectedPlan.due.minutes)}</dd></div>
-                {selectedPlan.journey && destinationStation && (
-                  <div className="dlrow"><dt>목적역 도착 예상</dt><dd>{clockOf(selectedPlan.due.minutes + selectedPlan.journey.minutes)} · {stationLabel(destinationStation)}</dd></div>
-                )}
-                {selectedPlan.subway && destinationStation && (
-                  <>
-                    {selectedPlan.subway.path.legs.map((leg) => (
-                      <div className="dlrow" key={leg.train}>
-                        <dt>{leg.line} {leg.direction}</dt>
-                        <dd>{leg.departAt} {stationLabel(leg.from)} → {leg.arriveAt} {stationLabel(leg.to)} · {leg.train}</dd>
-                      </div>
-                    ))}
-                    <div className="dlrow"><dt>목적역 도착</dt><dd>{selectedPlan.subway.path.arriveAt} · {stationLabel(destinationStation)} · 환승 {selectedPlan.subway.path.transfers.length}회</dd></div>
-                  </>
-                )}
-              </dl>
-              <p>
-                일반 지도에 없는 공연장→공원 출입문→역 출구 구간을 보행망과
-                지형 고도로 비교합니다. 공원 지도에 연결된 길만 쓰지만 실시간
-                통제·공사·혼잡은 반영하지 않으므로 현장 안내가 우선입니다.
-              </p>
-            </details>
-          )}
-        </>
+            </div>
+          </div>
+        )}
+        {mode === "지하철" ? (
+          <div className="egressGroup">
+            <label className="egressInput">
+              <span className="egressInputLabel">목적역</span>
+              <input
+                type="text"
+                list="egress-stations"
+                value={destination}
+                placeholder="역 이름을 입력하세요"
+                autoComplete="off"
+                onChange={(e) => setDestination(e.target.value)}
+              />
+              <datalist id="egress-stations">
+                {transit?.stations.map((station) => (
+                  <option key={station} value={stationLabel(station)} />
+                ))}
+              </datalist>
+            </label>
+            <p className="egressFieldHelp">
+              목적역을 넣으면 공식 시간표에서 환승이 연결되는 마지막 경로와 가장
+              유리한 공원역을 찾습니다. 목록에 없는 수도권 역도 넣어보세요.
+            </p>
+          </div>
+        ) : (
+          <div className="egressInputs egressInputsOne">
+            <TimeField
+              label={deadlineName}
+              value={departure}
+              onChange={setDeparture}
+            />
+          </div>
+        )}
+      </section>
+      {hint && (
+        <p className="egressHint" role="status">
+          {hint}
+        </p>
       )}
     </>
+  ) : best && selectedPlan ? (
+    <>
+      <div className="egressHero" data-missed={best.missed || undefined} role="status">
+        <small>객석에서 나올 시각</small>
+        <strong>{clockOf(best.leaveAt)}</strong>
+        <span className="egressSlack">
+          {best.missed
+            ? `공연이 ${endsAt}에 끝나 ${Math.round(-best.slack)}분 부족`
+            : `공연 후 ${Math.round(best.slack)}분 여유`}
+        </span>
+        {best.route.via && (
+          <em>
+            {best.route.via.name} → {best.route.targetName}
+          </em>
+        )}
+      </div>
+      {best.ride && chosen && (
+        <p className="egressHint">
+          {best.route.targetName}에서 {chosen.label}까지 지하철{" "}
+          {Math.round(best.ride.minutes)}분
+          {best.ride.transfers > 0 &&
+            ` · ${(best.ride.transferStations ?? []).join(" → ")} 환승`}
+          .{" "}
+          {best.ride.via === "api"
+            ? "서울교통공사 최단경로이동정보에서 잰 실제 운행 시간입니다."
+            : "서울교통공사 역간·환승 소요시간에 환승 대기를 더한 추정입니다."}
+        </p>
+      )}
+      {mode === "지하철" && best.journey && destinationStation && (
+        <p className="egressHint">
+          <span>
+            <strong>{clockOf(best.due.minutes)} 막차</strong>
+            {best.route.targetName}에서 {best.journey.line}호선{" "}
+            {best.journey.direction}을 타면 {stationLabel(destinationStation)}까지
+            약 {Math.ceil(best.journey.minutes)}분입니다. 이 목적역에 실제로
+            도착하는 가장 늦은 직통 열차를 기준으로 계산했습니다.
+          </span>
+        </p>
+      )}
+      {mode === "지하철" && best.subway && destinationStation && (
+        <p className="egressHint">
+          <span>
+            <strong>
+              {best.subway.path.departAt} 출발 · {best.subway.path.arriveAt} 도착
+            </strong>
+            {best.route.targetName}에서 {best.subway.path.legs[0].line}{" "}
+            {best.subway.path.legs[0].direction} 열차를 탑니다.{" "}
+            {stationLabel(destinationStation)}까지 약{" "}
+            {Math.ceil(best.subway.path.minutes)}분
+            {best.subway.path.transfers.length > 0 &&
+              ` · ${best.subway.path.transfers.join(" → ")} 환승`}
+            입니다. 공식 시간표에서 목적역까지 연결되는 가장 늦은 경로입니다.
+          </span>
+        </p>
+      )}
+      {best.afterParkCloses && (
+        <p className="egressWarning" role="status">
+          <TriangleAlert size={15} />
+          일반 도보 이용은 {closes}까지입니다. 심야 공연 때는 출입문 개방이
+          조정될 수 있으니 공연 당일 현장 안내를 우선하세요.
+        </p>
+      )}
+      {chosen && plans.length < candidates.length && (
+        <p className="egressHint">
+          {chosen.label}까지 가는 시간을 실제로 잰 역의 출구만 나옵니다.
+          측정하지 못한 역은 추천에서 제외했습니다.
+        </p>
+      )}
+      <h3 className="egressSubhead">출구 고르기</h3>
+      <p className="egressRouteIntro">
+        늦게 나와도 되는 순서입니다. 역마다 가장 가까운 출구 하나씩만
+        보여드립니다. 누르면 지도에 공원 안 보행 경로가 나옵니다.
+      </p>
+      <div className="egressRoutes">
+        {shown.map((plan) => (
+          <button
+            key={plan.route.target}
+            className="egressOption egressRouteCard"
+            aria-pressed={selectedPlan.route.target === plan.route.target}
+            onClick={() => showRoute(plan)}
+          >
+            <span className="egressRouteIcon">
+              <TrainFront size={17} />
+            </span>
+            <span className="egressOptionText">
+              <strong>
+                {plan.route.targetName}
+                {plan === best && <b className="egressBest">추천</b>}
+              </strong>
+              <small>
+                {plan.route.via ? plan.route.via.name + " 경유 · " : ""}
+                {plan.route.meters}m · 오르막 {plan.route.ascent}m · 도보{" "}
+                {Math.ceil(plan.walk)}분
+              </small>
+            </span>
+            <span className="egressRouteTime">
+              <small>나오기</small>
+              <time>{clockOf(plan.leaveAt)}</time>
+            </span>
+          </button>
+        ))}
+      </div>
+      {plans.length > shown.length && (
+        <button className="egressMore" onClick={() => setShowAll(true)}>
+          모든 출구 {plans.length}곳 비교하기
+        </button>
+      )}
+      {showAll && (
+        <button className="egressMore" onClick={() => setShowAll(false)}>
+          추천만 보기
+        </button>
+      )}
+      <h3 className="egressSubhead">단계별 시각</h3>
+      <ol className="egressTimeline">
+        {timeline({
+          plan: selectedPlan,
+          legs: selectedPlan.subway?.path.legs ?? selectedPlan.ride?.legs ?? [],
+          absolute: Boolean(selectedPlan.subway),
+          destination: destinationLabel,
+        }).map((step, index, all) => (
+          <li
+            key={step.at + step.title}
+            className={index === all.length - 1 ? "egressArrival" : undefined}
+          >
+            <time>{step.at}</time>
+            <span>
+              <strong>{step.title}</strong>
+              <small>{step.note}</small>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <details className="egressMethod">
+        <summary>선택 경로의 계산 근거와 정확도</summary>
+        <dl>
+          <div className="dlrow"><dt>객석 출발</dt><dd>{clockOf(selectedPlan.leaveAt)}</dd></div>
+          <div className="dlrow"><dt>공연장 퇴장</dt><dd>+{EGRESS_DELAY}분</dd></div>
+          <div className="dlrow"><dt>공원 안 보행</dt><dd>{selectedPlan.route.meters}m · 오르막 {selectedPlan.route.ascent}m · 약 {Math.ceil(selectedPlan.walk)}분</dd></div>
+          <div className="dlrow"><dt>역 출구 도착</dt><dd>{clockOf(selectedPlan.leaveAt + EGRESS_DELAY + selectedPlan.walk)} · {selectedPlan.route.via?.name ?? "연결 산책로"} 경유</dd></div>
+          <div className="dlrow"><dt>승강장 여유</dt><dd>+{TRAIN_WAIT}분</dd></div>
+          <div className="dlrow"><dt>{deadlineName}</dt><dd>{clockOf(selectedPlan.due.minutes)}</dd></div>
+          {selectedPlan.journey && destinationStation && (
+            <div className="dlrow"><dt>목적역 도착 예상</dt><dd>{clockOf(selectedPlan.due.minutes + selectedPlan.journey.minutes)} · {stationLabel(destinationStation)}</dd></div>
+          )}
+          {selectedPlan.subway && destinationStation && (
+            <>
+              {selectedPlan.subway.path.legs.map((leg) => (
+                <div className="dlrow" key={leg.train}>
+                  <dt>{leg.line} {leg.direction}</dt>
+                  <dd>{leg.departAt} {stationLabel(leg.from)} → {leg.arriveAt} {stationLabel(leg.to)} · {leg.train}</dd>
+                </div>
+              ))}
+              <div className="dlrow"><dt>목적역 도착</dt><dd>{selectedPlan.subway.path.arriveAt} · {stationLabel(destinationStation)} · 환승 {selectedPlan.subway.path.transfers.length}회</dd></div>
+            </>
+          )}
+        </dl>
+        <p>
+          일반 지도에 없는 공연장→공원 출입문→역 출구 구간을 보행망과 지형
+          고도로 비교합니다. 공원 지도에 연결된 길만 쓰지만 실시간 통제·공사·혼잡은
+          반영하지 않으므로 현장 안내가 우선입니다.
+        </p>
+      </details>
+    </>
+  ) : null;
+
+  const foot =
+    failed || view === 0 ? null : view === 1 ? (
+      <button className="egressBack" onClick={() => setStep(0)}>
+        <ArrowLeft size={16} /> 공연장
+      </button>
+    ) : view === 2 ? (
+      <>
+        <button
+          className="egressBack"
+          onClick={() => setStep(venueEvents.length ? 1 : 0)}
+        >
+          <ArrowLeft size={16} /> {venueEvents.length ? "공연" : "공연장"}
+        </button>
+        <button
+          className="egressPrimary"
+          disabled={!best}
+          onClick={() => setStep(3)}
+        >
+          <RouteIcon size={17} />
+          {best
+            ? "추천 동선 보기"
+            : mode === "지하철" && subwayLoading
+              ? "경로 찾는 중…"
+              : "정보를 넣어주세요"}
+        </button>
+      </>
+    ) : (
+      <>
+        <button className="egressBack" onClick={() => setStep(2)}>
+          <ArrowLeft size={16} /> 조건 바꾸기
+        </button>
+        <button className="egressPrimary" onClick={startNav}>
+          <Navigation size={17} /> 지도에서 길 안내
+        </button>
+      </>
+    );
+
+  return (
+    <>
+      <div className="egressStage" hidden={hidden || collapsed}>
+        <div className="egressBeam">
+          <article
+            className="egressModal"
+            role="dialog"
+            aria-labelledby="egress-title"
+          >
+            {event && venue && <PosterTint event={event} />}
+            <aside className="egressAside">
+              {event && venue ? (
+                <EventPoster key={event.imageUrl} event={event} detail />
+              ) : (
+                <div className="egressBrand">
+                  <span>
+                    <RunningPerson size={34} />
+                  </span>
+                  <strong>막차런</strong>
+                  <small>공연 끝나고 막차까지, 나갈 시각과 출구를 알려드려요</small>
+                </div>
+              )}
+              <dl className="egressSummary">
+                {summary.map((row) => (
+                  <div key={row.label} data-empty={!row.value || undefined}>
+                    <dt>{row.label}</dt>
+                    <dd>
+                      {row.value && canOpen(row.step) ? (
+                        <button onClick={() => setStep(row.step as 0 | 1 | 2)}>
+                          {row.value}
+                        </button>
+                      ) : (
+                        (row.value ?? "—")
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </aside>
+            <div className="egressMain">
+              <header className="egressHead">
+                <div>
+                  <small>
+                    <RunningPerson size={14} /> 막차런
+                  </small>
+                  <h2 id="egress-title">{titles[view]}</h2>
+                </div>
+                <button
+                  className="eventClose"
+                  aria-label="막차런 닫기"
+                  onClick={close}
+                >
+                  <X size={18} />
+                </button>
+              </header>
+              <ol className="egressSteps">
+                {stepNames.map((name, n) => (
+                  <li key={name}>
+                    <button
+                      disabled={!canOpen(n)}
+                      aria-current={view === n ? "step" : undefined}
+                      data-done={n < view || undefined}
+                      onClick={() => setStep(n as 0 | 1 | 2 | 3)}
+                    >
+                      <i>{n < view ? <Check size={12} /> : n + 1}</i>
+                      {name}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+              <div className="egressBody" key={view}>
+                {body}
+              </div>
+              {foot && <div className="egressFoot">{foot}</div>}
+            </div>
+          </article>
+        </div>
+      </div>
+      {collapsed && !hidden && selectedPlan && (
+        <NavCard
+          plan={selectedPlan}
+          via={places.find((p) => p.id === selectedPlan.route.via?.id)?.position}
+          expand={() => {
+            useEgressNav.getState().pause();
+            setCollapsed(false);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/** 길 안내 중 지도 아래에 떠 있는 작은 내비게이션 카드. */
+function NavCard({
+  plan,
+  via,
+  expand,
+}: {
+  plan: {
+    leaveAt: number;
+    walk: number;
+    route: EgressRoute;
+    due: { minutes: number };
+  };
+  via?: Vec2;
+  expand: () => void;
+}) {
+  const progress = useEgressNav((s) => s.progress),
+    playing = useEgressNav((s) => s.playing);
+  const { route } = plan;
+  const viaAt = useMemo(
+    () => fractionNear(route.points, via),
+    [route.points, via],
+  );
+  const done = progress >= 1;
+  const walkStart = plan.leaveAt + EGRESS_DELAY;
+  const now = walkStart + plan.walk * progress;
+  const left = Math.max(0, Math.ceil(plan.walk * (1 - progress)));
+  const meters = Math.round(route.meters * (1 - progress));
+  const instruction = done
+    ? `승강장 이동·대기 ${TRAIN_WAIT}분 → ${clockOf(plan.due.minutes)} 출발`
+    : route.via && viaAt !== null && progress < viaAt
+      ? `${route.via.name} 방향으로 걸어가세요`
+      : `${route.targetName}(으)로 걸어가세요`;
+  return (
+    <section className="egressNav" aria-label="막차런 길 안내">
+      <div className="egressNavTop">
+        <span className="egressNavAvatar" data-playing={playing || undefined}>
+          <RunningPerson size={22} />
+        </span>
+        <div className="egressNavText">
+          <small>{instruction}</small>
+          <strong>
+            {done ? `${route.targetName} 도착` : `${left}분 · ${meters}m 남음`}
+          </strong>
+        </div>
+        <button
+          className="egressNavIcon"
+          aria-label="막차런 창 펼치기"
+          onClick={expand}
+        >
+          <ChevronUp size={18} />
+        </button>
+      </div>
+      <div className="egressNavTrack" aria-hidden="true">
+        <i style={{ width: `${progress * 100}%` }} />
+        {viaAt !== null && route.via && (
+          <b style={{ left: `${viaAt * 100}%` }} data-passed={progress >= viaAt || undefined} />
+        )}
+        <span style={{ left: `${progress * 100}%` }} />
+      </div>
+      <div className="egressNavTimes">
+        <span>
+          <small>퇴장 후 출발</small>
+          {clockOf(walkStart)}
+        </span>
+        <span className="egressNavNow">
+          <small>예상 시각</small>
+          {clockOf(now)}
+        </span>
+        <span>
+          <small>출구 도착</small>
+          {clockOf(walkStart + plan.walk)}
+        </span>
+      </div>
+      <div className="egressNavActions">
+        <button onClick={() => useEgressNav.getState().toggle()}>
+          {playing ? <Pause size={16} /> : <Play size={16} />}
+          {playing ? "일시정지" : done ? "다시 보기" : "계속 걷기"}
+        </button>
+        <button onClick={() => useEgressNav.getState().restart()}>
+          <RotateCcw size={16} /> 처음부터
+        </button>
+        <button
+          onClick={() => {
+            useEgressNav.getState().pause();
+            usePark.getState().command({ kind: "route", points: route.points });
+          }}
+        >
+          <RouteIcon size={16} /> 전체 경로
+        </button>
+      </div>
+    </section>
   );
 }
