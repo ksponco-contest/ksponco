@@ -1,8 +1,10 @@
 import { create } from "zustand";
-import type { Board, Post, Topic } from "@/lib/community/post";
+import type { Board, Comment, Post, Topic } from "@/lib/community/post";
 
 const AUTHOR = "park-author",
   MINE = "park-mine";
+
+export const postPath = (id: string) => `/community/${encodeURIComponent(id)}`;
 
 /**
  * 이 브라우저를 알아보는 토큰. 로그인 대신 쓴다.
@@ -41,7 +43,41 @@ async function call(method: string, query = "", body?: unknown) {
   return data;
 }
 
-export type Draft = Omit<Post, "id" | "createdAt" | "reports" | "expiresAt">;
+export type Draft = Omit<
+  Post,
+  "id" | "createdAt" | "reports" | "expiresAt" | "updatedAt" | "access" | "canManage"
+>;
+export interface PasswordProof { password?: string; passwordConfirm?: string }
+
+export async function getPost(id: string): Promise<Post> {
+  return (await call("GET", "?id=" + encodeURIComponent(id))).post;
+}
+export async function getComments(postId: string): Promise<Comment[]> {
+  const data = await callNested("GET", postId);
+  return data.items;
+}
+export async function writeComment(postId: string, body: string): Promise<Comment> {
+  return (await callNested("POST", postId, undefined, { body })).comment;
+}
+export async function removeComment(postId: string, commentId: string) {
+  await callNested("DELETE", postId, commentId);
+}
+export async function reportComment(postId: string, commentId: string) {
+  await callNested("PATCH", postId, commentId);
+}
+async function callNested(method: string, postId: string, commentId?: string, body?: unknown) {
+  const path = `/api/park/community/${encodeURIComponent(postId)}/comments` +
+    (commentId ? `/${encodeURIComponent(commentId)}` : "");
+  const res = await fetch(path, {
+    method,
+    cache: "no-store",
+    headers: body ? { "content-type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = res.status === 204 ? {} : await res.json().catch(() => ({}));
+  if (!res.ok) throw Error(data.message || "요청을 처리하지 못했습니다.");
+  return data;
+}
 
 interface State {
   board: Board;
@@ -52,9 +88,9 @@ interface State {
   mine: string[];
   show: (board: Board, topic?: Topic) => void;
   load: () => Promise<void>;
-  write: (draft: Draft) => Promise<void>;
-  edit: (id: string, draft: Draft) => Promise<void>;
-  remove: (id: string) => Promise<void>;
+  write: (draft: Draft, proof?: PasswordProof) => Promise<Post>;
+  edit: (id: string, draft: Draft, proof?: PasswordProof) => Promise<Post>;
+  remove: (id: string, proof?: PasswordProof) => Promise<void>;
   report: (id: string) => Promise<void>;
 }
 
@@ -84,25 +120,27 @@ export const useCommunity = create<State>((set, get) => ({
       set({ state: "error", message: (error as Error).message });
     }
   },
-  async write(draft) {
-    const { post } = await call("POST", "", draft);
+  async write(draft, proof) {
+    const { post } = await call("POST", "", { ...draft, ...proof });
     remember([...mine(), post.id]);
     set({
       board: post.board,
       topic: post.board === "찾아요" ? post.topic : undefined,
     });
     await get().load();
+    return post;
   },
-  async edit(id, draft) {
-    const { post } = await call("PUT", "?id=" + encodeURIComponent(id), draft);
+  async edit(id, draft, proof) {
+    const { post } = await call("PUT", "?id=" + encodeURIComponent(id), { ...draft, ...proof });
     set({
       board: post.board,
       topic: post.board === "찾아요" ? post.topic : undefined,
     });
     await get().load();
+    return post;
   },
-  async remove(id) {
-    await call("DELETE", "?id=" + encodeURIComponent(id));
+  async remove(id, proof) {
+    await call("DELETE", "?id=" + encodeURIComponent(id), proof);
     remember(mine().filter((kept) => kept !== id));
     await get().load();
   },

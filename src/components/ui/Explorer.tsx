@@ -310,7 +310,6 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
               hidden={detail || Boolean(query)}
               places={pois}
               events={feeds.events?.items ?? []}
-              choose={(p) => usePark.getState().select(p.id, p.position)}
               close={() => changeMode("탐색")}
             />
           )}

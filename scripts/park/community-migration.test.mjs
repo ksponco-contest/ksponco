@@ -35,7 +35,7 @@ test("현재 운영 스키마를 마이그레이션해도 기존 글과 authorKe
   assert.ok(columns.includes("passwordHash"));
   assert.ok(columns.includes("updatedAt"));
   assert.deepEqual(
-    migrated.prepare("SELECT id, title, authorKey FROM post").get(),
+    { ...migrated.prepare("SELECT id, title, authorKey FROM post").get() },
     { id: "legacy-1", title: "기존 글", authorKey: "legacy-hash" },
   );
   assert.equal(

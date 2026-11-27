@@ -3,7 +3,8 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright-core";
 
 const base = process.env.PARK_URL || "http://localhost:3000";
-mkdirSync("docs/verification", { recursive: true });
+const screenshotDir = process.env.PARK_SCREENSHOT_DIR || "docs/verification";
+mkdirSync(screenshotDir, { recursive: true });
 const browser = await chromium.launch({
   channel: "chrome",
   headless: true,
@@ -68,23 +69,29 @@ try {
       await form.getByLabel("제목").fill(title);
       await form.getByLabel("내용").fill("공연과 장소가 함께 붙는지 확인합니다.");
       await form.getByLabel("닉네임").fill("검증봇");
+      await form.getByLabel("게시글 비밀번호", { exact: true }).fill("secret1");
+      await form.getByLabel("비밀번호 확인").fill("secret1");
       await form.getByRole("button", { name: "올리기" }).click();
 
       await dialog.locator(".communityCard", { hasText: title }).click();
-      const detail = page.locator(".communityDetailBody");
+      await page.waitForURL(/\/community\/[^/]+$/);
+      const detail = page.getByRole("main", { name: "게시글 상세" });
       await detail.locator("dt", { hasText: "공연" }).waitFor();
       await detail.locator("dt", { hasText: "장소" }).waitFor();
+      await page.getByRole("heading", { name: "댓글" }).waitFor();
+      await page.getByRole("button", { name: "카카오로 로그인" }).first().waitFor();
+      await page.getByLabel("수정·삭제 비밀번호").fill("secret1");
       await page.getByRole("button", { name: "수정" }).click();
       const edit = page.getByRole("form", { name: "글 수정" });
       await edit.getByLabel("제목").fill(`수정된 ${title}`);
       await edit.getByRole("button", { name: "수정 완료" }).click();
-      await dialog.locator(".communityCard", { hasText: `수정된 ${title}` }).click();
+      await detail.getByText(`수정된 ${title}`).waitFor();
       await page.getByRole("button", { name: "삭제" }).click();
-      await dialog.getByText(`수정된 ${title}`).waitFor({ state: "detached" });
+      await page.waitForURL(base + "/");
     }
 
     await page.screenshot({
-      path: `docs/verification/community${mobile ? "-mobile" : ""}.png`,
+      path: `${screenshotDir}/community${mobile ? "-mobile" : ""}.png`,
     });
     assert.deepEqual(errors, []);
     await page.close();

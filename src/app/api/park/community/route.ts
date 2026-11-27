@@ -1,20 +1,10 @@
 import park from "../../../../../public/data/park.json";
-import { hasPlaceName, rateLimiter } from "@/lib/community/post";
+import { hasPlaceName } from "@/lib/community/post";
+import { actorFromRequest } from "@/lib/auth";
 import { readFeed } from "@/server/park/service";
-import { openCommunity } from "@/server/community/db";
-import { seedIfEmpty } from "@/server/community/seed";
-import { community, type Deps } from "@/server/community/handle";
+import { community } from "@/server/community/handle";
+import { communityRuntime } from "@/server/community/runtime";
 export const dynamic = "force-dynamic";
-
-// 개발 중 모듈이 다시 평가돼도 저장소와 도배 기록이 둘로 갈라지지 않게 붙들어 둔다.
-const shared = globalThis as typeof globalThis & {
-  parkCommunity?: Pick<Deps, "db" | "limit">;
-};
-if (!shared.parkCommunity) {
-  const db = openCommunity();
-  seedIfEmpty(db);
-  shared.parkCommunity = { db, limit: rateLimiter() };
-}
 
 const facilityIds = park.pois.filter(hasPlaceName).map((p) => p.id);
 
@@ -25,7 +15,14 @@ async function known() {
 }
 
 async function handle(request: Request) {
-  return community(request, { ...shared.parkCommunity!, known: await known() });
+  const runtime = communityRuntime();
+  return community(request, {
+    db: runtime.db,
+    limit: runtime.postLimit,
+    passwordLimit: runtime.passwordLimit,
+    known: await known(),
+    actor: await actorFromRequest(request),
+  });
 }
 
 export {

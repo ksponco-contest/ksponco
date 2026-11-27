@@ -23,6 +23,7 @@ export const BURST_MS = 30000;
 export const DAILY_LIMIT = 10;
 /** 이만큼 신고되면 목록에서 감춘다. 글을 지우지는 않는다. */
 export const REPORTS_HIDDEN = 3;
+export const COMMENT_MAX = 300;
 
 export interface PostDraft {
   board: Board;
@@ -43,6 +44,19 @@ export interface Post extends PostDraft {
   id: string;
   createdAt: string;
   reports: number;
+  updatedAt?: string | null;
+  access?: "account" | "password" | "legacy";
+  canManage?: boolean;
+}
+
+export interface Comment {
+  id: string;
+  postId: string;
+  nickname: string;
+  body: string;
+  reports: number;
+  createdAt: string;
+  canDelete: boolean;
 }
 
 /** 공원 데이터에 실제로 있는 id. 글이 가리킬 수 있는 대상을 여기로 제한한다. */
@@ -159,9 +173,6 @@ export function validatePost(
     if (!facilityId) return fail("어디에서 그랬는지 골라주세요.");
     if (!happensOn) return fail("언제였는지 적어주세요.");
   }
-  // 꿀팁만 연락처가 필요 없다. 나머지는 연락이 닿아야 글의 뜻이 선다.
-  if (board !== "꿀팁" && !contact) return fail("연락 받을 방법을 남겨주세요.");
-
   const value = {
     board,
     topic,
@@ -177,22 +188,37 @@ export function validatePost(
   return { ok: true, value: { ...value, expiresAt: expiresAt(value, now) } };
 }
 
+export function validateComment(raw: unknown) {
+  const body =
+    typeof (raw as { body?: unknown } | null)?.body === "string"
+      ? (raw as { body: string }).body.trim()
+      : "";
+  if (!body) return { ok: false as const, message: "댓글 내용을 입력해주세요." };
+  if (body.length > COMMENT_MAX)
+    return { ok: false as const, message: `댓글은 ${COMMENT_MAX}자까지 쓸 수 있습니다.` };
+  if (hasPhoneNumber(body))
+    return { ok: false as const, message: "댓글에 전화번호를 남길 수 없습니다." };
+  return { ok: true as const, value: body };
+}
+
 /**
  * 한 사람이 몰아 쓰는 것을 막는다.
  * ponytail: 프로세스 메모리에만 남는다. 서버를 여러 대로 늘리면 공유 저장소로 옮겨야 한다.
  */
-export function rateLimiter() {
+export function rateLimiter(
+  { burstMs = BURST_MS, dailyLimit = DAILY_LIMIT } = {},
+) {
   const log = new Map<string, number[]>();
   return {
     check(key: string, now = Date.now()) {
       const recent = (log.get(key) ?? []).filter((t) => now - t < 86400000);
       const last = recent.at(-1);
-      if (last !== undefined && now - last < BURST_MS)
+      if (last !== undefined && now - last < burstMs)
         return {
           ok: false as const,
-          message: `${Math.ceil((BURST_MS - (now - last)) / 1000)}초 뒤에 다시 올려주세요.`,
+          message: `${Math.ceil((burstMs - (now - last)) / 1000)}초 뒤에 다시 올려주세요.`,
         };
-      if (recent.length >= DAILY_LIMIT)
+      if (recent.length >= dailyLimit)
         return {
           ok: false as const,
           message: "하루에 올릴 수 있는 글 수를 넘었습니다.",

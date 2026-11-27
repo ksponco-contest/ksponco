@@ -1963,7 +1963,7 @@
 .communityHead {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 12px;
 }
 .communityHead small {
@@ -1985,6 +1985,14 @@
   height: 36px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.64);
+}
+.communityHead .communityLogin {
+  width: auto;
+  margin-left: auto;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
 }
 .communityBar {
   display: flex;
@@ -2266,6 +2274,170 @@
   resize: vertical;
   line-height: 1.5;
 }
+
+/* 공유 가능한 게시글 상세 페이지 */
+.communityPage {
+  min-height: 100dvh;
+  display: grid;
+  place-items: start center;
+  padding: 42px 16px;
+  color: #1b1b1b;
+  background:
+    radial-gradient(circle at 20% 10%, #dfead5 0, transparent 35%),
+    radial-gradient(circle at 85% 70%, #d4e5df 0, transparent 38%),
+    #eef0e8;
+}
+.communityArticle {
+  width: min(760px, 100%);
+  display: grid;
+  gap: 20px;
+  padding: 26px;
+  border-radius: 26px;
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 24px 70px rgba(27, 27, 27, 0.18);
+}
+.communityPageNav,
+.communityArticleHead > :first-child,
+.communityArticle .dlrow dt,
+.communityComments header,
+.communityComments li > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.communityPageNav {
+  justify-content: space-between;
+}
+.communityPageNav button,
+.communityKakao {
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: 11px;
+  font-weight: 650;
+  background: #1b1b1b0d;
+}
+.communityArticleHead {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 7px 10px;
+  align-items: center;
+}
+.communityArticleHead > b {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #1b1b1b14;
+  font-size: 12px;
+}
+.communityArticleHead > small {
+  opacity: 0.6;
+}
+.communityArticleHead h1,
+.communityArticleHead p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.communityArticleHead h1 {
+  font-size: clamp(24px, 4vw, 34px);
+  line-height: 1.25;
+  letter-spacing: -0.8px;
+}
+.communityArticleHead p {
+  font-size: 13px;
+  opacity: 0.62;
+}
+.communityArticle dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.communityArticle .dlrow {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid #1b1b1b12;
+}
+.communityArticle .dlrow dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.communityManagePassword {
+  display: grid;
+  gap: 6px;
+  max-width: 280px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.communityManagePassword input,
+.communityComments :is(textarea) {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid #1b1b1b24;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+}
+.communityComments {
+  display: grid;
+  gap: 14px;
+  padding-top: 20px;
+  border-top: 1px solid #1b1b1b1a;
+}
+.communityComments h2 {
+  margin: 0;
+  font-size: 19px;
+}
+.communityComments h2 small {
+  opacity: 0.5;
+}
+.communityComments ol {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.communityComments li {
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+  border-radius: 13px;
+  background: #1b1b1b08;
+}
+.communityComments header time {
+  margin-left: auto;
+  font-size: 11px;
+  opacity: 0.55;
+}
+.communityComments li p {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+.communityComments li > div button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  opacity: 0.65;
+}
+.communityComments form {
+  display: grid;
+  gap: 7px;
+}
+.communityComments form button {
+  justify-self: end;
+  min-height: 38px;
+  padding: 0 15px;
+  border-radius: 10px;
+  color: #fff;
+  background: #1b1b1b;
+  font-weight: 650;
+}
+.communityKakao {
+  justify-self: start;
+  background: #fee500;
+}
 @media (prefers-reduced-motion: no-preference) {
   .communityStage:not([hidden]) .communityModal {
     animation: detail-in 340ms cubic-bezier(0.2, 0.85, 0.25, 1.05);
@@ -2312,5 +2484,18 @@
   .communityChips button {
     flex: 0 0 auto;
     padding: 0 9px;
+  }
+  .communityHead .communityLogin {
+    padding: 0 8px;
+    font-size: 10px;
+  }
+  .communityPage {
+    padding: 0;
+    place-items: stretch;
+  }
+  .communityArticle {
+    min-height: 100dvh;
+    padding: 18px 15px calc(24px + env(safe-area-inset-bottom));
+    border-radius: 0;
   }
 }

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { community } from "../../src/server/community/handle.ts";
 import { hashAuthor, openCommunity } from "../../src/server/community/db.ts";
 import { rateLimiter } from "../../src/lib/community/post.ts";
+import { passwordAttempts } from "../../src/lib/community/password.ts";
 
 const known = {
   facilityIds: ["venue_kspodome", "plaza_평화의광장"],
@@ -15,6 +16,7 @@ const URL_BASE = "http://localhost/api/park/community";
 function server() {
   const db = openCommunity(":memory:");
   const limit = rateLimiter();
+  const passwordLimit = passwordAttempts();
   let clock = NOW;
   const call = (method, query = "", { body, author, actor, at } = {}) => {
     if (at) clock = at;
@@ -24,7 +26,7 @@ function server() {
         headers: author ? { "x-park-author": author } : {},
         body: body === undefined ? undefined : JSON.stringify(body),
       }),
-      { db, known, limit, actor, now: () => clock },
+      { db, known, limit, passwordLimit, actor, now: () => clock },
     );
   };
   return { db, call };
@@ -211,6 +213,32 @@ test("비로그인 글은 게시글 비밀번호로만 수정할 수 있다", as
   assert.equal(list.items[0].title, "공연 태그를 더한 꿀팁");
 });
 
+test("게시글 비밀번호를 5번 틀리면 15분 동안 대입을 막는다", async (t) => {
+  const { db, call } = server();
+  t.after(() => db.close());
+  const { post } = await (await call("POST", "", { body: tip, author: "attacker" })).json();
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const denied = await call("DELETE", "?id=" + post.id, {
+      author: "attacker",
+      body: { password: "wrong1" },
+    });
+    assert.equal(denied.status, 403);
+  }
+  const blocked = await call("DELETE", "?id=" + post.id, {
+    author: "attacker",
+    body: { password: tip.password },
+  });
+  assert.equal(blocked.status, 429);
+  assert.match((await blocked.json()).message, /15분/);
+
+  const recovered = await call("DELETE", "?id=" + post.id, {
+    author: "attacker",
+    body: { password: tip.password },
+    at: new Date(NOW.getTime() + 15 * 60 * 1000),
+  });
+  assert.equal(recovered.status, 204);
+});
+
 test("잘못된 수정은 기존 글을 바꾸지 않는다", async (t) => {
   const { db, call } = server();
   t.after(() => db.close());
@@ -239,7 +267,7 @@ test("수정할 글이나 소유권 증명이 없으면 거부한다", async (t)
         body: { ...tip, password: undefined, passwordConfirm: undefined },
       })
     ).status,
-    403,
+    404,
   );
 });
 
