@@ -7,7 +7,7 @@ import { usePark } from "@/stores/parkStore";
 import { useVisit } from "@/features/visit/client";
 import { seoulDate } from "@/features/visit/types";
 import { getElevation } from "@/lib/geo/elevation";
-import { poiIcon } from "@/lib/park/icons";
+import { poiIcon, subwayLineColors } from "@/lib/park/icons";
 import { LONE_TREE } from "./LoneTree";
 import Image from "next/image";
 
@@ -53,6 +53,10 @@ export function Camera({ park }: { park: ParkData }) {
     orbit = usePark((s) => s.orbit);
   const size = useThree((s) => s.size);
   const initial = useRef(true);
+  const stations = useMemo(
+    () => park.pois.filter((p) => p.subwayLines && !p.stationId).map((p) => p.position),
+    [park.pois],
+  );
   const MapControls = useMemo(() => {
     const outline = park.boundary;
     return class extends CameraControlsImpl {
@@ -66,7 +70,9 @@ export function Camera({ park }: { park: ParkData }) {
         tx: number, ty: number, tz: number,
         transition = false,
       ) {
-        const [targetX, targetZ] = limitMapTarget(tx, tz, outline);
+        const [targetX, targetZ] = stations.some(([x, z]) => x === tx && z === tz)
+          ? [tx, tz]
+          : limitMapTarget(tx, tz, outline);
         // Programmatic camera moves also have to respect the zoom limits.
         const offset = new Vector3(x - tx, y - ty, z - tz)
           .clampLength(this.minDistance, this.maxDistance);
@@ -76,13 +82,15 @@ export function Camera({ park }: { park: ParkData }) {
         );
       }
     };
-  }, [park.boundary]);
+  }, [park.boundary, stations]);
   useEffect(() => {
     const c = ref.current;
     if (!c || !size.width || !size.height) return;
-    const { minX, maxX, minZ, maxZ } = park.bounds;
-    const x = (minX + maxX) / 2,
-      z = (minZ + maxZ) / 2;
+    const overview = [...park.boundary, ...stations];
+    const xs = overview.map(([x]) => x);
+    const zs = overview.map(([, z]) => z);
+    const x = (Math.min(...xs) + Math.max(...xs)) / 2,
+      z = (Math.min(...zs) + Math.max(...zs)) / 2;
     const aspect = size.width / size.height;
     const direction = (
       aspect < 0.9
@@ -92,20 +100,15 @@ export function Camera({ park }: { park: ParkData }) {
     const right = new Vector3(direction.z, 0, -direction.x).normalize();
     const up = new Vector3().crossVectors(direction, right);
     const tan = Math.tan((24 * Math.PI) / 180);
-    // Fit the actual outline, including relief, to both viewport dimensions.
-    const distance =
-      Math.max(
-        ...[...park.boundary, ...park.pois.filter(p => p.subwayLines && !p.stationId).map(p => p.position)].map(([bx, bz]) => {
-          const v = new Vector3(bx - x, getElevation(bx, bz), bz - z);
-          return (
-            v.dot(direction) +
-            Math.max(
-              Math.abs(v.dot(right)) / (tan * aspect),
-              Math.abs(v.dot(up)) / tan,
-            )
-          );
-        }),
-      ) * 1.06;
+    // Leave room for station labels and screen controls around the map.
+    const fitWidth = Math.min(0.87, Math.max(0.5, 1 - 100 / size.width));
+    const distance = Math.max(...overview.map(([bx, bz]) => {
+      const v = new Vector3(bx - x, getElevation(bx, bz), bz - z);
+      return v.dot(direction) + Math.max(
+        Math.abs(v.dot(right)) / (tan * aspect * fitWidth),
+        Math.abs(v.dot(up)) / (tan * 0.8),
+      );
+    }));
     c.maxDistance = distance;
     c.mouseButtons.right = CameraControlsImpl.ACTION.SCREEN_PAN;
     c.touches.three = 0;
@@ -150,7 +153,7 @@ export function Camera({ park }: { park: ParkData }) {
     }
     else c.dolly(c.distance * (command.kind === "in" ? 0.3 : -0.42), true);
     initial.current = false;
-  }, [command, park, size]);
+  }, [command, park, size, stations]);
   useFrame((_, dt) => {
     if (orbit) ref.current?.rotate(dt * 0.2, 0, false);
   });
@@ -207,7 +210,7 @@ export function Labels({ park }: { park: ParkData }) {
           });
     return result;
   }, [layers, data, park]);
-  const [labels, setLabels] = useState<Poi[]>([]);
+  const [labels, setLabels] = useState<{ poi: Poi; offsetY: number }[]>([]);
   const last = useRef(""),
     elapsed = useRef(0);
   const heights = new Map(
@@ -221,14 +224,14 @@ export function Labels({ park }: { park: ParkData }) {
     if (elapsed.current < 0.14) return;
     elapsed.current = 0;
     const boxes: { x: number; y: number; w: number }[] = [];
-    const list: Poi[] = [];
+    const list: typeof labels = [];
     const order = [...park.pois].sort(
       (a, b) =>
         Number(b.id === selected) - Number(a.id === selected) ||
         Number(b.id === hovered) - Number(a.id === hovered) ||
         Number(marks.has(b.id)) - Number(marks.has(a.id)) ||
-        Number(b.id === "venue_kspodome") - Number(a.id === "venue_kspodome") ||
         Number(Boolean(b.subwayLines && !b.stationId)) - Number(Boolean(a.subwayLines && !a.stationId)) ||
+        Number(b.id === "venue_kspodome") - Number(a.id === "venue_kspodome") ||
         Number(b.kind === "venue") - Number(a.kind === "venue"),
     );
     for (const p of order) {
@@ -250,21 +253,24 @@ export function Labels({ park }: { park: ParkData }) {
       ).project(camera);
       if (Math.abs(v.x) > 0.98 || Math.abs(v.y) > 0.95 || Math.abs(v.z) > 1)
         continue;
+      const compactStation = p.subwayLines && !p.stationId && size.width < 600;
       const x = (v.x * size.width) / 2,
-        y = (v.y * size.height) / 2,
+        y = (-v.y * size.height) / 2,
         w =
-          18 + (p.subwayLines?.length ?? 0) * 9 +
+          (compactStation ? 6 : 18) + (p.subwayLines?.length ?? 0) * 9 +
           (poiIcon(p) && !marks.has(p.id) ? 20 : 0) +
           Math.min(19, (marks.get(p.id)?.title ?? p.name.ko).length) * 5.5;
-      if (
-        boxes.some((b) => Math.abs(b.x - x) < w + b.w && Math.abs(b.y - y) < 32)
-      )
-        continue;
-      boxes.push({ x, y, w });
-      list.push(p);
-      if (list.length >= (camera.position.y > 650 ? 8 : 14)) break;
+      const offsets = compactStation ? [0, 32, -32] : [0];
+      const offsetY = offsets.find((offset) =>
+        Math.abs(y + offset) < size.height / 2 - 16 &&
+        !boxes.some((b) => Math.abs(b.x - x) < w + b.w && Math.abs(b.y - y - offset) < 32),
+      );
+      if (offsetY === undefined) continue;
+      boxes.push({ x, y: y + offsetY, w });
+      list.push({ poi: p, offsetY });
+      if (list.length >= (camera.position.y > 650 ? 11 : 14)) break;
     }
-    const key = list.map((p) => p.id).join("|");
+    const key = list.map(({ poi, offsetY }) => `${poi.id}:${offsetY}`).join("|");
     if (key !== last.current) {
       last.current = key;
       setLabels(list);
@@ -288,7 +294,7 @@ export function Labels({ park }: { park: ParkData }) {
           <meshBasicMaterial color="#b15e2f" />
         </mesh>
       )}
-      {labels.map((p) => (
+      {labels.map(({ poi: p, offsetY }) => (
         <Html
           key={p.id}
           center
@@ -305,6 +311,7 @@ export function Labels({ park }: { park: ParkData }) {
               (marks.has(p.id) ? "overlayLabel " : "") +
               (p.kind === "venue" ? "venue" : "")
             }
+            style={offsetY ? { translate: `0 ${offsetY}px` } : undefined}
             onPointerDown={(e) => e.stopPropagation()}
             onPointerUp={(e) => e.stopPropagation()}
             onClick={(e) => {
@@ -314,7 +321,16 @@ export function Labels({ park }: { park: ParkData }) {
                 .select(p.id, p.position, marks.get(p.id)?.event);
             }}
           >
-            {p.subwayLines?.map(line => <span key={line} className={`lineBadge line${line}`} aria-label={`${line}호선`}>{line}</span>)}
+            {p.subwayLines?.map((line) => (
+              <span
+                key={line}
+                className={`lineBadge line${line}`}
+                style={{ backgroundColor: subwayLineColors[line] }}
+                aria-label={`${line}호선`}
+              >
+                {line}
+              </span>
+            ))}
             {poiIcon(p) && !marks.has(p.id) && (
               <Image src={poiIcon(p)!} width={16} height={16} alt="" />
             )}

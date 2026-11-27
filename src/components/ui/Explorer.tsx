@@ -30,6 +30,7 @@ import {
 } from "@/features/visit/Panel";
 import { subscribeFeeds, useVisit } from "@/features/visit/client";
 import { buildingPoi } from "@/lib/geo/facility";
+import { nearbySubwayStations } from "@/lib/geo/subway-stations";
 import { usePark } from "@/stores/parkStore";
 import { InteriorBar } from "./InteriorControls";
 import { ParkStatus } from "./ParkStatus";
@@ -393,7 +394,10 @@ export default function Explorer() {
         if (controller.signal.aborted) return;
         if (new URLSearchParams(location.search).get("view") === "walk")
           usePark.getState().changeView("walk");
-        setState({ park, data });
+        setState({
+          park: { ...park, pois: [...park.pois, ...nearbySubwayStations(park.origin)] },
+          data,
+        });
       })
       .catch(() => {
         if (!controller.signal.aborted) setError(true);
