@@ -9,6 +9,7 @@ import { seoulDate } from "@/features/visit/types";
 import { getElevation } from "@/lib/geo/elevation";
 import { poiIcon, subwayLineColors } from "@/lib/park/icons";
 import { LONE_TREE } from "./LoneTree";
+import { places } from "@/lib/park/places";
 import Image from "next/image";
 
 // Keep the subway exits just outside the park reachable from the map.
@@ -45,6 +46,26 @@ function limitMapTarget(x: number, z: number, ring: Vec2[]): Vec2 {
   if (distance <= OUTLINE_MARGIN) return [x, z];
   const scale = OUTLINE_MARGIN / distance;
   return [edgeX + (x - edgeX) * scale, edgeZ + (z - edgeZ) * scale];
+}
+
+/** 장소 카드가 뜨는 focus 카메라의 대상까지 거리(setLookAt 오프셋 130, 235, 240의 길이). */
+const FOCUS_DISTANCE = Math.hypot(130, 235, 240);
+const FOV = 48;
+/**
+ * 장소 카드가 화면 왼쪽을 차지하므로 대상 장소를 화면 중앙에서 오른쪽으로 200px 밀어 보인다.
+ * 초점 오프셋은 카메라 자체를 옮기므로, 이후 회전도 이 화면 위치를 축으로 돌아 장소가 제자리에 있다.
+ */
+const CARD_SHIFT = 200;
+function cardOffset(width: number, height: number): [number, number] {
+  if (!places[usePark.getState().selectedId ?? ""]) return [0, 0];
+  const perPixel =
+    (2 * FOCUS_DISTANCE * Math.tan((FOV * Math.PI) / 360)) / height;
+  if (width < 768) {
+    // 하단 시트(높이 58dvh) 위쪽에 남는 지도 영역 가운데로 올린다.
+    const visibleCenter = (120 + height * 0.42 - 78) / 2;
+    return [0, (height / 2 - visibleCenter) * perPixel];
+  }
+  return [-CARD_SHIFT * perPixel, 0];
 }
 
 export function Camera({ park }: { park: ParkData }) {
@@ -110,6 +131,7 @@ export function Camera({ park }: { park: ParkData }) {
       );
     }));
     c.maxDistance = distance;
+    if (command.kind !== "focus") c.setFocalOffset(0, 0, 0, true);
     c.mouseButtons.right = CameraControlsImpl.ACTION.SCREEN_PAN;
     c.touches.three = 0;
     c.touches.two = CameraControlsImpl.ACTION.TOUCH_DOLLY;
@@ -147,6 +169,7 @@ export function Camera({ park }: { park: ParkData }) {
       const [a, b] = station ? station.position : nearestParkPoint(command.position, park.boundary);
       const y = getElevation(a, b);
       c.setLookAt(a + 130, y + 235, b + 240, a, y, b, true);
+      c.setFocalOffset(...cardOffset(size.width, size.height), 0, true);
     } else if (command.kind === "north") {
       c.dollyTo(c.distance, true);
       c.rotateTo(0, c.polarAngle, true);
@@ -154,6 +177,11 @@ export function Camera({ park }: { park: ParkData }) {
     else c.dolly(c.distance * (command.kind === "in" ? 0.3 : -0.42), true);
     initial.current = false;
   }, [command, park, size, stations]);
+  // 장소 카드를 닫으면 카드 자리만큼 밀어 두었던 화면을 되돌린다.
+  const carded = usePark((s) => Boolean(s.selectedId && places[s.selectedId]));
+  useEffect(() => {
+    if (!carded) ref.current?.setFocalOffset(0, 0, 0, true);
+  }, [carded]);
   useFrame((_, dt) => {
     if (orbit) ref.current?.rotate(dt * 0.2, 0, false);
   });
