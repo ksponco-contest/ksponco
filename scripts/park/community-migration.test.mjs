@@ -40,8 +40,10 @@ test("현재 운영 스키마를 마이그레이션해도 기존 글과 authorKe
   );
   assert.equal(
     migrated.prepare("SELECT COUNT(*) AS count FROM community_migration").get().count,
-    3,
+    4,
   );
+  const commentColumns = migrated.prepare("PRAGMA table_info(comment)").all().map((c) => c.name);
+  assert.ok(commentColumns.includes("passwordHash"));
 });
 
 test("커뮤니티 마이그레이션은 반복 실행해도 한 번만 적용된다", (t) => {
@@ -54,7 +56,7 @@ test("커뮤니티 마이그레이션은 반복 실행해도 한 번만 적용�
   t.after(() => db.close());
   assert.equal(
     db.prepare("SELECT COUNT(*) AS count FROM community_migration").get().count,
-    3,
+    4,
   );
   assert.equal(
     db.prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE type='table' AND name='comment'").get().count,
@@ -62,6 +64,6 @@ test("커뮤니티 마이그레이션은 반복 실행해도 한 번만 적용�
   );
   assert.equal(
     db.prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE type='table' AND name IN ('community_user', 'community_session')").get().count,
-    2,
+    0,
   );
 });
