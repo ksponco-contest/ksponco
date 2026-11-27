@@ -181,21 +181,27 @@ export function withoutBacktracks<T>(
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
+/** Minutes a show runs, from the feed's free-text duration ("총 130분", "약 120분 (인터미션 20분)"). */
+export function runMinutes(event: { duration?: string }): number | null {
+  const runs = Number(event.duration?.match(/(\d+)\s*분/)?.[1]);
+  return Number.isFinite(runs) && runs > 0 ? runs : null;
+}
+
+/** What the planner assumes when the feed gives a start but no duration. */
+export const ASSUMED_RUN = 120;
+
 /**
  * The feed writes every showtime of a run into one free-text line, in whatever
- * shape the promoter sent — "11월 8일(일) 16시", "토 오후 5시", "6PM". Reading it
- * saves the visitor some arithmetic, but a wrong end time becomes a wrong
- * departure time and a missed last train, so this only answers when the date
- * pins exactly one showtime. Anything else returns null and the field is left
- * for the visitor to fill in.
+ * shape the promoter sent — "11월 8일(일) 16시", "토 오후 5시", "수목금 19시 30분",
+ * "6PM". This reads the start times that line gives for one date, earliest
+ * first. A date the line does not mention returns none rather than a guess.
  */
-export function showEndsAt(
-  event: { time?: string; duration?: string },
-  date: string,
-): string | null {
-  const runs = Number(event.duration?.match(/(\d+)\s*분/)?.[1]);
-  const text = event.time;
-  if (!text || !Number.isFinite(runs) || runs <= 0) return null;
+export function showtimesOn(event: { time?: string }, date: string): number[] {
+  const raw = event.time;
+  if (!raw) return [];
+  // "토요일" → "토  " keeps every index where it was while leaving one
+  // weekday character to match, so "일요일" is not also read as a Sunday.
+  const text = raw.replace(/([월화수목금토일])요일/g, "$1  ");
   const [, month, dayOfMonth] = date.split("-").map(Number);
   const weekday = WEEKDAYS[new Date(date + "T00:00:00Z").getUTCDay()];
 
@@ -216,35 +222,81 @@ export function showEndsAt(
     if (hour > 23 || minute > 59) return [];
     if ((half === "오후" || /pm/i.test(meridiem ?? "")) && hour < 12) hour += 12;
     if ((half === "오전" || /am/i.test(meridiem ?? "")) && hour === 12) hour = 0;
+    // Only a single-digit Korean hour such as "6시" gets the evening default.
+    if (!half && !meridiem && !colon && rawHour.length === 1 && hour >= 1 && hour <= 9)
+      hour += 12;
     return [{ at: match.index, minutes: hour * 60 + minute }];
   });
-  if (!clocks.length) return null;
+  if (!clocks.length) return [];
 
-  // An explicit month and day wins over a bare weekday, which can repeat across
-  // a multi-week run. A clock belongs to the last marker before it, and only if
-  // no other marker of the same kind sits in between.
   const marks = (pattern: RegExp) => [...text.matchAll(pattern)].map((m) => m.index);
-  const dated = marks(new RegExp(`${month}\\s*[월.]\\s*${dayOfMonth}(?!\\d)`, "g"));
-  const every = dated.length
-    ? marks(/\d{1,2}\s*[월.]\s*\d{1,2}(?!\d)/g)
-    : marks(new RegExp(`[${WEEKDAYS.join("")}](?!요일)`, "g"));
-  const owners = dated.length ? dated : marks(new RegExp(`${weekday}(?!요일)`, "g"));
-  if (!owners.length) return null;
-  const starts = [
-    ...new Set(
-      clocks
-        .filter((clock) => {
-          const owner = owners.filter((index) => index < clock.at).at(-1);
-          return (
-            owner !== undefined &&
-            !every.some((index) => index > owner && index < clock.at)
-          );
-        })
-        .map((clock) => clock.minutes),
-    ),
-  ];
-  // Two showtimes on the same day, or none at all, is not something to guess.
-  return starts.length === 1 ? clockOf(starts[0] + runs) : null;
+  // A weekday right after a digit is the 일 of "14일" or the 월 of "11월".
+  const groups = [...text.matchAll(/(?<!\d)[월화수목금토일]+/g)];
+  const between = (from: number, to: number) =>
+    groups.filter((g) => g.index > from && g.index < to).length;
+  // A clock belongs to the last marker before it, and only if no other marker
+  // of the same kind sits in between. A date may carry its own weekday
+  // ("11월 7일(토) 18:00"), but a second one means the clock answers to a
+  // weekday list after a date range ("11월 14일(토) ~ 11월 15(일) 토 오후 6시").
+  const owned = (owners: number[], every: number[], weekdays = Infinity) =>
+    clocks
+      .filter((clock) => {
+        const owner = owners.filter((index) => index < clock.at).at(-1);
+        return (
+          owner !== undefined &&
+          !every.some((index) => index > owner && index < clock.at) &&
+          between(owner, clock.at) <= weekdays
+        );
+      })
+      .map((clock) => clock.minutes);
+
+  // An explicit month and day wins over a weekday, which can repeat across a
+  // multi-week run.
+  const byDate = owned(
+    marks(new RegExp(`${month}\\s*[월.]\\s*${dayOfMonth}(?!\\d)`, "g")),
+    marks(/\d{1,2}\s*[월.]\s*\d{1,2}(?!\d)/g),
+    1,
+  );
+  // Otherwise a run of weekdays ("수목금") shares the clocks that follow it.
+  const byWeekday = owned(
+    groups.filter((g) => g[0].includes(weekday)).map((g) => g.index),
+    groups.map((g) => g.index),
+  );
+  const starts = byDate.length ? byDate : byWeekday;
+  return [...new Set(starts)].sort((a, b) => a - b);
+}
+
+/**
+ * The end time for one date, only when the feed pins exactly one showtime and
+ * gives a duration. A wrong end time becomes a wrong departure time and a
+ * missed last train, so anything less returns null.
+ */
+export function showEndsAt(
+  event: { time?: string; duration?: string },
+  date: string,
+): string | null {
+  const runs = runMinutes(event);
+  const starts = showtimesOn(event, date);
+  return runs && starts.length === 1 ? clockOf(starts[0] + runs) : null;
+}
+
+/** Every date of a run the feed names a showtime for, with its start times. */
+export function showDates(event: {
+  time?: string;
+  start?: string;
+  end?: string;
+}): { date: string; starts: number[] }[] {
+  if (!event.start || !event.end) return [];
+  const out: { date: string; starts: number[] }[] = [];
+  const day = new Date(event.start + "T00:00:00Z");
+  const last = new Date(event.end + "T00:00:00Z");
+  for (let i = 0; i < 120 && day <= last; i++) {
+    const date = day.toISOString().slice(0, 10);
+    const starts = showtimesOn(event, date);
+    if (starts.length) out.push({ date, starts });
+    day.setUTCDate(day.getUTCDate() + 1);
+  }
+  return out;
 }
 
 export const walkMinutes = (route: EgressRoute) =>
