@@ -13,6 +13,9 @@ import {
   KOREAN_PUBLIC_HOLIDAYS,
   TERMINAL_BUFFER,
   showEndsAt,
+  showtimesOn,
+  showDates,
+  runMinutes,
   withoutBacktracks,
 } from "../../src/lib/park/egress.ts";
 
@@ -230,6 +233,56 @@ test("the end time is derived only when the feed pins this date's showtime", () 
   assert.equal(ends("토 오후 6시 / 일 오후 5시", "120분", "2026-11-27"), null);
   assert.equal(ends("토 15시, 19시 / 일 14시", "120분", "2026-11-28"), null);
   assert.equal(ends("", "120분", "2026-11-28"), null);
+});
+
+test("start times are read from every shape the feed writes them in", () => {
+  const on = (time, date) => showtimesOn({ time }, date).map(clockOf);
+  // A run of weekdays shares the clock after it; two clocks on one day are both kept.
+  const magic = "수목금 19시 30분 / 토 15시, 19시 / 일 14시 (일자별 공연 시간 변동 있으며)";
+  assert.deepEqual(on(magic, "2026-12-02"), ["19:30"]);
+  assert.deepEqual(on(magic, "2026-11-28"), ["15:00", "19:00"]);
+  assert.deepEqual(on(magic, "2026-11-29"), ["14:00"]);
+  assert.deepEqual(on(magic, "2026-12-01"), []);
+  // A date range followed by weekday clocks answers by weekday, not by date.
+  const range = "2026년 11월 14일(토) ~ 11월 15(일)   토 오후 6시 / 일 오후 4시";
+  assert.deepEqual(on(range, "2026-11-14"), ["18:00"]);
+  assert.deepEqual(on(range, "2026-11-15"), ["16:00"]);
+  // "6시" with no 오후 is still an evening show, and "토요일" is not a Sunday.
+  assert.deepEqual(on("2026년 12월 12일(토) 6시 / 2026년 12월 13() 5시", "2026-12-13"), ["17:00"]);
+  assert.deepEqual(on("2026년 10월 25일 일요일 오후 5시", "2026-10-25"), ["17:00"]);
+  // A mistyped month falls back to the weekday that follows it.
+  assert.deepEqual(
+    on("11월 13일 금 7PM(KST) 11월 14일 토 6PM(KST) 1월 15일 일 5PM(KST)", "2026-11-15"),
+    ["17:00"],
+  );
+  assert.deepEqual(
+    on("2026년 12월 31일(목) 9:00:00PM(KST) 2027년 1월 1일(금) 07:00:00PM(KST)", "2027-01-01"),
+    ["19:00"],
+  );
+});
+
+test("the evening assumption preserves 24-hour morning showtimes", () => {
+  const date = "2026-11-28";
+  const on = (time) => showtimesOn({ time: `11월 28일 ${time}` }, date).map(clockOf);
+
+  assert.deepEqual(on("09:00"), ["09:00"]);
+  assert.deepEqual(on("9:00"), ["09:00"]);
+  assert.deepEqual(on("09시"), ["09:00"]);
+  assert.deepEqual(on("09시 30분"), ["09:30"]);
+  assert.deepEqual(on("오후 09시"), ["21:00"]);
+  assert.deepEqual(on("6시"), ["18:00"]);
+  assert.equal(showEndsAt({ time: "11월 28일 09:00", duration: "120분" }, date), "11:00");
+});
+
+test("a run lists only the dates it names a showtime for", () => {
+  const dates = showDates({
+    time: "수목금 19시 30분 / 토 15시, 19시 / 일 14시",
+    start: "2026-11-28",
+    end: "2026-12-02",
+  }).map((d) => d.date + " " + d.starts.map(clockOf).join(","));
+  assert.deepEqual(dates, ["2026-11-28 15:00,19:00", "2026-11-29 14:00", "2026-12-02 19:30"]);
+  assert.equal(runMinutes({ duration: "약 120분 (인터미션 20분)" }), 120);
+  assert.equal(runMinutes({ duration: "" }), null);
 });
 
 test("a ride that doubles back through a station we could have walked to is dropped", () => {

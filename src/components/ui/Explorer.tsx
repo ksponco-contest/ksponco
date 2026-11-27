@@ -16,6 +16,9 @@ import {
   AudioLines,
 } from "lucide-react";
 import { MapLayers } from "./MapLayers";
+import { RunningPerson } from "./RunningPerson";
+import { EgressPlanner } from "@/features/visit/Egress";
+import { seoulDate } from "@/features/visit/types";
 import { WalkPanel } from "./WalkPanel";
 import type { PickDeparture } from "../scene/WalkPickSurface";
 import { Input } from "./Input";
@@ -27,6 +30,7 @@ import {
 } from "@/features/visit/Panel";
 import { subscribeFeeds, useVisit } from "@/features/visit/client";
 import { buildingPoi } from "@/lib/geo/facility";
+import { nearbySubwayStations } from "@/lib/geo/subway-stations";
 import { usePark } from "@/stores/parkStore";
 import { InteriorBar } from "./InteriorControls";
 import { ParkStatus } from "./ParkStatus";
@@ -37,14 +41,6 @@ const Scene = memo(
     loading: () => <p className="status">지도 준비 중…</p>,
   }),
 );
-function RunningPerson({ size = 24 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      {/* Pictogrammers Material Design Icons: exit-run (Apache-2.0). */}
-      <path d="M13.34,8.17C12.41,8.17 11.65,7.4 11.65,6.47A1.69,1.69 0 0,1 13.34,4.78C14.28,4.78 15.04,5.54 15.04,6.47C15.04,7.4 14.28,8.17 13.34,8.17M10.3,19.93L4.37,18.75L4.71,17.05L8.86,17.9L10.21,11.04L8.69,11.64V14.5H7V10.54L11.4,8.67L12.07,8.59C12.67,8.59 13.17,8.93 13.5,9.44L14.36,10.79C15.04,12 16.39,12.82 18,12.82V14.5C16.14,14.5 14.44,13.67 13.34,12.4L12.84,14.94L14.61,16.63V23H12.92V17.9L11.14,16.21L10.3,19.93M21,23H19V3H6V16.11L4,15.69V1H21V23M6,23H4V19.78L6,20.2V23Z" />
-    </svg>
-  );
-}
 
 function Controls({ home }: { home: () => void }) {
   return (
@@ -106,6 +102,13 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
   const parking = feeds["parking-summary"];
   const count =
     parking?.state === "live" ? parking.items[0]?.reportedCount : undefined;
+  const crowd = feeds.crowd;
+  const population = crowd?.state === "live" ? crowd.items[0] : undefined;
+  const { populationMin, populationMax } = population ?? {};
+  const populationRange =
+    populationMin !== undefined && populationMax !== undefined
+      ? `${populationMin.toLocaleString("ko-KR")}~${populationMax.toLocaleString("ko-KR")}명`
+      : null;
   const search = useRef<HTMLInputElement>(null);
   const pickDeparture = useRef<PickDeparture | null>(null);
   const walkButton = useRef<HTMLButtonElement>(null);
@@ -241,16 +244,23 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
             </>
           )}
           {mode === "혼잡도" && !detail && (
-            <div className="legend surface">
-              <strong>구역 혼잡도</strong>
-              <span>
-                {feeds.crowd?.items.length
-                  ? "지도 라벨 · 구역별 관측 또는 예측"
-                  : feeds.crowd
-                    ? "현재 구역별 관측값 미제공"
-                    : "관측 정보 조회 중…"}
-              </span>
-            </div>
+            <>
+              <section
+                className="modeSummary surface"
+                aria-label="올림픽공원 실시간 인파"
+              >
+                <strong>올림픽공원 인파 혼잡도</strong>
+                <b>
+                  {populationRange
+                    ? population?.value
+                    : crowd ? "현재 정보 미제공" : "조회 중…"}
+                </b>
+                {populationRange && <small>추정 인구 {populationRange}</small>}
+              </section>
+              <div className="feedCredit">
+                <Metadata name="crowd" feed={crowd} timeLabel="조회" />
+              </div>
+            </>
           )}
           {shownEvent && !interior ? (
             <EventDetail
@@ -277,10 +287,20 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
               {panel("", true)}
             </section>
           )}
-          {mode === "막차런" && !detail && !query && (
-            <section className="inspector contextScroll surface">
-              {panel()}
-            </section>
+          {mode === "막차런" && (
+            <EgressPlanner
+              hidden={detail || Boolean(query)}
+              venues={pois.filter((q) => q.kind === "venue")}
+              places={pois}
+              upcoming={(feeds.events?.items ?? []).filter(
+                (e) => e.end! >= seoulDate(),
+              )}
+              choose={(e) => {
+                const q = pois.find((p) => p.id === e.facilityId);
+                usePark.getState().select(q?.id ?? null, q?.position, e.id);
+              }}
+              close={() => changeMode("탐색")}
+            />
           )}
           <button
             ref={walkButton}
@@ -374,7 +394,10 @@ export default function Explorer() {
         if (controller.signal.aborted) return;
         if (new URLSearchParams(location.search).get("view") === "walk")
           usePark.getState().changeView("walk");
-        setState({ park, data });
+        setState({
+          park: { ...park, pois: [...park.pois, ...nearbySubwayStations(park.origin)] },
+          data,
+        });
       })
       .catch(() => {
         if (!controller.signal.aborted) setError(true);

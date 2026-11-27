@@ -31,6 +31,8 @@ export interface Entry {
   available?: number;
   capacity?: number;
   reportedCount?: number;
+  populationMin?: number;
+  populationMax?: number;
   value?: string;
   observedAt?: string;
   method?: "measured" | "estimated";

@@ -1,6 +1,7 @@
 import { operations, savedHours } from "./operations";
 import { events, savedEvents } from "./events";
 import { conditions } from "./conditions";
+import { parkCrowd } from "./crowd";
 import { parkingSummary } from "./parking-summary";
 import { weather } from "./weather";
 import { isParkingFeed, type Feed, type FeedName } from "@/features/visit/types";
@@ -12,6 +13,7 @@ export async function readFeed(key: FeedName): Promise<Feed> {
   const flight = pending.get(key);
   if (flight) return flight;
   const load = async () => {
+    const defaultCrowd = key === "crowd" && !process.env.PARK_CROWD_URL;
     let data: Feed;
     try {
       data =
@@ -21,11 +23,13 @@ export async function readFeed(key: FeedName): Promise<Feed> {
             ? await operations()
             : key === "parking-summary"
               ? await parkingSummary()
-              : key === "weather"
-                ? await weather()
-                : await conditions(key);
+              : defaultCrowd
+                ? await parkCrowd()
+                : key === "weather"
+                  ? await weather()
+                  : await conditions(key);
     } catch {
-      const last = isParkingFeed(key)
+      const last = isParkingFeed(key) || defaultCrowd
         ? null
         : previous?.data.items.length
           ? previous.data

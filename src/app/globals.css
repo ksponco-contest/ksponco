@@ -715,9 +715,9 @@ footer {
   position: absolute;
   z-index: 10;
   background: #fffff5f2;
-  border: 1px solid #b9c6b5;
+  border: 1px solid rgba(27, 27, 27, 0.16);
   border-radius: 12px;
-  box-shadow: 0 4px 18px #213d3326;
+  box-shadow: 0 4px 18px #1b1b1b26;
 }
 .walkBar {
   top: 18px;
@@ -732,7 +732,7 @@ footer {
 }
 .walkBar button {
   border-radius: 7px;
-  background: #edf1e8;
+  background: rgba(27, 27, 27, 0.06);
   padding: 8px;
   font-size: 13px;
 }
@@ -774,7 +774,7 @@ footer {
   grid-column: 1;
 }
 .walkPad button:active {
-  background: #d1dfc9;
+  background: rgba(27, 27, 27, 0.12);
 }
 @media (max-width: 1050px) {
   .view-walk .walkHint {
@@ -933,6 +933,4 @@ footer {
   color: white;
   font: 700 12px/1 sans-serif;
 }
-.line5 { background: #996cac; }
-.line8 { background: #e6186c; }
-.line9 { background: #bdb092; color: #29251c; }
+.line9 { color: #29251c; }

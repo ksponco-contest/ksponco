@@ -63,5 +63,5 @@ export function WalkPickSurface({
     };
   }, [area, getScene, resolveRef]);
 
-  return <Line points={outline} color="#156a48" lineWidth={2.2} />;
+  return <Line points={outline} color="#1b1b1b" lineWidth={2.2} />;
 }

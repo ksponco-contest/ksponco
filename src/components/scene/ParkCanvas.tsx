@@ -13,6 +13,7 @@ import { DirectionalLight, Object3D } from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
 import { VisitLayers } from "./VisitLayers";
+import { EgressWalker } from "./EgressWalker";
 import { Walker } from "./Walker";
 import { WalkPickSurface, type PickDeparture } from "./WalkPickSurface";
 import { Fixtures } from "./Fixtures";
@@ -20,6 +21,7 @@ import { Environment } from "@react-three/drei";
 import { Terrain } from "./Terrain";
 import { Bridges } from "./Bridges";
 import { Surroundings } from "./Surroundings";
+import { SubwayLines } from "./SubwayLines";
 import { Trees } from "./Trees";
 import { LoneTree, LONE_TREE } from "./LoneTree";
 import { Buildings } from "./Buildings";
@@ -211,8 +213,10 @@ export default function ParkCanvas({
           )}
           {view === "map" && !interior && (
             <>
+              <SubwayLines origin={park.origin} />
               <Labels park={park} />
               <VisitLayers park={park} />
+              <EgressWalker park={park} />
             </>
           )}
           {view === "pick" && <WalkPickSurface park={park} resolveRef={pickDeparture} />}
