@@ -36,8 +36,7 @@
 .inspector,
 .eventStrip,
 .modeSummary,
-.feedCredit,
-.legend {
+.feedCredit {
   position: absolute;
   z-index: 12;
 }
@@ -48,7 +47,6 @@
 }
 .atlasBrand,
 .atlasWalk,
-.legend,
 .inspector {
   left: var(--edge);
 }
@@ -221,7 +219,6 @@
   right: 56px;
 }
 .inspector,
-.legend,
 .feedCredit {
   bottom: calc(var(--dock) + 62px);
 }
@@ -257,11 +254,6 @@
   background: #fffffff0;
   padding: 3px 8px;
   border-radius: 5px;
-}
-.legend {
-  display: grid;
-  gap: 3px;
-  font-size: 13px;
 }
 .eventStrip {
   bottom: calc(var(--dock) + 64px);

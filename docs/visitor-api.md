@@ -9,10 +9,10 @@
 | /api/park/parking | 설정된 공급자의 최근 15분 이내 구역별 실측 주차 관측만 제공한다. 공급자가 없거나 최근 실측값이 없으면 빈 목록을 반환한다. |
 | /api/park/parking-summary | 한국체육산업개발 실시간 주차 API의 동2·남2·북2문 합계 `parking_sum`을 `reportedCount`로 제공한다. `updatedAt`은 API 확인 시각이다. 공원 전체 약 2,800대는 별도의 공식 안내 수치이며, 집계 범위가 달라 잔여 면수를 계산할 수 없다. [실시간 주차 API 명세](https://www.ksponco.or.kr/pubData/64?mid=a10106020000) · [공원 주차시설 안내](https://www.ksponco.or.kr/olympicpark/customFaq/list?mid=a20701000000&order=&page=1&search=%EC%A3%BC%EC%B0%A8&searchCg=) |
 | /api/park/weather | 공원 위치의 현재 날씨. `PARK_KMA_SERVICE_KEY`가 있으면 기상청 단기예보 조회서비스(초단기실황의 기온·습도·강수형태, 초단기예보의 하늘상태)를 격자 nx=62, ny=126으로 조회하고, 없으면 Open-Meteo 현재 날씨로 대체한다. `sky`(clear·cloudy·overcast·rain·snow), `temperature`, `humidity`, 태양 고도로 정한 `night`를 제공하며 10분간 재사용한다. [기상청 단기예보 조회서비스](https://www.data.go.kr/data/15084084/openapi.do) |
-| /api/park/crowd | 공급자가 제공한 구역별 관측·예측. 미연결 상태에는 빈 배열을 반환한다. |
+| /api/park/crowd | [서울시 실시간 도시데이터 화면](https://data.seoul.go.kr/SeoulRtd/map)의 올림픽공원 현재 혼잡 등급(`value`)과 추정 인구 범위(`populationMin`, `populationMax`)를 제공한다. `updatedAt`은 조회 시각이다. `PARK_CROWD_URL`을 설정한 환경에는 기존 구역별 관측·예측 공급자 계약을 적용한다. |
 | /api/park/walk?from=auto&to=venue_kspodome | 지도상 출입문·시설 ID를 받는다. auto는 연결 경로가 있는 가까운 출입문을 선택한다. 반환값은 출발지 ID와 동쪽 X·남쪽 Z 미터 좌표의 점 목록이다. |
 
-모든 정보 응답은 items, source, state, updatedAt을 제공한다. published는 게시된 정보, live는 최근 관측, stale은 지난 자료, unavailable은 표시할 정보 없음, error는 조회 실패다. 정상 응답의 빈 items는 제공된 항목이 없음을 뜻한다. 서버는 같은 프로세스의 중복 요청을 합치며 공연 일정은 최대 5분, 나머지는 30초간 재사용한다. 공연·운영·혼잡도는 갱신 실패 시 마지막 정상 응답 또는 보관본이 있으면 표시한다. 클라이언트는 열린 탭에서 분당 한 번 확인한다.
+모든 정보 응답은 items, source, state, updatedAt을 제공한다. published는 게시된 정보, live는 최근 관측 또는 실시간 집계, stale은 지난 자료, unavailable은 표시할 정보 없음, error는 조회 실패다. 정상 응답의 빈 items는 제공된 항목이 없음을 뜻한다. 서버는 같은 프로세스의 중복 요청을 합치며 기본적으로 30초간 응답을 재사용한다. 정상 응답의 경우 공연 일정은 5분, 날씨는 10분간 재사용한다. 공연·운영·별도 공급자의 구역별 혼잡도는 갱신 실패 시 마지막 정상 응답 또는 보관본이 있으면 표시한다. 클라이언트는 열린 탭에서 분당 한 번 확인한다.
 
 ## 공급자 계약
 

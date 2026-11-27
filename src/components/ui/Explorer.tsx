@@ -101,6 +101,13 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
   const parking = feeds["parking-summary"];
   const count =
     parking?.state === "live" ? parking.items[0]?.reportedCount : undefined;
+  const crowd = feeds.crowd;
+  const population = crowd?.state === "live" ? crowd.items[0] : undefined;
+  const { populationMin, populationMax } = population ?? {};
+  const populationRange =
+    populationMin !== undefined && populationMax !== undefined
+      ? `${populationMin.toLocaleString("ko-KR")}~${populationMax.toLocaleString("ko-KR")}명`
+      : null;
   const search = useRef<HTMLInputElement>(null);
   const pickDeparture = useRef<PickDeparture | null>(null);
   const walkButton = useRef<HTMLButtonElement>(null);
@@ -236,16 +243,23 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
             </>
           )}
           {mode === "혼잡도" && !detail && (
-            <div className="legend surface">
-              <strong>구역 혼잡도</strong>
-              <span>
-                {feeds.crowd?.items.length
-                  ? "지도 라벨 · 구역별 관측 또는 예측"
-                  : feeds.crowd
-                    ? "현재 구역별 관측값 미제공"
-                    : "관측 정보 조회 중…"}
-              </span>
-            </div>
+            <>
+              <section
+                className="modeSummary surface"
+                aria-label="올림픽공원 실시간 인파"
+              >
+                <strong>올림픽공원 인파 혼잡도</strong>
+                <b>
+                  {populationRange
+                    ? population?.value
+                    : crowd ? "현재 정보 미제공" : "조회 중…"}
+                </b>
+                {populationRange && <small>추정 인구 {populationRange}</small>}
+              </section>
+              <div className="feedCredit">
+                <Metadata name="crowd" feed={crowd} timeLabel="조회" />
+              </div>
+            </>
           )}
           {shownEvent && !interior ? (
             <EventDetail

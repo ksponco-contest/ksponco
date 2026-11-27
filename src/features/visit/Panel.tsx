@@ -35,7 +35,15 @@ export const kinds = {
   station: "지하철역",
 };
 export type Mode = "탐색" | "공연" | "막차런" | "주차" | "혼잡도";
-export function Metadata({ feed, name }: { feed?: Feed; name: FeedName }) {
+export function Metadata({
+  feed,
+  name,
+  timeLabel,
+}: {
+  feed?: Feed;
+  name: FeedName;
+  timeLabel?: string;
+}) {
   if (!feed)
     return (
       <p role="status" className="meta">
@@ -55,6 +63,7 @@ export function Metadata({ feed, name }: { feed?: Feed; name: FeedName }) {
         feed.source,
         state,
         feed.updatedAt &&
+          (timeLabel ? timeLabel + " " : "") +
           new Date(feed.updatedAt).toLocaleString("ko-KR", {
             timeZone: "Asia/Seoul",
             year: "numeric",
