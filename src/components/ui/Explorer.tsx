@@ -36,6 +36,8 @@ import { nearbySubwayStations } from "@/lib/geo/subway-stations";
 import { usePark } from "@/stores/parkStore";
 import { InteriorBar } from "./InteriorControls";
 import { ParkStatus } from "./ParkStatus";
+import { PlaceCard } from "./PlaceCard";
+import { places } from "@/lib/park/places";
 import type { ParkData, FacilityData } from "@/types/park";
 const Scene = memo(
   dynamic(() => import("../scene/ParkCanvas"), {
@@ -272,6 +274,13 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
               park={park}
               pois={pois}
               feed={feeds.events}
+            />
+          ) : place && places[place.id] && !interior ? (
+            <PlaceCard
+              key={place.id}
+              p={place}
+              park={park}
+              info={places[place.id]}
             />
           ) : detail ? (
             <section
