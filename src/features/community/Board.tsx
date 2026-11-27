@@ -106,7 +106,7 @@ export function CommunityBoard({
           <header className="communityHead">
             <div>
               <small><MessagesSquare size={14} /> 올림픽공원 커뮤니티</small>
-              <h2 id="community-main-title">공원에서 서로 도와요</h2>
+              <h2 id="community-main-title">지금 올림픽공원은...</h2>
             </div>
             <button aria-label="커뮤니티 닫기" onClick={close}>
               <X size={18} />
