@@ -30,6 +30,7 @@ npm run dev
 - **지하철역**: 올림픽공원역(5·9호선), 몽촌토성역(8호선), 한성백제역(9호선)과 출구 13곳. 라벨에 호선 색 배지가 붙고, 역을 선택하면 호선 정보를 보여 줍니다.
 - **주차장**: 12곳. 구역마다 진입 출입문과 인근 시설을 안내하고, 동2·남2·북2문 실시간 합계를 표시합니다.
 - **편의시설**: 화장실은 아이콘으로 표시하고, "공중화장실"로 검색해도 찾을 수 있습니다. 평화의광장 일대 건물에는 입점명을 표시합니다.
+- **커뮤니티**: `지금 올림픽공원은...` 패널에서 공연 동행, 현장 팁, 분실물과 사람 찾기 글을 장소·공연에 연결합니다. 로그인 없이 닉네임과 항목별 비밀번호로 글·댓글을 작성하고 관리합니다. [기능과 운영 조건](docs/community.md)
 
 우리금융아트홀과 티켓링크 라이브 아레나는 시설 패널의 **좌석 시야 보기**로 실내에 들어가, 좌석 위치별로 무대를 바라보는 시점을 고를 수 있습니다.
 
@@ -84,11 +85,12 @@ blender --background --factory-startup --python-exit-code 1 --python scripts/par
 - `src/app`은 정적 페이지와 메타데이터, `src/components/ui`는 시설 탐색·정보 패널과 모바일 시트를 담당합니다.
 - `src/components/scene`은 지면, 수목, 건물, 실감형 모형(`ImmersiveLandmarks.tsx`), 공연장 실내(`Interior.tsx`), 카메라, 라벨을 나누어 렌더링합니다. 공원 전용 장면을 한 디렉터리에 모았습니다. 선택과 카메라 명령은 `src/stores/parkStore.ts`에서 공유합니다.
 - `src/lib/park`에는 공연장 좌석 시점(`interiors.ts`)과 시설 아이콘 연결(`icons.ts`)이 있습니다. 아이콘 이미지는 `public/icons/`에 둡니다.
+- `src/features/community`는 커뮤니티 화면과 브라우저 상태, `src/lib/community`는 글 검증 규칙, `src/server/community`는 SQLite 저장·HTTP 처리를 담당합니다. API와 운영 조건은 [커뮤니티 문서](docs/community.md)에 정리했습니다.
 - `scripts/park/build-park.mjs`는 웹과 같은 `src/lib/geo/projection.ts`로 좌표를 변환합니다. PDF 처리·최소제곱 정렬·폴리곤 연산을 같은 Python 환경에서 실행하도록 `guide.py`와 `assemble.py`로 묶었습니다. `facilities.py`는 CP949 CSV의 표시 데이터와 FAQ 연결을, `tennis.py`와 `parking_layout.py`는 테니스장과 동부 주차장 배치를 생성합니다.
 - `public/data/park.json`은 미터 단위 장면이고 `facilities.json`은 POI ID로 연결되는 상세 데이터입니다. `context.json`은 공원 밖 시가지(OSM 건물·도로·수면)로, `npm run data`가 `context.py`로 함께 만듭니다. 공연·혼잡도·주차 오버레이와 도보 경로는 기존 장면 위에 표시합니다.
 - `public/models/park`은 Blender로 만든 공원 모형, `public/models/interior`는 공연장 실내, `public/models/immersive`는 88잔디마당·수변무대 실감형 모델입니다.
 
-[데이터 출처 및 정렬 오차](docs/data-sources.md) · [검증 화면](docs/verification/)
+[데이터 출처 및 정렬 오차](docs/data-sources.md) · [커뮤니티 기능](docs/community.md) · [검증 화면](docs/verification/)
 
 ## 보행 시점
 

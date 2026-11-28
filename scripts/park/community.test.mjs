@@ -15,16 +15,42 @@ import {
   DAILY_LIMIT,
   REPORTS_HIDDEN,
   hasPlaceName,
+  postPasswordError,
+  hasDraftContent,
 } from "../../src/lib/community/post.ts";
 import { openCommunity, hashAuthor } from "../../src/server/community/db.ts";
 import { seedIfEmpty } from "../../src/server/community/seed.ts";
+import { communityPlaces } from "../../src/lib/community/places.ts";
+import { eventVisitDay } from "../../src/features/visit/types.ts";
 
 // 공원 데이터에 실제로 있는 id만 글에 붙일 수 있다.
 const known = {
   facilityIds: ["venue_kspodome", "venue_hall", "plaza_평화의광장"],
-  eventIds: ["event_1001", "event_1002"],
+  events: [
+    { id: "event_1001", start: "2026-11-27", end: "2026-12-06" },
+    { id: "event_1002", start: "2026-12-10", end: "2026-12-12" },
+  ],
 };
 const NOW = new Date("2026-11-27T12:00:00+09:00");
+
+test("여러 날 진행 중인 공연은 오늘을 같이 갈 기본 날짜로 잡는다", () => {
+  const event = { start: "2026-11-27", end: "2026-11-29" };
+  assert.equal(eventVisitDay(event, "2026-11-28"), "2026-11-28");
+  assert.equal(eventVisitDay(event, "2026-11-20"), "2026-11-27");
+  assert.equal(eventVisitDay(undefined, "2026-11-28"), "");
+});
+
+test("게시글 비밀번호와 확인값의 실패 이유를 화면에 보여준다", () => {
+  assert.match(postPasswordError("", ""), /4자/);
+  assert.match(postPasswordError("pass", ""), /일치/);
+  assert.equal(postPasswordError("pass", "pass"), "");
+});
+
+test("작성한 값이 있을 때만 닫기 전 확인한다", () => {
+  assert.equal(hasDraftContent({ title: "", body: "   " }), false);
+  assert.equal(hasDraftContent({ title: "작성 중", body: "" }), true);
+  assert.equal(hasDraftContent({ title: "", eventId: "event_1" }), true);
+});
 
 /** 검증을 통과하는 최소 입력. 테스트마다 필요한 칸만 덮어쓴다. */
 function draft(over = {}) {
@@ -126,19 +152,24 @@ test("휴대폰 번호는 형태를 바꿔 적어도 찾아내고 오픈카톡 �
   assert.equal(hasPhoneNumber("B구역 3열에 계셨어요"), false);
 });
 
-test("본문이나 연락처에 전화번호를 적으면 거부하고 오픈채팅을 안내한다", () => {
-  const message = no({ body: "제 번호는 010-1234-5678 입니다" });
-  assert.match(message, /오픈채팅/);
-  no({
+test("전화번호를 적는 것은 글쓴이가 정한다. 서버는 막지 않고 그대로 저장한다", () => {
+  // 막는 쪽이 아니라 알리는 쪽으로 바꿨다. 경고는 작성 화면이 띄우고,
+  // 그래도 적겠다고 하면 공개되는 것을 알고 올린 글이다.
+  assert.equal(
+    ok({ body: "제 번호는 010-1234-5678 입니다" }).body,
+    "제 번호는 010-1234-5678 입니다",
+  );
+  const value = ok({
     board: "찾아요",
     topic: "일행",
     happensOn: "2026-11-27T19:30",
     contact: "01012345678",
   });
+  assert.equal(value.contact, "01012345678");
 });
 
 // ── 게시판별 필수 입력 ────────────────────────────────────────────────
-test("동행 글은 공연과 연락처와 공연 날짜가 모두 있어야 한다", () => {
+test("동행 글은 공연과 공연 날짜가 필수이고 연락 링크는 선택이다", () => {
   const value = ok({
     board: "동행",
     title: "12/6 같이 가실 분",
@@ -166,9 +197,17 @@ test("동행 글은 공연과 연락처와 공연 날짜가 모두 있어야 한
     board: "동행",
     eventId: "event_1001",
     eventTitle: "콘서트",
-    happensOn: "2026-12-06",
     facilityId: undefined,
   });
+  const withoutContact = ok({
+    board: "동행",
+    eventId: "event_1001",
+    eventTitle: "콘서트",
+    happensOn: "2026-12-06",
+    contact: undefined,
+    facilityId: undefined,
+  });
+  assert.equal(withoutContact.contact, undefined);
 });
 
 test("꿀팁 글은 공연장이 있어야 한다", () => {
@@ -209,14 +248,14 @@ test("찾아요 글에 유형이 없으면 거부한다", () => {
   });
 });
 
-test("일행·분실 글은 장소와 시각과 연락처가 있어야 한다", () => {
+test("일행·분실 글은 장소가 필수이고 연락 링크는 선택이다", () => {
   for (const topic of ["일행", "분실"]) {
     ok({
       board: "찾아요",
       topic,
       facilityId: "plaza_평화의광장",
       happensOn: "2026-11-27T19:30",
-      contact: "https://open.kakao.com/o/abc",
+      contact: undefined,
     });
     no({
       board: "찾아요",
@@ -226,6 +265,78 @@ test("일행·분실 글은 장소와 시각과 연락처가 있어야 한다", 
       facilityId: undefined,
     });
   }
+});
+
+test("잃어버린 시각은 몰라도 글을 올릴 수 있고, 날짜만 알아도 받는다", () => {
+  for (const topic of ["일행", "분실"]) {
+    // 시간을 모르는 사람이 가장 많다. 시각이 없으면 그냥 비워 둔다.
+    const blank = ok({
+      board: "찾아요",
+      topic,
+      facilityId: "plaza_평화의광장",
+      happensOn: undefined,
+    });
+    assert.equal(blank.happensOn, undefined);
+    // 날짜는 기억하고 시간만 모르는 경우.
+    assert.equal(
+      ok({
+        board: "찾아요",
+        topic,
+        facilityId: "plaza_평화의광장",
+        happensOn: "2026-11-27",
+      }).happensOn,
+      "2026-11-27",
+    );
+    // 적어 보낸 값이 달력에 없으면 여전히 거부한다.
+    no({
+      board: "찾아요",
+      topic,
+      facilityId: "plaza_평화의광장",
+      happensOn: "2026-02-30T19:30",
+    });
+    no({
+      board: "찾아요",
+      topic,
+      facilityId: "plaza_평화의광장",
+      happensOn: "어제 저녁",
+    });
+  }
+});
+
+// ── 목록에 없는 장소를 직접 적기 ──────────────────────────────────────
+test("고를 장소가 마땅찮으면 장소 이름을 직접 적어 올린다", () => {
+  const typed = ok({
+    board: "찾아요",
+    topic: "분실",
+    facilityId: undefined,
+    placeName: "2번 게이트 앞 벤치",
+  });
+  assert.equal(typed.facilityId, undefined);
+  assert.equal(typed.placeName, "2번 게이트 앞 벤치");
+
+  // 꿀팁도 공연장을 직접 적을 수 있다.
+  assert.equal(
+    ok({ board: "꿀팁", facilityId: undefined, placeName: "체조경기장 북문" })
+      .placeName,
+    "체조경기장 북문",
+  );
+
+  // 지도에 있는 장소를 골랐다면 직접 적은 이름은 남기지 않는다. 두 개가 같이
+  // 있으면 카드에 무엇을 보여줄지가 갈린다.
+  assert.equal(
+    ok({ facilityId: "venue_kspodome", placeName: "내가 적은 이름" }).placeName,
+    undefined,
+  );
+
+  // 둘 다 없으면 어디 이야기인지 알 수 없어 거부한다.
+  no({ board: "꿀팁", facilityId: undefined, placeName: "" });
+  no({ board: "찾아요", topic: "분실", facilityId: undefined });
+  assert.equal(
+    ok({ facilityId: undefined, placeName: "가".repeat(LIMITS.placeName) })
+      .placeName.length,
+    LIMITS.placeName,
+  );
+  no({ facilityId: undefined, placeName: "가".repeat(LIMITS.placeName + 1) });
 });
 
 // ── 인연 글의 공연 지목 ───────────────────────────────────────────────
@@ -246,7 +357,7 @@ test("인연 글은 공연 id가 없어도 공연 제목만 적으면 받는다"
     board: "찾아요",
     topic: "인연",
     eventTitle: "지난달 그 콘서트",
-    contact: "https://open.kakao.com/o/abc",
+    contact: undefined,
     facilityId: undefined,
   });
   assert.equal(typed.eventId, undefined);
@@ -371,6 +482,18 @@ test("쓴 글은 그대로 다시 읽히고 최신 글이 위에 온다", (t) =>
   assert.equal(list[0].reports, 0);
   // 글쓴이를 알아보는 열쇠는 원문 그대로 보관하지 않는다.
   assert.equal(JSON.stringify(list).includes("token-mine"), false);
+});
+
+test("직접 적은 장소 이름도 저장되고 그대로 다시 읽힌다", (t) => {
+  const { db, put } = store();
+  t.after(() => db.close());
+  const written = put({ facilityId: undefined, placeName: "체조경기장 북문" });
+  assert.equal(written.placeName, "체조경기장 북문");
+  assert.equal(
+    db.get(written.id, {}, NOW).placeName,
+    "체조경기장 북문",
+  );
+  assert.equal(db.list({ board: "꿀팁", now: NOW })[0].placeName, "체조경기장 북문");
 });
 
 test("게시판이 다르면 서로의 글이 섞이지 않는다", (t) => {
@@ -593,4 +716,155 @@ test("보기글은 공원에 실제로 있는 장소만 가리키고 아직 살�
           post.title + " 보기글이 이미 만료됨",
         );
     }
+});
+
+// ── 날짜 꼴 ───────────────────────────────────────────────────────────
+test("날짜로 읽히지 않는 happensOn 은 거부한다 — 터뜨리지 않는다", () => {
+  for (const bad of ["아무말", "2026-13-45", "", "2026/12/06", "내일"]) {
+    const result = validatePost(
+      {
+        board: "동행",
+        title: "같이 가요",
+        body: "본문",
+        nickname: "ㅇㅇ",
+        eventId: "event_1001",
+        eventTitle: "콘서트",
+        happensOn: bad,
+      },
+      known,
+      NOW,
+    );
+    assert.equal(result.ok, false, `"${bad}" 가 통과함`);
+    assert.match(result.message, /날짜/);
+  }
+  // 제대로 된 날짜는 그대로 통과한다.
+  const good = validatePost(
+    {
+      board: "동행",
+      title: "같이 가요",
+      body: "본문",
+      nickname: "ㅇㅇ",
+      eventId: "event_1001",
+      eventTitle: "콘서트",
+      happensOn: "2026-12-06",
+    },
+    known,
+    NOW,
+  );
+  assert.equal(good.ok, true, good.message);
+  assert.equal(good.value.expiresAt, "2026-12-06T15:00:00.000Z");
+});
+
+test("동행 날짜는 API를 직접 호출해도 공연 기간을 벗어날 수 없다", () => {
+  for (const happensOn of ["2026-11-26", "2026-12-07"]) {
+    const result = validatePost(
+      {
+        board: "동행",
+        title: "같이 가요",
+        body: "본문",
+        nickname: "ㅇㅇ",
+        eventId: "event_1001",
+        happensOn,
+      },
+      known,
+      NOW,
+    );
+    assert.equal(result.ok, false, `${happensOn} 가 통과함`);
+    assert.match(result.message, /공연 기간/);
+  }
+});
+
+test("찾아요 글의 때는 날짜만이나 날짜와 시각 꼴만 받는다", () => {
+  const base = {
+    board: "찾아요",
+    topic: "일행",
+    title: "일행 놓침",
+    body: "본문",
+    nickname: "ㅇㅇ",
+    facilityId: "venue_kspodome",
+  };
+  for (const good of ["2026-11-27T19:30", "2026-11-27"])
+    assert.equal(
+      validatePost({ ...base, happensOn: good }, known, NOW).ok,
+      true,
+      `"${good}" 가 거부됨`,
+    );
+  for (const bad of ["아무말", "2026-11-27T99:99", "2026-11-32", "19:30"])
+    assert.equal(
+      validatePost({ ...base, happensOn: bad }, known, NOW).ok,
+      false,
+      `"${bad}" 가 통과함`,
+    );
+});
+
+test("expiresAt 은 못 읽는 값에 예외 대신 null 을 돌려준다", () => {
+  assert.equal(expiresAt({ board: "찾아요" }, NOW), null);
+  assert.equal(expiresAt({ board: "동행", happensOn: "아무말" }, NOW), null);
+  assert.equal(expiresAt({ board: "동행" }, NOW), null);
+});
+
+// ── 장소 목록 ─────────────────────────────────────────────────────────
+test("화면이 고르게 해주는 장소는 서버가 전부 받아준다", () => {
+  const park = JSON.parse(readFileSync("public/data/park.json", "utf8"));
+  const places = communityPlaces(park);
+  const ids = places.map((p) => p.id);
+  const allowed = { facilityIds: ids, events: [] };
+
+  // 고를 수 있는 장소는 하나도 빠짐없이 글에 붙을 수 있어야 한다.
+  for (const id of ids) {
+    const result = validatePost(
+      {
+        board: "찾아요",
+        topic: "일행",
+        title: "일행 놓침",
+        body: "본문",
+        nickname: "ㅇㅇ",
+        facilityId: id,
+        happensOn: "2026-11-27T19:30",
+      },
+      allowed,
+      NOW,
+    );
+    assert.equal(result.ok, true, id + " 가 거부됨: " + result.message);
+  }
+
+  // 지도에만 있는 이름 없는 도형은 선택지에 끼지 않는다.
+  assert.equal(
+    places.every((p) => p.name?.ko?.trim()),
+    true,
+    "이름 없는 장소가 선택지에 들어감",
+  );
+  // 같은 곳이 두 번 나오지 않는다.
+  assert.equal(new Set(ids).size, ids.length, "중복된 장소가 있음");
+});
+
+test("고르는 사람이 구별할 수 없는 선택지는 목록에서 뺀다", () => {
+  const park = JSON.parse(readFileSync("public/data/park.json", "utf8"));
+  const names = communityPlaces(park).map((p) => p.name.ko);
+
+  // 이름이 같은 선택지가 일곱 개 늘어서 있으면 어느 것을 고를지 알 수 없다.
+  const twice = names.filter((name, at) => names.indexOf(name) !== at);
+  assert.deepEqual(twice, [], "이름이 같은 선택지가 남아 있음: " + twice);
+
+  // 이름을 모르는 건물에 붙은 자리 채우기 이름. 가리키는 바가 없다.
+  assert.equal(
+    names.includes("이름 미확인 건물"),
+    false,
+    "이름 없는 건물의 자리 채우기 이름이 선택지에 들어감",
+  );
+
+  // 그래도 실제로 고를 만한 곳은 남아 있어야 한다.
+  assert.ok(names.length > 60, "장소가 과하게 깎였음: " + names.length);
+});
+
+test("공원 안 건물과 가까운 지하철역도 장소로 고를 수 있다", () => {
+  const park = JSON.parse(readFileSync("public/data/park.json", "utf8"));
+  const ids = new Set(communityPlaces(park).map((p) => p.id));
+  // 리뷰에서 화면에는 있는데 서버가 막던 건물.
+  assert.ok(ids.has("osm_way_75542627"), "이름 있는 건물이 빠짐");
+  assert.ok(
+    [...ids].some((id) => id.startsWith("station_")),
+    "지하철역이 빠짐",
+  );
+  assert.ok(ids.has("venue_kspodome"), "공연장이 빠짐");
 });

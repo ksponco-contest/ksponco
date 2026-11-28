@@ -55,6 +55,16 @@ export const seoulDate = (date = new Date()) =>
     month: "2-digit",
     day: "2-digit",
   }).format(date);
+/** 진행 중인 여러 날 공연은 첫날이 아니라 오늘을 기본 방문일로 잡는다. */
+export function eventVisitDay(
+  event?: Pick<Entry, "start" | "end">,
+  today = seoulDate(),
+) {
+  if (!event?.start) return "";
+  return event.start <= today && today <= (event.end ?? event.start)
+    ? today
+    : event.start;
+}
 export function timestamp(value: string) {
   return new Intl.DateTimeFormat("ko-KR", {
     timeZone: "Asia/Seoul",

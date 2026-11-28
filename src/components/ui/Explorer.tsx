@@ -17,6 +17,7 @@ import {
   MessagesSquare,
 } from "lucide-react";
 import { CommunityBoard } from "@/features/community/Board";
+import { communityPlaces } from "@/lib/community/places";
 import { MapLayers } from "./MapLayers";
 import { RunningPerson } from "./RunningPerson";
 import { EgressPlanner } from "@/features/visit/Egress";
@@ -84,8 +85,8 @@ const modes = [
 ] as const;
 type Popup = "status" | "layers" | null;
 
-function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
-  const [mode, setMode] = useState<Mode>("탐색");
+function Atlas({ park, data, initialMode }: { park: ParkData; data: FacilityData; initialMode: Mode }) {
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [popup, setPopup] = useState<Popup>(null);
   const [query, setQuery] = useState("");
   // 탐색 탭을 누르면 뜨는 존 버튼 줄. 공연 줄처럼 바깥을 눌러도 닫히지 않는다.
@@ -317,9 +318,8 @@ function Atlas({ park, data }: { park: ParkData; data: FacilityData }) {
           {mode === "커뮤니티" && (
             <CommunityBoard
               hidden={detail || Boolean(query)}
-              places={pois}
+              places={communityPlaces(park)}
               events={feeds.events?.items ?? []}
-              choose={(p) => usePark.getState().select(p.id, p.position)}
               close={() => changeMode("탐색")}
             />
           )}
@@ -429,7 +429,10 @@ export default function Explorer() {
     return () => controller.abort();
   }, []);
   return state ? (
-    <Atlas {...state} />
+    <Atlas
+      {...state}
+      initialMode={new URLSearchParams(location.search).get("mode") === "community" ? "커뮤니티" : "탐색"}
+    />
   ) : (
     <main className="loading">
       <Map />
