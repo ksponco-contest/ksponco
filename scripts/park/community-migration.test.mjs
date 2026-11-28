@@ -34,13 +34,14 @@ test("현재 운영 스키마를 마이그레이션해도 기존 글과 authorKe
   assert.equal(columns.includes("authorId"), false);
   assert.ok(columns.includes("passwordHash"));
   assert.ok(columns.includes("updatedAt"));
+  assert.ok(columns.includes("placeName"));
   assert.deepEqual(
     { ...migrated.prepare("SELECT id, title, authorKey FROM post").get() },
     { id: "legacy-1", title: "기존 글", authorKey: "legacy-hash" },
   );
   assert.equal(
     migrated.prepare("SELECT COUNT(*) AS count FROM community_migration").get().count,
-    4,
+    5,
   );
   const commentColumns = migrated.prepare("PRAGMA table_info(comment)").all().map((c) => c.name);
   assert.ok(commentColumns.includes("passwordHash"));
@@ -56,7 +57,7 @@ test("커뮤니티 마이그레이션은 반복 실행해도 한 번만 적용�
   t.after(() => db.close());
   assert.equal(
     db.prepare("SELECT COUNT(*) AS count FROM community_migration").get().count,
-    4,
+    5,
   );
   assert.equal(
     db.prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE type='table' AND name='comment'").get().count,

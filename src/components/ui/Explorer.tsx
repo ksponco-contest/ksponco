@@ -17,6 +17,7 @@ import {
   MessagesSquare,
 } from "lucide-react";
 import { CommunityBoard } from "@/features/community/Board";
+import { communityPlaces } from "@/lib/community/places";
 import { MapLayers } from "./MapLayers";
 import { RunningPerson } from "./RunningPerson";
 import { EgressPlanner } from "@/features/visit/Egress";
@@ -308,7 +309,7 @@ function Atlas({ park, data, initialMode }: { park: ParkData; data: FacilityData
           {mode === "커뮤니티" && (
             <CommunityBoard
               hidden={detail || Boolean(query)}
-              places={pois}
+              places={communityPlaces(park)}
               events={feeds.events?.items ?? []}
               close={() => changeMode("탐색")}
             />

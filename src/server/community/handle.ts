@@ -1,8 +1,14 @@
 import { BOARDS, TOPICS, validatePost, rateLimiter } from "../../lib/community/post.ts";
 import type { Board, Known, Topic } from "../../lib/community/post.ts";
-import { hashPassword, validatePassword, verifyPassword } from "../../lib/community/password.ts";
+import {
+  TARGET_ATTEMPT_MAX,
+  hashPassword,
+  validatePassword,
+  verifyPassword,
+} from "../../lib/community/password.ts";
 import type { passwordAttempts } from "../../lib/community/password.ts";
 import { hashAuthor } from "./db.ts";
+import { requesterKey } from "./requester.ts";
 import type { Community, StoredOwner, Viewer } from "./db.ts";
 
 export const AUTHOR_HEADER = "x-park-author";
@@ -10,6 +16,8 @@ export interface Deps {
   db: Community;
   known: Known;
   limit: ReturnType<typeof rateLimiter>;
+  /** 신원을 바꿔가며 들어오는 글까지 막는 서버 전체 상한. */
+  globalLimit?: ReturnType<typeof rateLimiter>;
   passwordLimit?: ReturnType<typeof passwordAttempts>;
   now?: () => Date;
 }
@@ -34,27 +42,44 @@ async function owns(
   author: string | null,
   password: unknown,
   attempts?: ReturnType<typeof passwordAttempts>,
-  attemptKey?: string,
+  keys?: { target: string; who: string },
   now = Date.now(),
 ) {
   if (owner.passwordHash) {
-    if (attempts?.blocked(attemptKey!, now)) return "blocked" as const;
+    // 신원별 상한과 글별 상한을 함께 본다.
+    // 신원은 요청자가 바꿔 보낼 수 있으므로, 실제로 대입을 멈추는 건 글별 상한이다.
+    if (
+      attempts &&
+      keys &&
+      (attempts.blocked(keys.target, now, TARGET_ATTEMPT_MAX) ||
+        attempts.blocked(keys.who, now))
+    )
+      return "blocked" as const;
     const matched = await verifyPassword(password, owner.passwordHash);
-    if (matched) attempts?.clear(attemptKey!);
-    else attempts?.fail(attemptKey!, now);
+    if (attempts && keys) {
+      if (matched) {
+        attempts.clear(keys.target);
+        attempts.clear(keys.who);
+      } else {
+        attempts.fail(keys.target, now);
+        attempts.fail(keys.who, now);
+      }
+    }
     return matched;
   }
   return Boolean(author) && owner.authorKey === hashAuthor(author!);
 }
 
-function passwordAttemptKey(request: Request, id: string, author?: string | null) {
-  const remote = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return `${id}:${remote ?? (author ? hashAuthor(author) : "anonymous")}`;
+function attemptKeys(request: Request, id: string, author?: string | null) {
+  return {
+    target: `post:${id}`,
+    who: `post:${id}:${requesterKey(request, author)}`,
+  };
 }
 
 export async function community(
   request: Request,
-  { db, known, limit, passwordLimit, now = () => new Date() }: Deps,
+  { db, known, limit, globalLimit, passwordLimit, now = () => new Date() }: Deps,
 ): Promise<Response> {
   const query = new URL(request.url).searchParams;
   const author = request.headers.get(AUTHOR_HEADER);
@@ -81,10 +106,13 @@ export async function community(
     if (!password.ok) return fail(password.message, 400);
     if (body.password !== body.passwordConfirm)
       return fail("게시글 비밀번호 확인이 일치하지 않습니다.", 400);
-    const owner = { kind: "password" as const, passwordHash: await hashPassword(password.value) };
-    const key = author ? hashAuthor(author) : "anonymous";
-    const allowed = limit.check(key, now().getTime());
+    // 제한을 먼저 본다. scrypt는 일부러 느리므로 어차피 막힐 요청에 돌리지 않는다.
+    const allowed = limit.check(requesterKey(request, author), now().getTime());
     if (!allowed.ok) return fail(allowed.message, 429);
+    const room = globalLimit?.check("post", now().getTime());
+    if (room && !room.ok)
+      return fail("지금은 글이 몰리고 있습니다. 잠시 뒤에 다시 올려주세요.", 429);
+    const owner = { kind: "password" as const, passwordHash: await hashPassword(password.value) };
     return json({ post: db.create(checked.value, owner, now()) }, 201);
   }
 
@@ -98,7 +126,7 @@ export async function community(
     if (!owner) return fail("글을 찾을 수 없습니다.", 404);
     const authorized = await owns(
       owner, author, body.password, passwordLimit,
-      passwordAttemptKey(request, id, author), now().getTime(),
+      attemptKeys(request, id, author), now().getTime(),
     );
     if (authorized === "blocked") return fail("비밀번호를 여러 번 틀렸습니다. 15분 후 다시 시도해주세요.", 429);
     if (!authorized)
@@ -115,7 +143,7 @@ export async function community(
     if (body === null) return fail("보낸 내용을 읽지 못했습니다.", 400);
     const authorized = await owns(
       owner, author, body.password, passwordLimit,
-      passwordAttemptKey(request, id, author), now().getTime(),
+      attemptKeys(request, id, author), now().getTime(),
     );
     if (authorized === "blocked") return fail("비밀번호를 여러 번 틀렸습니다. 15분 후 다시 시도해주세요.", 429);
     if (!authorized)

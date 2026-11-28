@@ -10,6 +10,7 @@ async function handle(request: Request, { params }: Context) {
     {
       db: runtime.db,
       limit: runtime.commentLimit,
+      globalLimit: runtime.globalCommentLimit,
       passwordLimit: runtime.commentPasswordLimit,
     },
     { postId: id },

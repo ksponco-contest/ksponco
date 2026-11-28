@@ -87,13 +87,18 @@ test("댓글은 생성순으로 보이고 비밀번호 해시는 공개되지 �
   assert.equal(JSON.stringify(data).includes("passwordHash"), false);
 });
 
-test("빈 댓글·300자 초과·전화번호는 저장 전에 거부한다", async (t) => {
+test("빈 댓글과 300자 초과는 저장 전에 거부한다", async (t) => {
   const { db, call } = await server();
   t.after(() => db.close());
-  for (const body of ["   ", "가".repeat(301), "연락은 010-1234-5678"]) {
+  for (const body of ["   ", "가".repeat(301)]) {
     const res = await call("POST", { body: { ...proof, body } });
     assert.equal(res.status, 400, body.slice(0, 20));
   }
+  // 번호를 남길지는 쓰는 사람이 정한다. 경고는 화면이 띄운다.
+  const withNumber = await call("POST", {
+    body: { ...proof, body: "연락은 010-1234-5678" },
+  });
+  assert.equal(withNumber.status, 201, await withNumber.clone().text());
 });
 
 test("댓글은 작성할 때 정한 비밀번호로만 삭제한다", async (t) => {
@@ -109,6 +114,27 @@ test("댓글은 작성할 때 정한 비밀번호로만 삭제한다", async (t)
     commentId: comment.id,
     body: { password: proof.password },
   })).status, 204);
+});
+
+test("댓글은 작성할 때 정한 비밀번호로 본문만 수정한다", async (t) => {
+  const { db, call } = await server();
+  t.after(() => db.close());
+  const { comment } = await (await call("POST", { body: proof })).json();
+  assert.equal((await call("PATCH", {
+    commentId: comment.id,
+    body: { body: "고친 댓글", password: "wrong1" },
+  })).status, 403);
+  assert.equal((await call("PATCH", {
+    commentId: comment.id,
+    body: { body: " ", password: proof.password },
+  })).status, 400);
+  const changed = await call("PATCH", {
+    commentId: comment.id,
+    body: { body: "고친 댓글", password: proof.password },
+  });
+  assert.equal(changed.status, 200);
+  assert.equal((await changed.json()).comment.body, "고친 댓글");
+  assert.equal((await (await call("GET")).json()).items[0].body, "고친 댓글");
 });
 
 test("댓글 비밀번호를 5번 틀리면 15분 동안 대입을 막는다", async (t) => {
@@ -137,7 +163,7 @@ test("댓글 신고 요청은 받지 않고 댓글은 계속 공개한다", asyn
   t.after(() => db.close());
   const made = await call("POST", { body: proof });
   const { comment } = await made.json();
-  assert.equal((await call("PATCH", { commentId: comment.id })).status, 405);
+  assert.equal((await call("PUT", { commentId: comment.id })).status, 405);
   const items = (await (await call("GET")).json()).items;
   assert.equal(items[0].id, comment.id);
 });

@@ -1,4 +1,5 @@
-import { project, type GeoPoint } from "./projection";
+// 확장자까지 적어야 node --test 가 이 파일을 그대로 돌릴 수 있다.
+import { project, type GeoPoint } from "./projection.ts";
 import type { Poi } from "@/types/park";
 
 const stations = [

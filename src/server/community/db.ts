@@ -12,7 +12,7 @@ export function hashAuthor(token: string): string {
 
 const FIELDS = [
   "id", "board", "topic", "title", "body", "nickname", "contact",
-  "eventId", "eventTitle", "facilityId", "happensOn", "reports",
+  "eventId", "eventTitle", "facilityId", "placeName", "happensOn", "reports",
   "createdAt", "expiresAt", "updatedAt",
 ] as const;
 const PUBLIC = FIELDS.join(", ");
@@ -37,6 +37,7 @@ export interface Community {
   listComments(postId: string, now?: Date): Comment[] | null;
   createComment(postId: string, body: string, nickname: string, passwordHash: string, now?: Date): Comment | null;
   commentPassword(postId: string, commentId: string): string | null | undefined;
+  updateComment(postId: string, commentId: string, body: string): Comment | null;
   removeComment(postId: string, commentId: string): boolean;
   reportComment(postId: string, commentId: string): number;
   close(): void;
@@ -85,6 +86,8 @@ export function openCommunity(file = process.env.PARK_COMMUNITY_DB || "var/commu
   const selectComments = db.prepare(`SELECT id, postId, nickname, body, reports, createdAt
     FROM comment WHERE postId = ? AND reports < ? ORDER BY createdAt ASC, rowid ASC LIMIT 100`);
   const commentOwner = db.prepare("SELECT passwordHash FROM comment WHERE id = ? AND postId = ?");
+  const updateComment = db.prepare(`UPDATE comment SET body = ? WHERE id = ? AND postId = ?
+    RETURNING id, postId, nickname, body, reports, createdAt`);
   const delComment = db.prepare("DELETE FROM comment WHERE id = ? AND postId = ?");
   const flagComment = db.prepare("UPDATE comment SET reports = reports + 1 WHERE id = ? AND postId = ?");
   const countComment = db.prepare("SELECT reports FROM comment WHERE id = ? AND postId = ?");
@@ -153,6 +156,15 @@ export function openCommunity(file = process.env.PARK_COMMUNITY_DB || "var/commu
     commentPassword(postId, commentId) {
       const found = commentOwner.get(commentId, postId) as { passwordHash: string | null } | undefined;
       return found?.passwordHash;
+    },
+    updateComment(postId, commentId, body) {
+      const row = updateComment.get(body, commentId, postId) as Row | undefined;
+      return row ? {
+        id: row.id as string, postId: row.postId as string,
+        nickname: row.nickname as string, body: row.body as string,
+        reports: row.reports as number, createdAt: row.createdAt as string,
+        canDelete: true,
+      } : null;
     },
     removeComment(postId, commentId) {
       return delComment.run(commentId, postId).changes > 0;

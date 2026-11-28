@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   CalendarDays,
+  Clock,
   HeartHandshake,
   Lightbulb,
   MapPin,
@@ -18,6 +19,7 @@ import {
   PASSWORD_MIN,
   TOPICS,
   hasDraftContent,
+  hasPhoneNumber,
   hasPlaceName,
   postPasswordError,
   type Board,
@@ -26,7 +28,7 @@ import {
 } from "@/lib/community/post";
 import { useCommunity, type Draft } from "./client";
 import { postPath } from "./client";
-import { seoulDate, type Entry } from "@/features/visit/types";
+import { eventVisitDay, seoulDate, type Entry } from "@/features/visit/types";
 import type { Poi } from "@/types/park";
 
 export const BOARD_LABEL: Record<Board, string> = {
@@ -50,6 +52,73 @@ const EMPTY: Record<Board, string> = {
   꿀팁: "대기 줄·자리 잡기 요령을 처음으로 나눠주세요.",
   찾아요: "아직 찾는 글이 없어요.",
 };
+
+const FOCUSABLE = [
+  "a[href]",
+  "button:not([disabled])",
+  "input:not([disabled])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  '[tabindex]:not([tabindex="-1"])',
+].join(",");
+
+/** 열린 대화상자 안에서만 키보드가 돌고, 닫히면 열었던 곳으로 돌아간다. */
+function useDialogFocus<T extends HTMLElement>(
+  open: boolean,
+  close: () => void,
+  active = open,
+) {
+  const dialog = useRef<T>(null);
+  const closeRef = useRef(close);
+  useEffect(() => {
+    closeRef.current = close;
+  }, [close]);
+  useEffect(() => {
+    if (!open || !dialog.current) return;
+    const element = dialog.current;
+    const previous = document.activeElement;
+    if (!element.contains(previous))
+      [...element.querySelectorAll<HTMLElement>(FOCUSABLE)].find(
+        (item) => item.getClientRects().length > 0,
+      )?.focus();
+    return () => {
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+    };
+  }, [open]);
+  useEffect(() => {
+    if (!active || !dialog.current) return;
+    const element = dialog.current;
+    const focusable = () =>
+      [...element.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+        (item) => item.getClientRects().length > 0,
+      );
+    const keydown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const items = focusable();
+      if (!items.length) {
+        event.preventDefault();
+        element.focus();
+        return;
+      }
+      const first = items[0], last = items.at(-1)!;
+      if (event.shiftKey && (document.activeElement === first || !element.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !element.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", keydown);
+    return () => document.removeEventListener("keydown", keydown);
+  }, [active]);
+  return dialog;
+}
 
 const relative = new Intl.RelativeTimeFormat("ko", { numeric: "auto" });
 /** "3분 전"처럼 읽히는 시각. 글이 얼마나 신선한지가 중요한 게시판이다. */
@@ -88,6 +157,7 @@ export function CommunityBoard({
   const show = useCommunity((s) => s.show);
   const router = useRouter();
   const [writing, setWriting] = useState(false);
+  const dialog = useDialogFocus<HTMLElement>(!hidden, close, !hidden && !writing);
   const namedPlaces = useMemo(() => places.filter(hasPlaceName), [places]);
   useEffect(() => {
     show(board, topic);
@@ -98,90 +168,104 @@ export function CommunityBoard({
     <>
       <div className="communityStage" hidden={hidden}>
         <section
+          ref={dialog}
           className="communityModal"
           role="dialog"
           aria-modal="true"
           aria-label="올림픽공원 커뮤니티"
+          tabIndex={-1}
         >
-          <header className="communityHead">
-            <div>
-              <small><MessagesSquare size={14} /> 올림픽공원 커뮤니티</small>
-              <h2 id="community-main-title">지금 올림픽공원은...</h2>
+          <aside className="communityAside">
+            <div className="communityBrand">
+              <span><MessagesSquare size={28} /></span>
+              <strong>커뮤니티</strong>
+              <small>공원에서 필요한 사람과 정보를 찾아보세요</small>
             </div>
-            <button aria-label="커뮤니티 닫기" onClick={close}>
-              <X size={18} />
-            </button>
-          </header>
-          <div className="communityBar">
             <nav className="communityTabs" aria-label="게시판 고르기">
-            {BOARDS.map((name) => {
-              const Icon = BOARD_ICON[name];
-              return (
-                <button
-                  key={name}
-                  aria-current={board === name ? "page" : undefined}
-                  onClick={() => show(name, undefined)}
-                >
-                  <Icon size={14} />
-                  {BOARD_LABEL[name]}
-                </button>
-              );
-            })}
+              {BOARDS.map((name) => {
+                const Icon = BOARD_ICON[name];
+                return (
+                  <button
+                    key={name}
+                    aria-current={board === name ? "page" : undefined}
+                    onClick={() => show(name, undefined)}
+                  >
+                    <Icon size={16} />
+                    {BOARD_LABEL[name]}
+                  </button>
+                );
+              })}
             </nav>
             <button className="communityWrite" onClick={() => setWriting(true)}>
               <Pencil size={14} />글 남기기
             </button>
+          </aside>
+          <div className="communityMain">
+            <header className="communityHead">
+              <div>
+                <small>{BOARD_LABEL[board]}</small>
+                <h2 id="community-main-title">지금 올림픽공원은...</h2>
+              </div>
+              <button aria-label="커뮤니티 닫기" onClick={close}>
+                <X size={18} />
+              </button>
+            </header>
+            {board === "찾아요" && (
+              <nav className="communityChips" aria-label="찾는 종류">
+                {[undefined, ...TOPICS].map((name) => (
+                  <button
+                    key={name ?? "전체"}
+                    aria-current={topic === name ? "page" : undefined}
+                    onClick={() => show("찾아요", name)}
+                  >
+                    {name ? TOPIC_LABEL[name] : "전체"}
+                  </button>
+                ))}
+              </nav>
+            )}
+            <div className="communityTrack">
+              {items.map((post) => {
+                const place = postPlace(post, namedPlaces);
+                return (
+                  <button
+                    key={post.id}
+                    className="communityCard"
+                    onClick={() => router.push(postPath(post.id))}
+                  >
+                    <span className="communityCardTop">
+                      <b>{post.topic ? TOPIC_LABEL[post.topic] : BOARD_LABEL[post.board]}</b>
+                      <small>{ago(post.createdAt)}</small>
+                    </span>
+                    <strong>{post.title}</strong>
+                    <small className="communityCardBody">{post.body}</small>
+                    <small className="communityCardFoot">
+                      {/* 언제 있었던 일인지. 이게 없으면 카드의 "3분 전"이 글을 쓴
+                          때인지 일이 난 때인지 구별되지 않는다. */}
+                      {post.happensOn && (
+                        <span><Clock size={12} />{when(post.happensOn)}</span>
+                      )}
+                      {post.eventTitle && (
+                        <span><CalendarDays size={12} />{post.eventTitle}</span>
+                      )}
+                      {(place || post.placeName) && (
+                        <span><MapPin size={12} />{place ? place.name.ko : post.placeName}</span>
+                      )}
+                      <em>{post.nickname}</em>
+                    </small>
+                  </button>
+                );
+              })}
+            </div>
+            {state !== "ready" || !items.length ? (
+              <p className="notice" role="status">
+                {state === "loading"
+                  ? "글을 불러오는 중…"
+                  : state === "error"
+                    ? message
+                    : EMPTY[board]}
+              </p>
+            ) : null}
           </div>
-        {board === "찾아요" && (
-          <nav className="communityChips" aria-label="찾는 종류">
-            {[undefined, ...TOPICS].map((name) => (
-              <button
-                key={name ?? "전체"}
-                aria-current={topic === name ? "page" : undefined}
-                onClick={() => show("찾아요", name)}
-              >
-                {name ? TOPIC_LABEL[name] : "전체"}
-              </button>
-            ))}
-          </nav>
-        )}
-        <div className="communityTrack">
-          {items.map((post) => {
-            const place = postPlace(post, namedPlaces);
-            return (
-              <button
-                key={post.id}
-                className="communityCard"
-                onClick={() => router.push(postPath(post.id))}
-              >
-                <span className="communityCardTop">
-                  <b>{post.topic ? TOPIC_LABEL[post.topic] : BOARD_LABEL[post.board]}</b>
-                  <small>{ago(post.createdAt)}</small>
-                </span>
-                <strong>{post.title}</strong>
-                <small className="communityCardBody">{post.body}</small>
-                <small className="communityCardFoot">
-                  {post.eventTitle && (
-                    <span><CalendarDays size={12} />{post.eventTitle}</span>
-                  )}
-                  {place && (
-                    <span><MapPin size={12} />{place.name.ko}</span>
-                  )}
-                  <em>{post.nickname}</em>
-                </small>
-              </button>
-            );
-          })}
-        </div>
-        {state !== "ready" || !items.length ? (
-          <p className="notice" role="status">
-            {state === "loading"
-              ? "글을 불러오는 중…"
-              : state === "error"
-                ? message
-                : EMPTY[board]}
-          </p>
-        ) : null}
         </section>
       </div>
       {writing && (
@@ -197,42 +281,44 @@ export function CommunityBoard({
   );
 }
 
+/** 지도에서 고르지 않고 장소 이름을 직접 적겠다는 표시. */
+const TYPE_PLACE = "__직접입력";
+
 /** 게시판마다 필요한 칸이 달라, 고른 게시판에 맞는 칸만 보여준다. */
 export function Compose({
   board: initial,
   topic: initialTopic,
-  post,
   places,
   events,
-  managePassword,
   close,
 }: {
   board: Board;
   topic?: Topic;
-  post?: Post;
   places: Poi[];
   events: Entry[];
-  managePassword?: string;
   close: () => void;
 }) {
-  const { write, edit } = useCommunity();
+  const write = useCommunity((state) => state.write);
   const [board, setBoard] = useState<Board>(initial);
   const [topic, setTopic] = useState<Topic>(initialTopic ?? "일행");
   const [initialForm] = useState(() => ({
-    title: post?.title ?? "",
-    body: post?.body ?? "",
-    nickname: post?.nickname ?? "",
-    contact: post?.contact ?? "",
-    facilityId: post?.facilityId ?? "",
-    eventId: post?.eventId ?? "",
-    eventTitle: post?.eventTitle ?? "",
-    happensOn: post?.happensOn ?? "",
-    password: managePassword ?? "",
+    title: "",
+    body: "",
+    nickname: "",
+    contact: "",
+    facilityId: "",
+    placeName: "",
+    eventId: "",
+    eventTitle: "",
+    happensDay: "",
+    happensTime: "",
+    password: "",
     passwordConfirm: "",
   }));
   const [form, setForm] = useState(initialForm);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
+  const dialog = useDialogFocus<HTMLDivElement>(true, requestClose);
   const today = seoulDate();
   const [upcoming, past] = useMemo(
     () => [
@@ -245,6 +331,7 @@ export function Compose({
   const venues = places.filter((p) => p.kind === "venue");
   const asksEvent = board === "동행" || (board === "찾아요" && topic === "인연");
   const options = board === "동행" ? upcoming : past;
+  const selectedEvent = options.find((event) => event.id === form.eventId);
   const optionalEvents = useMemo(
     () => [...events].sort((a, b) => (b.start ?? "").localeCompare(a.start ?? "")),
     [events],
@@ -253,7 +340,7 @@ export function Compose({
     setForm((f) => ({ ...f, [key]: value }));
     setError("");
   };
-  const passwordProblem = post ? "" : postPasswordError(form.password, form.passwordConfirm);
+  const passwordProblem = postPasswordError(form.password, form.passwordConfirm);
   const showPasswordProblem = Boolean(error && passwordProblem);
   const passwordInvalid = showPasswordProblem &&
     (form.password.length < PASSWORD_MIN || form.password.length > PASSWORD_MAX);
@@ -261,27 +348,31 @@ export function Compose({
     form.password !== form.passwordConfirm;
 
   function requestClose() {
-    const dirty = post
-      ? Object.entries(form).some(
-          ([key, value]) => value !== initialForm[key as keyof typeof initialForm],
-        )
-      : hasDraftContent(form);
-    if (dirty && !window.confirm("작성 중인 내용이 사라져요. 그만둘까요?")) return;
+    if (
+      hasDraftContent(form) &&
+      !window.confirm("작성 중인 내용이 사라져요. 그만둘까요?")
+    )
+      return;
     close();
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!post) {
-      const passwordError = postPasswordError(form.password, form.passwordConfirm);
-      if (passwordError) {
-        setError(passwordError);
-        return;
-      }
+    const passwordError = postPasswordError(form.password, form.passwordConfirm);
+    if (passwordError) {
+      setError(passwordError);
+      return;
     }
+    // 번호를 적을지는 글쓴이가 정한다. 공개된다는 사실만 한 번 알린다.
+    if (
+      [form.title, form.body, form.contact].some(hasPhoneNumber) &&
+      !window.confirm("전화번호는 누구나 볼 수 있어요. 그대로 올릴까요?")
+    )
+      return;
     setSending(true);
     setError("");
     try {
+      const picked = form.facilityId !== TYPE_PLACE ? form.facilityId : "";
       const draft = {
         board,
         topic: board === "찾아요" ? topic : undefined,
@@ -289,17 +380,22 @@ export function Compose({
         body: form.body,
         nickname: form.nickname,
         contact: form.contact || undefined,
-        facilityId: asksEvent ? undefined : form.facilityId,
+        facilityId: asksEvent ? undefined : picked,
+        placeName: asksEvent || picked ? undefined : form.placeName || undefined,
         eventId: form.eventId || undefined,
         eventTitle: form.eventTitle || undefined,
-        happensOn: board === "꿀팁" ? undefined : form.happensOn,
+        // 동행은 공연 기간 안에서 고른 날을 쓴다. 찾아요는 시간을 몰라도 올릴 수 있다.
+        happensOn:
+          board === "동행"
+            ? form.happensDay
+            : board === "꿀팁"
+              ? undefined
+              : [form.happensDay, form.happensTime].filter(Boolean).join("T"),
       } as Draft;
-      if (post) await edit(post.id, draft, { password: form.password || undefined });
-      else
-        await write(draft, {
-          password: form.password || undefined,
-          passwordConfirm: form.passwordConfirm || undefined,
-        });
+      await write(draft, {
+        password: form.password || undefined,
+        passwordConfirm: form.passwordConfirm || undefined,
+      });
       close();
     } catch (problem) {
       setError((problem as Error).message);
@@ -308,17 +404,22 @@ export function Compose({
   }
   return (
     <div
+      ref={dialog}
       className="eventStage"
+      role="dialog"
+      aria-modal="true"
+      aria-label="글 남기기"
+      tabIndex={-1}
       onPointerDown={(e) => e.target === e.currentTarget && requestClose()}
     >
       <form
         className="communityForm surface"
         onSubmit={submit}
         noValidate
-        aria-label={post ? "글 수정" : "글 남기기"}
+        aria-label="글 남기기"
       >
         <header>
-          <h2>{post ? "글 수정" : "글 남기기"}</h2>
+          <h2>글 남기기</h2>
           <button type="button" aria-label="닫기" onClick={requestClose}>
             <X size={18} />
           </button>
@@ -329,7 +430,19 @@ export function Compose({
             <select
               name="board"
               value={board}
-              onChange={(e) => setBoard(e.target.value as Board)}
+              onChange={(e) => {
+                setBoard(e.target.value as Board);
+                setForm((current) => ({
+                  ...current,
+                  facilityId: "",
+                  placeName: "",
+                  eventId: "",
+                  eventTitle: "",
+                  happensDay: "",
+                  happensTime: "",
+                }));
+                setError("");
+              }}
             >
               {BOARDS.map((name) => (
                 <option key={name} value={name}>
@@ -348,17 +461,11 @@ export function Compose({
               >
                 {TOPICS.map((name) => (
                   <option key={name} value={name}>
-                    {TOPIC_LABEL[name]} — {TOPIC_HINT[name]}
+                    {TOPIC_LABEL[name]}: {TOPIC_HINT[name]}
                   </option>
                 ))}
               </select>
             </label>
-          )}
-          {topic === "인연" && board === "찾아요" && (
-            <p className="communityNotice">
-              상대의 실명·연락처·직장·사진은 적지 마세요. 그날 그 자리를 떠올릴
-              만큼만 적고, 연락은 <b>내 오픈채팅 링크</b>로 받습니다.
-            </p>
           )}
           {asksEvent ? (
             <>
@@ -371,7 +478,8 @@ export function Compose({
                     const picked = options.find((o) => o.id === e.target.value);
                     set("eventId", e.target.value);
                     set("eventTitle", picked?.title ?? "");
-                    if (board === "동행") set("happensOn", picked?.start ?? "");
+                    if (board === "동행")
+                      set("happensDay", eventVisitDay(picked, today));
                   }}
                 >
                   <option value="">
@@ -384,6 +492,20 @@ export function Compose({
                   ))}
                 </select>
               </label>
+              {board === "동행" && form.eventId && (
+                <label>
+                  같이 갈 날짜
+                  <input
+                    type="date"
+                    name="happensDay"
+                    value={form.happensDay}
+                    min={selectedEvent?.start}
+                    max={selectedEvent?.end}
+                    required
+                    onChange={(e) => set("happensDay", e.target.value)}
+                  />
+                </label>
+              )}
               {board === "찾아요" && !form.eventId && (
                 <label>
                   목록에 없다면 공연 이름을 직접
@@ -410,8 +532,21 @@ export function Compose({
                       {p.name.ko}
                     </option>
                   ))}
+                  <option value={TYPE_PLACE}>직접 입력하기…</option>
                 </select>
               </label>
+              {form.facilityId === TYPE_PLACE && (
+                <label>
+                  장소 이름
+                  <input
+                    name="placeName"
+                    value={form.placeName}
+                    maxLength={LIMITS.placeName}
+                    onChange={(e) => set("placeName", e.target.value)}
+                    placeholder="예: 2번 게이트 앞 벤치"
+                  />
+                </label>
+              )}
               <label>
                 공연 태그 (선택)
                 <select
@@ -436,14 +571,28 @@ export function Compose({
             </>
           )}
           {board === "찾아요" && topic !== "인연" && (
-            <label>
-              언제
-              <input
-                type="datetime-local"
-                value={form.happensOn}
-                onChange={(e) => set("happensOn", e.target.value)}
-              />
-            </label>
+            // 몇 시였는지 기억하지 못하는 사람이 많다. 둘 다 비워도 올라간다.
+            <div className="communityWhen">
+              <label>
+                언제 (선택)
+                <input
+                  type="date"
+                  name="happensDay"
+                  value={form.happensDay}
+                  onChange={(e) => set("happensDay", e.target.value)}
+                />
+              </label>
+              <label>
+                몇 시쯤 (선택)
+                <input
+                  type="time"
+                  name="happensTime"
+                  value={form.happensTime}
+                  disabled={!form.happensDay}
+                  onChange={(e) => set("happensTime", e.target.value)}
+                />
+              </label>
+            </div>
           )}
           <label>
             제목
@@ -480,53 +629,35 @@ export function Compose({
               placeholder="https://open.kakao.com/..."
             />
           </label>
-          {!post && (
-            <>
-              <label>
-                게시글 비밀번호
-                <input
-                  type="password"
-                  value={form.password}
-                  minLength={PASSWORD_MIN}
-                  maxLength={PASSWORD_MAX}
-                  required
-                  aria-invalid={passwordInvalid || undefined}
-                  autoComplete="new-password"
-                  onChange={(e) => set("password", e.target.value)}
-                />
-              </label>
-              <label>
-                비밀번호 확인
-                <input
-                  type="password"
-                  value={form.passwordConfirm}
-                  minLength={PASSWORD_MIN}
-                  maxLength={PASSWORD_MAX}
-                  required
-                  aria-invalid={passwordConfirmInvalid || undefined}
-                  autoComplete="new-password"
-                  onChange={(e) => set("passwordConfirm", e.target.value)}
-                />
-              </label>
-            </>
-          )}
-          {post?.access === "password" && !managePassword && (
-            <label>
-              게시글 비밀번호
-              <input
-                type="password"
-                value={form.password}
-                minLength={PASSWORD_MIN}
-                maxLength={PASSWORD_MAX}
-                required
-                autoComplete="current-password"
-                onChange={(e) => set("password", e.target.value)}
-              />
-            </label>
-          )}
+          <label>
+            게시글 비밀번호
+            <input
+              type="password"
+              value={form.password}
+              minLength={PASSWORD_MIN}
+              maxLength={PASSWORD_MAX}
+              required
+              aria-invalid={passwordInvalid || undefined}
+              autoComplete="new-password"
+              onChange={(e) => set("password", e.target.value)}
+            />
+          </label>
+          <label>
+            비밀번호 확인
+            <input
+              type="password"
+              value={form.passwordConfirm}
+              minLength={PASSWORD_MIN}
+              maxLength={PASSWORD_MAX}
+              required
+              aria-invalid={passwordConfirmInvalid || undefined}
+              autoComplete="new-password"
+              onChange={(e) => set("passwordConfirm", e.target.value)}
+            />
+          </label>
           <p className="communityNotice">
-            누구나 보는 글입니다. 전화번호는 남길 수 없어요. 오픈채팅 링크는
-            선택이며, 게시글 비밀번호로 수정·삭제합니다.
+            누구나 보는 글입니다. 적은 내용은 그대로 공개되니 남기고 싶지 않은
+            것은 적지 마세요. 나중에 고치거나 지울 때 이 비밀번호가 필요합니다.
           </p>
         </div>
         {/* 되돌아온 이유는 스크롤 밖으로 밀리면 안 보인다. 단추 옆에 붙여 둔다.
@@ -542,7 +673,7 @@ export function Compose({
           </button>
           <button type="submit" className="communitySubmit" disabled={sending}>
             <MessagesSquare size={15} />
-            {sending ? "저장 중…" : post ? "수정 완료" : "올리기"}
+            {sending ? "저장 중…" : "올리기"}
           </button>
         </div>
       </form>

@@ -127,4 +127,18 @@ export function migrateCommunity(db: DatabaseSync) {
       throw error;
     }
   }
+
+  if (!applied.get("005_typed_place_name")) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      // 지도 선택지에 없는 자리를 글쓴이가 직접 적은 이름.
+      if (!hasColumn(db, "post", "placeName"))
+        db.exec("ALTER TABLE post ADD COLUMN placeName TEXT");
+      record.run("005_typed_place_name", new Date().toISOString());
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  }
 }

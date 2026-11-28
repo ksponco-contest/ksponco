@@ -10,10 +10,11 @@ async function handle(request: Request, { params }: Context) {
     {
       db: runtime.db,
       limit: runtime.commentLimit,
+      globalLimit: runtime.globalCommentLimit,
       passwordLimit: runtime.commentPasswordLimit,
     },
     { postId: id, commentId },
   );
 }
 
-export { handle as DELETE };
+export { handle as DELETE, handle as PATCH };

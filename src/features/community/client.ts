@@ -68,6 +68,14 @@ export async function writeComment(postId: string, draft: CommentDraft): Promise
 export async function removeComment(postId: string, commentId: string, password: string) {
   await callNested("DELETE", postId, commentId, { password });
 }
+export async function editComment(
+  postId: string,
+  commentId: string,
+  body: string,
+  password: string,
+): Promise<Comment> {
+  return (await callNested("PATCH", postId, commentId, { body, password })).comment;
+}
 async function callNested(method: string, postId: string, commentId?: string, body?: unknown) {
   const path = `/api/park/community/${encodeURIComponent(postId)}/comments` +
     (commentId ? `/${encodeURIComponent(commentId)}` : "");

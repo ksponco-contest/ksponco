@@ -7,7 +7,7 @@ import { passwordAttempts } from "../../src/lib/community/password.ts";
 
 const known = {
   facilityIds: ["venue_kspodome", "plaza_평화의광장"],
-  eventIds: ["event_1001"],
+  events: [{ id: "event_1001", start: "2026-11-27", end: "2026-12-06" }],
 };
 const NOW = new Date("2026-11-27T12:00:00+09:00");
 const URL_BASE = "http://localhost/api/park/community";
@@ -113,11 +113,11 @@ test("검증에 걸린 글은 400과 함께 이유를 알려준다", async (t) =
   const { db, call } = server();
   t.after(() => db.close());
   const res = await call("POST", "", {
-    body: { ...tip, body: "제 번호는 010-1234-5678 입니다" },
+    body: { ...tip, body: "가".repeat(601) },
     author: "token-mine",
   });
   assert.equal(res.status, 400);
-  assert.match((await res.json()).message, /오픈채팅/);
+  assert.match((await res.json()).message, /600자/);
   // 막힌 글은 저장소에 남지 않는다.
   const list = await (await call("GET", "?board=꿀팁")).json();
   assert.deepEqual(list.items, []);
@@ -216,6 +216,26 @@ test("글은 게시글 비밀번호로만 수정할 수 있다", async (t) => {
   assert.equal(stolen.status, 403);
   const list = await (await call("GET", "?board=꿀팁")).json();
   assert.equal(list.items[0].title, "공연 태그를 더한 꿀팁");
+});
+
+test("동행 날짜는 API를 직접 호출해도 공연 기간 밖으로 저장되지 않는다", async (t) => {
+  const { db, call } = server();
+  t.after(() => db.close());
+  const response = await call("POST", "", {
+    body: {
+      board: "동행",
+      title: "기간 밖 동행",
+      body: "API 직접 호출",
+      nickname: "검증봇",
+      eventId: "event_1001",
+      happensOn: "2026-12-07",
+      password: "secret1",
+      passwordConfirm: "secret1",
+    },
+  });
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).message, /공연 기간/);
+  assert.deepEqual((await (await call("GET", "?board=동행")).json()).items, []);
 });
 
 test("게시글 비밀번호를 5번 틀리면 15분 동안 대입을 막는다", async (t) => {
@@ -349,9 +369,9 @@ test("다루지 않는 요청 방식은 405로 답한다", async (t) => {
 test("막힌 글은 도배 할당량을 깎지 않는다", async (t) => {
   const { db, call } = server();
   t.after(() => db.close());
-  // 전화번호 때문에 거절당한다.
+  // 본문이 비어 거절당한다.
   const rejected = await call("POST", "", {
-    body: { ...tip, body: "제 번호 010-1234-5678" },
+    body: { ...tip, body: "   " },
     author: "token-mine",
   });
   assert.equal(rejected.status, 400);
