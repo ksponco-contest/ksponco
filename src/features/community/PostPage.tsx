@@ -21,7 +21,7 @@ import {
 } from "@/lib/community/post";
 import type { Poi } from "@/types/park";
 import { useCommunity, getPost } from "./client";
-import { ago, BOARD_LABEL, TOPIC_LABEL, when } from "./Board";
+import { ago, BOARD_LABEL, TOPIC_LABEL, when } from "./labels";
 import { Comments } from "./Comments";
 
 export function PostPage({ id, places }: { id: string; places: Poi[] }) {
