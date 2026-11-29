@@ -94,7 +94,11 @@ def poi(id, kind, name, pos, source="osm", confidence="measured", en=None, alias
 RENAMED = {
     75956850: "서울백제어린이박물관",  # OSM: 몽촌역사관
     76425931: "국립스포츠박물관",  # OSM: 서울올림픽기념관
+    16563734: "세계평화의문",  # OSM: 올림픽공원 세계평화의문
 }
+# Buildings that are the same place as a POI below share its id, so the map shows
+# one label and one place card for them.
+BUILDING_POI_IDS = {16563734: "gate_peace"}
 # Tenant labels identify the occupied building, not a surveyed building name.
 # Compared against Naver Map at the corresponding OSM outlines, 2026-11-25.
 BUILDING_LABELS = {
@@ -165,7 +169,8 @@ for i, (t, g, typ) in features.items():
             ident = (
                 "venue_" + venue[0]
                 if venue
-                else f"osm_{typ}_{i}" + (f"_{j}" if j else "")
+                else BUILDING_POI_IDS.get(i, f"osm_{typ}_{i}")
+                + (f"_{j}" if j else "")
             )
             label = dict(
                 ko=venue[1] if venue else name,
@@ -282,7 +287,7 @@ for name, xy in [
     ("서2문", (76, 490)),
 ]:
     guide_poi("gate_" + name, "gate", name, xy)
-osm_poi("gate_peace", "gate", "세계평화의문", 16563734)
+osm_poi(BUILDING_POI_IDS[16563734], "gate", "세계평화의문", 16563734)
 osm_poi("lawn_tree", "lawn", "나홀로나무", 3739451104)
 for name, xy in [
     ("피크닉장", (258, 290)),
@@ -481,7 +486,7 @@ clearings = unary_union([Polygon(c) for c in CLEARINGS])
 forecourts = [
     Polygon(v["footprint"][0]).buffer(16)
     for v in buildings
-    if v.get("modelUrl") and v["id"] not in ("venue_stage", "osm_relation_16563734")
+    if v.get("modelUrl") and v["id"] not in ("venue_stage", "gate_peace")
 ]
 paved = unary_union(
     [unary_union(zones["plaza"]), naver_paving] + land["court"] + land["parking"] + forecourts
@@ -523,7 +528,7 @@ while gz < d:
 arenas = [
     Polygon(b["footprint"][0])
     for b in buildings
-    if b.get("modelUrl") and b["id"] not in ("venue_stage", "osm_relation_16563734")
+    if b.get("modelUrl") and b["id"] not in ("venue_stage", "gate_peace")
 ]
 aprons = (
     unary_union([g.buffer(14).difference(g) for g in arenas])
