@@ -267,6 +267,27 @@ function Atlas({ park, data, initialMode }: { park: ParkData; data: FacilityData
                     : crowd ? "현재 정보 미제공" : "조회 중…"}
                 </b>
                 {populationRange && <small>추정 인구 {populationRange}</small>}
+                {populationRange && (
+                  <div className="heatLegend">
+                    <div
+                      className="heatScale"
+                      role="img"
+                      aria-label={"지도 색: 한산에서 붐빔까지, 현재 " + population?.value}
+                    >
+                      <i
+                        style={{
+                          left:
+                            ({ 여유: 12, 보통: 38, "약간 붐빔": 62, 붐빔: 88 }[
+                              population?.value ?? ""
+                            ] ?? 50) + "%",
+                        }}
+                      />
+                    </div>
+                    <span>한산</span>
+                    <span>붐빔</span>
+                    <p>인원은 실측, 지도 위 분포는 공연·동선 기반 추정</p>
+                  </div>
+                )}
               </section>
               <div className="feedCredit">
                 <Metadata name="crowd" feed={crowd} timeLabel="조회" />
@@ -346,7 +367,10 @@ function Atlas({ park, data, initialMode }: { park: ParkData; data: FacilityData
                 aria-current={m === mode ? "page" : undefined}
                 aria-expanded={m === "탐색" ? zoneStrip : undefined}
                 onClick={() => {
-                  if (m !== "탐색") return changeMode(m);
+                  // 열린 탭을 한 번 더 누르면 탐색 탭처럼 닫고 기본 화면으로 돌아간다.
+                  // 상세 카드가 떠 있을 때는 먼저 그 탭의 목록 화면으로 돌아간다.
+                  if (m !== "탐색")
+                    return changeMode(mode === m && !detail ? "탐색" : m);
                   if (mode === m && !detail && zoneStrip) {
                     setZoneStrip(false);
                     usePark.getState().setZone(null);
