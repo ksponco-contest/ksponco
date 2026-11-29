@@ -367,7 +367,10 @@ function Atlas({ park, data, initialMode }: { park: ParkData; data: FacilityData
                 aria-current={m === mode ? "page" : undefined}
                 aria-expanded={m === "탐색" ? zoneStrip : undefined}
                 onClick={() => {
-                  if (m !== "탐색") return changeMode(m);
+                  // 열린 탭을 한 번 더 누르면 탐색 탭처럼 닫고 기본 화면으로 돌아간다.
+                  // 상세 카드가 떠 있을 때는 먼저 그 탭의 목록 화면으로 돌아간다.
+                  if (m !== "탐색")
+                    return changeMode(mode === m && !detail ? "탐색" : m);
                   if (mode === m && !detail && zoneStrip) {
                     setZoneStrip(false);
                     usePark.getState().setZone(null);
