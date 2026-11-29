@@ -267,6 +267,27 @@ function Atlas({ park, data, initialMode }: { park: ParkData; data: FacilityData
                     : crowd ? "현재 정보 미제공" : "조회 중…"}
                 </b>
                 {populationRange && <small>추정 인구 {populationRange}</small>}
+                {populationRange && (
+                  <div className="heatLegend">
+                    <div
+                      className="heatScale"
+                      role="img"
+                      aria-label={"지도 색: 한산에서 붐빔까지, 현재 " + population?.value}
+                    >
+                      <i
+                        style={{
+                          left:
+                            ({ 여유: 12, 보통: 38, "약간 붐빔": 62, 붐빔: 88 }[
+                              population?.value ?? ""
+                            ] ?? 50) + "%",
+                        }}
+                      />
+                    </div>
+                    <span>한산</span>
+                    <span>붐빔</span>
+                    <p>인원은 실측, 지도 위 분포는 공연·동선 기반 추정</p>
+                  </div>
+                )}
               </section>
               <div className="feedCredit">
                 <Metadata name="crowd" feed={crowd} timeLabel="조회" />

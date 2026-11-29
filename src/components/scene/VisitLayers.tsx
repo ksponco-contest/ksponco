@@ -4,6 +4,8 @@ import { DoubleSide, Shape, ShapeGeometry } from "three";
 import { getElevation } from "@/lib/geo/elevation";
 import { surfaceHeight } from "@/lib/geo/bridges";
 import { useVisit } from "@/features/visit/client";
+import { seoulDate } from "@/features/visit/types";
+import { CrowdHeatmap } from "./CrowdHeatmap";
 import { usePark } from "@/stores/parkStore";
 import type { ParkData, Vec2 } from "@/types/park";
 function Zone({
@@ -53,7 +55,25 @@ export function VisitLayers({ park }: { park: ParkData }) {
   const route = usePark((s) => s.layers.route),
     crowd = usePark((s) => s.layers.crowd),
     path = useVisit((s) => s.route),
-    feed = useVisit((s) => s.data.crowd);
+    feed = useVisit((s) => s.data.crowd),
+    events = useVisit((s) => s.data.events);
+  // 공원 전체 실측 인원. 추정 분포의 합계로 쓴다.
+  const whole = feed?.items.find(
+    (e) => e.populationMin !== undefined && e.populationMax !== undefined,
+  );
+  const population = whole
+    ? (whole.populationMin! + whole.populationMax!) / 2
+    : 0;
+  const today = seoulDate();
+  const showKey = (events?.items ?? [])
+    .filter((e) => e.facilityId && e.start! <= today && e.end! >= today)
+    .map((e) => e.facilityId!)
+    .sort()
+    .join(",");
+  const showVenues = useMemo(
+    () => new Set(showKey ? showKey.split(",") : []),
+    [showKey],
+  );
   const points = useMemo(
     () =>
       path.map(([x, z]): [number, number, number] => [
@@ -65,6 +85,13 @@ export function VisitLayers({ park }: { park: ParkData }) {
   );
   return (
     <>
+      {crowd && population > 0 && (
+        <CrowdHeatmap
+          park={park}
+          population={population}
+          showVenues={showVenues}
+        />
+      )}
       {route && points.length > 1 && (
         <Line points={points} color="#3182f6" lineWidth={4} />
       )}
