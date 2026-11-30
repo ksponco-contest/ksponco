@@ -33,6 +33,11 @@ export interface Entry {
   reportedCount?: number;
   populationMin?: number;
   populationMax?: number;
+  /** 인구 중 공원 방문객으로 보는 몫(서울시 비주민 비율, 0~1). */
+  visitorShare?: number;
+  /** 공단 예측: 오늘 방문객이 가장 많은 시각과 그때 예상 인원. */
+  peakHour?: number;
+  peakVisitors?: number;
   value?: string;
   observedAt?: string;
   method?: "measured" | "estimated";
