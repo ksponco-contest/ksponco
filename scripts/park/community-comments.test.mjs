@@ -21,6 +21,17 @@ const proof = {
   passwordConfirm: "1234",
 };
 
+function asyncStore(db) {
+  return new Proxy(db, {
+    get(target, property) {
+      const value = Reflect.get(target, property);
+      return typeof value === "function"
+        ? (...args) => Promise.resolve(value.apply(target, args))
+        : value;
+    },
+  });
+}
+
 async function server() {
   const db = openCommunity(":memory:");
   const post = db.create(draft, {
@@ -57,6 +68,25 @@ test("댓글은 로그인 없이 닉네임과 댓글 비밀번호로 쓴다", as
   assert.equal(comment.body, "도움됐어요");
   assert.equal(JSON.stringify(comment).includes("secret1"), false);
   assert.equal(JSON.stringify(comment).includes("passwordHash"), false);
+});
+
+test("원격 비동기 저장소에서도 댓글 목록을 돌려준다", async (t) => {
+  const db = openCommunity(":memory:");
+  t.after(() => db.close());
+  const post = db.create(draft, "author", NOW);
+  db.createComment(post.id, "원격 댓글", "원격러", "hash", NOW);
+
+  const res = await comments(
+    new Request(`http://localhost/api/park/community/${post.id}/comments`),
+    { db: asyncStore(db), limit: rateLimiter(), now: () => NOW },
+    { postId: post.id },
+  );
+
+  assert.equal(res.status, 200);
+  assert.deepEqual(
+    (await res.json()).items.map((comment) => comment.body),
+    ["원격 댓글"],
+  );
 });
 
 test("댓글 닉네임·비밀번호·비밀번호 확인은 필수다", async (t) => {

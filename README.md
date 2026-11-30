@@ -23,6 +23,12 @@ npm ci
 npm run dev
 ```
 
+Vercel 배포에서는 로컬 SQLite 대신 Turso를 사용합니다. Turso에서 발급한
+`TURSO_DATABASE_URL`과 `TURSO_AUTH_TOKEN`을 `.env.local`과 Vercel 환경변수에
+서버 전용으로 등록한 뒤, 최초 한 번 `npm run db:setup`으로 테이블과 예시 글을
+준비합니다. 두 값이 없거나 하나만 설정된 Vercel 요청은 임시 파일 DB로 대체하지
+않고 오류를 냅니다. 로컬 개발은 키를 비워 두면 기존 `var/community.db`를 사용합니다.
+
 [로컬 지도](http://localhost:3000)에서 휠로 확대하고, 드래그로 회전하고, 오른쪽 버튼 드래그로 지도를 옮길 수 있습니다. 시설을 선택하면 카메라 중심이 해당 위치로 이동합니다. 전체 보기에서 공원 경계와 접근 지하철역이 모두 들어오도록 최대 축소 거리를 정합니다. 왼쪽 사이드바는 지도 위 버튼으로 접고 펼칩니다. 모바일에서는 두 손가락으로 확대·축소하고, 하단 시트 손잡이로 시설 목록을 펼칩니다. 시설명, 영문명, 별칭, 주차구역 ID로 검색할 수 있습니다.
 
 지도에는 다음 방문 정보가 함께 표시됩니다.
@@ -85,7 +91,7 @@ blender --background --factory-startup --python-exit-code 1 --python scripts/par
 - `src/app`은 정적 페이지와 메타데이터, `src/components/ui`는 시설 탐색·정보 패널과 모바일 시트를 담당합니다.
 - `src/components/scene`은 지면, 수목, 건물, 실감형 모형(`ImmersiveLandmarks.tsx`), 공연장 실내(`Interior.tsx`), 카메라, 라벨을 나누어 렌더링합니다. 공원 전용 장면을 한 디렉터리에 모았습니다. 선택과 카메라 명령은 `src/stores/parkStore.ts`에서 공유합니다.
 - `src/lib/park`에는 공연장 좌석 시점(`interiors.ts`)과 시설 아이콘 연결(`icons.ts`)이 있습니다. 아이콘 이미지는 `public/icons/`에 둡니다.
-- `src/features/community`는 커뮤니티 화면과 브라우저 상태, `src/lib/community`는 글 검증 규칙, `src/server/community`는 SQLite 저장·HTTP 처리를 담당합니다. API와 운영 조건은 [커뮤니티 문서](docs/community.md)에 정리했습니다.
+- `src/features/community`는 커뮤니티 화면과 브라우저 상태, `src/lib/community`는 글 검증 규칙, `src/server/community`는 로컬 SQLite·배포 Turso 저장과 HTTP 처리를 담당합니다. API와 운영 조건은 [커뮤니티 문서](docs/community.md)에 정리했습니다.
 - `scripts/park/build-park.mjs`는 웹과 같은 `src/lib/geo/projection.ts`로 좌표를 변환합니다. PDF 처리·최소제곱 정렬·폴리곤 연산을 같은 Python 환경에서 실행하도록 `guide.py`와 `assemble.py`로 묶었습니다. `facilities.py`는 CP949 CSV의 표시 데이터와 FAQ 연결을, `tennis.py`와 `parking_layout.py`는 테니스장과 동부 주차장 배치를 생성합니다.
 - `public/data/park.json`은 미터 단위 장면이고 `facilities.json`은 POI ID로 연결되는 상세 데이터입니다. `context.json`은 공원 밖 시가지(OSM 건물·도로·수면)로, `npm run data`가 `context.py`로 함께 만듭니다. 공연·혼잡도·주차 오버레이와 도보 경로는 기존 장면 위에 표시합니다.
 - `public/models/park`은 Blender로 만든 공원 모형, `public/models/interior`는 공연장 실내, `public/models/immersive`는 88잔디마당·수변무대 실감형 모델입니다.

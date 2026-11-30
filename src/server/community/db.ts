@@ -26,21 +26,28 @@ export interface StoredOwner {
   authorKey: string;
 }
 
+export type MaybePromise<T> = T | Promise<T>;
+
 export interface Community {
+  list(q: { board: Board; topic?: Topic; now?: Date }, viewer?: Viewer): MaybePromise<Post[]>;
+  get(id: string, viewer?: Viewer, now?: Date): MaybePromise<Post | null>;
+  owner(id: string): MaybePromise<StoredOwner | null>;
+  create(draft: PostDraft, owner: PostOwner | string, now?: Date): MaybePromise<Post>;
+  update(id: string, draft: PostDraft, legacyAuthorKey?: string): MaybePromise<Post | null>;
+  remove(id: string, legacyAuthorKey?: string): MaybePromise<boolean>;
+  report(id: string): MaybePromise<number>;
+  listComments(postId: string, now?: Date): MaybePromise<Comment[] | null>;
+  createComment(postId: string, body: string, nickname: string, passwordHash: string, now?: Date): MaybePromise<Comment | null>;
+  commentPassword(postId: string, commentId: string): MaybePromise<string | null | undefined>;
+  updateComment(postId: string, commentId: string, body: string): MaybePromise<Comment | null>;
+  removeComment(postId: string, commentId: string): MaybePromise<boolean>;
+  reportComment(postId: string, commentId: string): MaybePromise<number>;
+  close(): MaybePromise<void>;
+}
+
+export interface LocalCommunity extends Community {
   list(q: { board: Board; topic?: Topic; now?: Date }, viewer?: Viewer): Post[];
-  get(id: string, viewer?: Viewer, now?: Date): Post | null;
-  owner(id: string): StoredOwner | null;
   create(draft: PostDraft, owner: PostOwner | string, now?: Date): Post;
-  update(id: string, draft: PostDraft, legacyAuthorKey?: string): Post | null;
-  remove(id: string, legacyAuthorKey?: string): boolean;
-  report(id: string): number;
-  listComments(postId: string, now?: Date): Comment[] | null;
-  createComment(postId: string, body: string, nickname: string, passwordHash: string, now?: Date): Comment | null;
-  commentPassword(postId: string, commentId: string): string | null | undefined;
-  updateComment(postId: string, commentId: string, body: string): Comment | null;
-  removeComment(postId: string, commentId: string): boolean;
-  reportComment(postId: string, commentId: string): number;
-  close(): void;
 }
 
 type Row = Record<string, unknown>;
@@ -56,7 +63,7 @@ function publicPost(row: Row, viewer: Viewer = {}): Post {
   return { ...post, access, canManage };
 }
 
-export function openCommunity(file = process.env.PARK_COMMUNITY_DB || "var/community.db"): Community {
+export function openCommunity(file = process.env.PARK_COMMUNITY_DB || "var/community.db"): LocalCommunity {
   if (file !== ":memory:") mkdirSync(dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
   migrateCommunity(db);
