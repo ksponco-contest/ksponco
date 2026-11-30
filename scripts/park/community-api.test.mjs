@@ -12,6 +12,17 @@ const known = {
 const NOW = new Date("2026-11-27T12:00:00+09:00");
 const URL_BASE = "http://localhost/api/park/community";
 
+function asyncStore(db) {
+  return new Proxy(db, {
+    get(target, property) {
+      const value = Reflect.get(target, property);
+      return typeof value === "function"
+        ? (...args) => Promise.resolve(value.apply(target, args))
+        : value;
+    },
+  });
+}
+
 /** 요청 하나를 처리할 준비가 된 서버. 글쓴이 토큰은 헤더로 보낸다. */
 function server() {
   const db = openCommunity(":memory:");
@@ -50,6 +61,35 @@ test("게시판을 주면 글 목록을 돌려준다", async (t) => {
   const data = await res.json();
   assert.deepEqual(data.items, []);
   assert.equal(res.headers.get("Cache-Control"), "no-store");
+});
+
+test("원격 비동기 저장소에서도 게시판 목록을 돌려준다", async (t) => {
+  const db = openCommunity(":memory:");
+  t.after(() => db.close());
+  db.create({
+    board: "꿀팁",
+    title: "원격 저장소 글",
+    body: "Turso에서 읽은 글입니다.",
+    nickname: "원격러",
+    facilityId: "venue_kspodome",
+    expiresAt: null,
+  }, "author", NOW);
+
+  const res = await community(
+    new Request(URL_BASE + "?board=꿀팁"),
+    {
+      db: asyncStore(db),
+      known,
+      limit: rateLimiter(),
+      now: () => NOW,
+    },
+  );
+
+  assert.equal(res.status, 200);
+  assert.deepEqual(
+    (await res.json()).items.map((post) => post.title),
+    ["원격 저장소 글"],
+  );
 });
 
 test("없는 게시판을 물으면 400으로 막는다", async (t) => {
