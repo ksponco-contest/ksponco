@@ -1,10 +1,12 @@
 import { rateLimiter } from "../../lib/community/post.ts";
 import { passwordAttempts } from "../../lib/community/password.ts";
+import type { Community } from "./db.ts";
 import { openCommunity } from "./db.ts";
 import { seedIfEmpty } from "./seed.ts";
+import { openTursoCommunity, resolveTursoConfig } from "./turso.ts";
 
 interface Runtime {
-  db: ReturnType<typeof openCommunity>;
+  db: Community;
   postLimit: ReturnType<typeof rateLimiter>;
   commentLimit: ReturnType<typeof rateLimiter>;
   /** 신원을 바꿔가며 들어오는 요청까지 막는 서버 전체 상한. */
@@ -13,13 +15,19 @@ interface Runtime {
   passwordLimit: ReturnType<typeof passwordAttempts>;
   commentPasswordLimit: ReturnType<typeof passwordAttempts>;
 }
-const shared = globalThis as typeof globalThis & { parkCommunityV4?: Runtime };
+const shared = globalThis as typeof globalThis & { parkCommunityV5?: Runtime };
+
+function openLocalCommunity() {
+  const db = openCommunity();
+  seedIfEmpty(db);
+  return db;
+}
 
 export function communityRuntime(): Runtime {
-  if (!shared.parkCommunityV4) {
-    const db = openCommunity();
-    seedIfEmpty(db);
-    shared.parkCommunityV4 = {
+  if (!shared.parkCommunityV5) {
+    const turso = resolveTursoConfig();
+    const db = turso ? openTursoCommunity(turso) : openLocalCommunity();
+    shared.parkCommunityV5 = {
       db,
       postLimit: rateLimiter(),
       commentLimit: rateLimiter({ burstMs: 5000, dailyLimit: 50 }),
@@ -30,5 +38,5 @@ export function communityRuntime(): Runtime {
       commentPasswordLimit: passwordAttempts(),
     };
   }
-  return shared.parkCommunityV4;
+  return shared.parkCommunityV5;
 }

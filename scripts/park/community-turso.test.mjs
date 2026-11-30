@@ -6,6 +6,7 @@ import {
   resolveTursoConfig,
 } from "../../src/server/community/turso.ts";
 import { TURSO_SCHEMA } from "../../src/server/community/turso-schema.ts";
+import { seedRemoteIfEmpty } from "../../src/server/community/seed.ts";
 
 const NOW = new Date("2026-11-27T12:00:00+09:00");
 const draft = {
@@ -19,14 +20,9 @@ const draft = {
 
 function asyncConnection(db) {
   return {
-    prepare(sql) {
-      const statement = db.prepare(sql);
-      return {
-        get: async (args = []) => statement.get(...args),
-        all: async (args = []) => statement.all(...args),
-        run: async (args = []) => statement.run(...args),
-      };
-    },
+    get: async (sql, ...args) => db.prepare(sql).get(...args),
+    all: async (sql, ...args) => db.prepare(sql).all(...args),
+    run: async (sql, ...args) => db.prepare(sql).run(...args),
     close() {
       db.close();
     },
@@ -113,4 +109,17 @@ test("Turso 저장소가 게시글과 댓글 CRUD를 비동기로 처리한다",
     sqlite.prepare("SELECT COUNT(*) AS count FROM comment").get().count,
     0,
   );
+});
+
+test("원격 DB 예시 글은 빈 저장소에 한 번만 만든다", async (t) => {
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec("PRAGMA foreign_keys = ON");
+  for (const sql of TURSO_SCHEMA) sqlite.exec(sql);
+  const db = communityFromTurso(asyncConnection(sqlite));
+  t.after(() => db.close());
+
+  assert.equal(await seedRemoteIfEmpty(db, NOW), true);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS count FROM post").get().count, 6);
+  assert.equal(await seedRemoteIfEmpty(db, NOW), false);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS count FROM post").get().count, 6);
 });

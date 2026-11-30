@@ -1,6 +1,6 @@
 import { BOARDS, expiresAt } from "../../lib/community/post.ts";
 import type { Board, PostDraft, Topic } from "../../lib/community/post.ts";
-import type { Community } from "./db.ts";
+import type { Community, LocalCommunity } from "./db.ts";
 
 /**
  * 처음 띄운 공원에 글이 하나도 없으면 게시판이 무엇을 하는 곳인지 알 수 없다.
@@ -92,7 +92,10 @@ const dayOf = (date: Date) =>
   }).format(date);
 
 /** 글이 하나도 없을 때만 보기글을 넣는다. 넣었으면 true. */
-export function seedIfEmpty(db: Community, now = new Date()): boolean {
+export function seedIfEmpty(
+  db: LocalCommunity,
+  now = new Date(),
+): boolean {
   if (BOARDS.some((board) => db.list({ board, now }).length)) return false;
   for (const { inDays, agoMinutes, ...example } of EXAMPLES) {
     const day =
@@ -105,6 +108,28 @@ export function seedIfEmpty(db: Community, now = new Date()): boolean {
       happensOn: day && (example.board === "동행" ? day : day + "T19:30"),
     };
     db.create(
+      { ...draft, expiresAt: expiresAt(draft, now) } as PostDraft,
+      "seed",
+      new Date(now.getTime() - agoMinutes * 60000),
+    );
+  }
+  return true;
+}
+
+/** 원격 DB 초기화 명령에서만 예시 글을 넣는다. 요청 처리 중에는 실행하지 않는다. */
+export async function seedRemoteIfEmpty(db: Community, now = new Date()): Promise<boolean> {
+  for (const board of BOARDS) {
+    if ((await db.list({ board, now })).length) return false;
+  }
+  for (const { inDays, agoMinutes, ...example } of EXAMPLES) {
+    const day = inDays === undefined
+      ? undefined
+      : dayOf(new Date(now.getTime() + inDays * 86400000));
+    const draft = {
+      ...example,
+      happensOn: day && (example.board === "동행" ? day : day + "T19:30"),
+    };
+    await db.create(
       { ...draft, expiresAt: expiresAt(draft, now) } as PostDraft,
       "seed",
       new Date(now.getTime() - agoMinutes * 60000),
