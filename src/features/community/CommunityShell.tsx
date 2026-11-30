@@ -20,18 +20,29 @@ export function CommunityShell({
   label?: string;
 }) {
   const box = useRef<HTMLElement>(null);
-  // 글 페이지가 떠 있는 동안 키보드는 이 페이지가 먼저 받는다. 뒤에 남아 있는 커뮤니티 게시판과 지도도
-  // Esc·Tab을 듣고 있어서, 캡처 단계에서 처리하고 그쪽으로 넘기지 않는다.
+  const closeRef = useRef(close);
+  useEffect(() => {
+    closeRef.current = close;
+  }, [close]);
+
   useEffect(() => {
     if (!overlay || !box.current) return;
     const element = box.current;
     const before = document.activeElement as HTMLElement | null;
     element.focus();
+    return () => before?.focus?.();
+  }, [overlay]);
+
+  // 글 페이지가 떠 있는 동안 키보드는 이 페이지가 먼저 받는다. 뒤에 남아 있는 커뮤니티 게시판과 지도도
+  // Esc·Tab을 듣고 있어서, 캡처 단계에서 처리하고 그쪽으로 넘기지 않는다.
+  useEffect(() => {
+    if (!overlay || !box.current) return;
+    const element = box.current;
     const keydown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopImmediatePropagation();
-        close();
+        closeRef.current();
         return;
       }
       if (event.key !== "Tab") return;
@@ -52,11 +63,8 @@ export function CommunityShell({
       }
     };
     document.addEventListener("keydown", keydown, true);
-    return () => {
-      document.removeEventListener("keydown", keydown, true);
-      before?.focus?.();
-    };
-  }, [overlay, close]);
+    return () => document.removeEventListener("keydown", keydown, true);
+  }, [overlay]);
   // 지도에서 연 글도 단독 페이지와 똑같이 화면 전체를 덮는 페이지로 보인다.
   // 다른 점은 지도가 뒤에 그대로 남아 있다는 것뿐이고, 머리의 "올림픽공원 3D"는 뒤로 가기로 지도에 돌아간다.
   if (overlay)
@@ -93,4 +101,3 @@ export function BackLink({ overlay, close }: { overlay: boolean; close: () => vo
     <Link href="/?mode=community"><ArrowLeft size={16} /> 커뮤니티로 돌아가기</Link>
   );
 }
-
