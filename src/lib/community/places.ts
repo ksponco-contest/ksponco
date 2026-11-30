@@ -37,3 +37,9 @@ export function communityPlaces(park: PlaceSource): Poi[] {
   }
   return [...byName.values()];
 }
+
+/** 화면으로 보내는 장소 한 칸. 글 화면은 이름과 종류만 쓰므로 좌표·모양은 보내지 않는다. */
+export type PlaceOption = Pick<Poi, "id" | "kind"> & { name: { ko: string } };
+export function placeOptions(park: PlaceSource): PlaceOption[] {
+  return communityPlaces(park).map((p) => ({ id: p.id, kind: p.kind, name: { ko: p.name.ko } }));
+}

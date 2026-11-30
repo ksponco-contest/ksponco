@@ -11,6 +11,7 @@ import {
 } from "react";
 import { DirectionalLight, Object3D } from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { usePathname } from "next/navigation";
 import { PerformanceMonitor } from "@react-three/drei";
 import { VisitLayers } from "./VisitLayers";
 import { EgressWalker } from "./EgressWalker";
@@ -116,6 +117,9 @@ export default function ParkCanvas({
     () => matchMedia("(min-width:1024px)").matches,
   );
   const view = usePark((s) => s.view);
+  // 커뮤니티 글 페이지가 지도를 덮고 있는 동안(/community/…)은 장면을 그리지 않는다.
+  // 지도는 그대로 남아 있어 돌아오면 다시 불러오지 않고 바로 이어 그린다.
+  const covered = usePathname().startsWith("/community/");
   const hovered = usePark((s) => s.hoveredId);
   const interior = usePark((s) => s.interior);
   const poiIds = useMemo(() => new Set(park.pois.map((p) => p.id)), [park]);
@@ -152,6 +156,7 @@ export default function ParkCanvas({
     >
       <Boundary>
         <Canvas
+          frameloop={covered ? "never" : "always"}
           dpr={[1, 2]}
           shadows={desktop}
           camera={{ fov: 48, near: 5, far: 16000, position: [0, 1800, 1600] }}

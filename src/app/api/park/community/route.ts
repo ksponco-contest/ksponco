@@ -1,6 +1,7 @@
 import park from "../../../../../public/data/park.json";
 import { communityPlaces } from "@/lib/community/places";
 import { readFeed } from "@/server/park/service";
+import { pastEvents } from "@/server/park/events";
 import { community } from "@/server/community/handle";
 import { communityRuntime } from "@/server/community/runtime";
 export const dynamic = "force-dynamic";
@@ -10,10 +11,14 @@ const facilityIds = communityPlaces(park).map((p) => p.id);
 
 /** 글이 가리킬 수 있는 공연·시설. 공연 피드가 끊기면 시설만으로 받는다. */
 async function known() {
-  const events = await readFeed("events").catch(() => null);
+  // 인연 글은 지난 3개월 공연도 고를 수 있다. 둘 다 캐시가 있어 글마다 새로 묻지 않는다.
+  const [events, past] = await Promise.all([
+    readFeed("events").catch(() => null),
+    pastEvents().catch(() => []),
+  ]);
   return {
     facilityIds,
-    events: (events?.items ?? []).map((event) => ({
+    events: [...(events?.items ?? []), ...past].map((event) => ({
       id: event.id,
       start: event.start!,
       end: event.end!,

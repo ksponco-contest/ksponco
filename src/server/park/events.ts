@@ -96,6 +96,65 @@ export function savedEvents(): Feed {
     message: "공식 일정 연결 지연 · 마지막 확인본",
   };
 }
+/** 공식 일정 한 달치(YYYYMM). */
+async function month(ym: string) {
+  const res = await fetch(officialSite + "/eventInfo/eventInfoListTextAjax.es", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nowYM: ym, plcCd: "" }),
+    signal: AbortSignal.timeout(6000),
+    cache: "no-store",
+  });
+  if (!res.ok) throw Error("공식 일정 응답 오류");
+  const data = await res.json();
+  if (!Array.isArray(data[0])) throw Error("공식 일정 형식 오류");
+  return normalize(data[0]);
+}
+
+/** 오늘 기준 몇 달 전 달의 YYYYMM. */
+function monthsAgo(today: string, n: number) {
+  const d = new Date(today.slice(0, 7) + "-15T12:00:00Z");
+  d.setUTCMonth(d.getUTCMonth() - n);
+  return d.toISOString().slice(0, 7).replace("-", "");
+}
+
+/** 끝난 공연을 되돌아볼 기간(달). 인연 글은 이 안의 공연을 고른다. */
+export const PAST_MONTHS = 3;
+
+/**
+ * 지난 3개월 안에 끝난 공연. 최근에 끝난 것부터.
+ * 지난 일정은 바뀌지 않아 12시간 동안 다시 묻지 않는다. 실패하면 마지막 목록을 그대로 쓴다.
+ */
+let past: { until: number; items: Entry[] } | undefined;
+let pastFlight: Promise<Entry[]> | undefined;
+export async function pastEvents(): Promise<Entry[]> {
+  if (past && past.until > Date.now()) return past.items;
+  pastFlight ??= (async () => {
+    const today = seoulDate();
+    const from = (() => {
+      const d = new Date(today + "T12:00:00Z");
+      d.setUTCMonth(d.getUTCMonth() - PAST_MONTHS);
+      return d.toISOString().slice(0, 10);
+    })();
+    const batches = await Promise.all(
+      Array.from({ length: PAST_MONTHS + 1 }, (_, i) => month(monthsAgo(today, i))),
+    );
+    const items = [...new Map(batches.flat().map((item) => [item.id, item])).values()]
+      .filter((e) => e.end! < today && e.end! >= from)
+      .sort((a, b) => b.end!.localeCompare(a.end!));
+    past = { until: Date.now() + 12 * 3600_000, items };
+    return items;
+  })()
+    .catch(() => {
+      past = { until: Date.now() + 10 * 60_000, items: past?.items ?? [] };
+      return past.items;
+    })
+    .finally(() => {
+      pastFlight = undefined;
+    });
+  return pastFlight;
+}
+
 export async function events(): Promise<Feed> {
   const today = seoulDate(),
     next = new Date(today.slice(0, 7) + "-15T12:00:00Z");
