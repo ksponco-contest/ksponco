@@ -88,7 +88,10 @@ test("Turso 저장소가 게시글과 댓글 CRUD를 비동기로 처리한다",
     NOW,
   );
   assert.equal((await db.owner(post.id)).passwordHash, "post-hash");
+  assert.equal((await db.get(post.id, {}, NOW)).title, draft.title);
   assert.deepEqual((await db.list({ board: "꿀팁", now: NOW })).map((item) => item.id), [post.id]);
+  assert.equal(await db.report("없는-글"), 0);
+  assert.equal(await db.report(post.id), 1);
 
   const changed = await db.update(post.id, { ...draft, title: "수정된 글" });
   assert.equal(changed.title, "수정된 글");
@@ -103,6 +106,11 @@ test("Turso 저장소가 게시글과 댓글 CRUD를 비동기로 처리한다",
   assert.equal(await db.commentPassword(post.id, comment.id), "comment-hash");
   assert.equal((await db.updateComment(post.id, comment.id, "수정 댓글")).body, "수정 댓글");
   assert.equal((await db.listComments(post.id, NOW))[0].body, "수정 댓글");
+  assert.equal(await db.reportComment(post.id, "없는-댓글"), 0);
+  assert.equal(await db.reportComment(post.id, comment.id), 1);
+
+  const disposable = await db.createComment(post.id, "삭제할 댓글", "댓글러", "hash", NOW);
+  assert.equal(await db.removeComment(post.id, disposable.id), true);
 
   assert.equal(await db.remove(post.id), true);
   assert.equal(
