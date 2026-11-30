@@ -31,7 +31,7 @@ export async function GET(request: Request) {
     if (path.length > 1)
       return Response.json(
         { points: path, from: id },
-        { headers: { "Cache-Control": "public, max-age=300" } },
+        { headers: { "Cache-Control": "public, max-age=300, s-maxage=86400" } },
       );
   }
   return Response.json({ points: [], from: null });
