@@ -4,7 +4,7 @@ import { DoubleSide, Shape, ShapeGeometry } from "three";
 import { getElevation } from "@/lib/geo/elevation";
 import { surfaceHeight } from "@/lib/geo/bridges";
 import { useVisit } from "@/features/visit/client";
-import { seoulDate } from "@/features/visit/types";
+import { useCrowdScenario } from "@/features/visit/crowdScenario";
 import { CrowdHeatmap } from "./CrowdHeatmap";
 import { usePark } from "@/stores/parkStore";
 import type { ParkData, Vec2 } from "@/types/park";
@@ -55,25 +55,17 @@ export function VisitLayers({ park }: { park: ParkData }) {
   const route = usePark((s) => s.layers.route),
     crowd = usePark((s) => s.layers.crowd),
     path = useVisit((s) => s.route),
-    feed = useVisit((s) => s.data.crowd),
-    events = useVisit((s) => s.data.events);
+    feed = useVisit((s) => s.data.crowd);
   // 공원 전체 실측 인원. 추정 분포의 합계로 쓴다.
   const whole = feed?.items.find(
     (e) => e.populationMin !== undefined && e.populationMax !== undefined,
   );
+  // 서울시 인구에는 주민이 들어 있다. 비주민 비율이 있으면 그만큼만 방문객으로 본다.
   const population = whole
-    ? (whole.populationMin! + whole.populationMax!) / 2
+    ? ((whole.populationMin! + whole.populationMax!) / 2) * (whole.visitorShare ?? 1)
     : 0;
-  const today = seoulDate();
-  const showKey = (events?.items ?? [])
-    .filter((e) => e.facilityId && e.start! <= today && e.end! >= today)
-    .map((e) => e.facilityId!)
-    .sort()
-    .join(",");
-  const showVenues = useMemo(
-    () => new Set(showKey ? showKey.split(",") : []),
-    [showKey],
-  );
+  // 공연 시각·퇴장 경로 기반 추정. 히트맵을 켰을 때만 계산하고, 새 API 호출은 없다.
+  const scenario = useCrowdScenario(crowd && population > 0);
   const points = useMemo(
     () =>
       path.map(([x, z]): [number, number, number] => [
@@ -89,7 +81,9 @@ export function VisitLayers({ park }: { park: ParkData }) {
         <CrowdHeatmap
           park={park}
           population={population}
-          showVenues={showVenues}
+          gatherings={scenario.gatherings}
+          routes={scenario.routes}
+          mode={scenario.mode}
         />
       )}
       {route && points.length > 1 && (

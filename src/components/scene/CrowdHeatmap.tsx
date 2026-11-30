@@ -8,7 +8,9 @@ import {
   type ShaderMaterial,
 } from "three";
 import { getElevation } from "@/lib/geo/elevation";
-import { crowdHeat, heatIntensity } from "@/lib/park/crowd-heat";
+import { crowdHeat, heatIntensity, type CrowdMode } from "@/lib/park/crowd-heat";
+import type { Gathering } from "@/lib/park/crowd-scenario";
+import type { EgressRoute } from "@/lib/park/egress";
 import type { ParkData } from "@/types/park";
 
 // 범례(.heatLegend)와 같은 색 단계. 한산 → 붐빔.
@@ -45,15 +47,19 @@ const fragmentShader = /* glsl */ `
 export function CrowdHeatmap({
   park,
   population,
-  showVenues,
+  gatherings,
+  routes,
+  mode,
 }: {
   park: ParkData;
   population: number;
-  showVenues: ReadonlySet<string>;
+  gatherings: Gathering[];
+  routes: EgressRoute[] | null;
+  mode: CrowdMode;
 }) {
   const heat = useMemo(
-    () => crowdHeat(park, population, showVenues),
-    [park, population, showVenues],
+    () => crowdHeat(park, population, gatherings, routes, mode),
+    [park, population, gatherings, routes, mode],
   );
   const texture = useMemo(() => {
     const t = new DataTexture(
