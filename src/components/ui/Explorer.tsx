@@ -21,7 +21,10 @@ import { communityPlaces } from "@/lib/community/places";
 import { MapLayers } from "./MapLayers";
 import { RunningPerson } from "./RunningPerson";
 import { EgressPlanner } from "@/features/visit/Egress";
+import { ParkingStrip } from "@/features/visit/ParkingStrip";
 import { seoulDate } from "@/features/visit/types";
+import { useCrowdScenario } from "@/features/visit/crowdScenario";
+import { describeGathering } from "@/lib/park/crowd-scenario";
 import { WalkPanel } from "./WalkPanel";
 import type { PickDeparture } from "../scene/WalkPickSurface";
 import { Input } from "./Input";
@@ -31,7 +34,7 @@ import {
   Metadata,
   type Mode,
 } from "@/features/visit/Panel";
-import { subscribeFeeds, useVisit } from "@/features/visit/client";
+import { subscribeFeeds, subscribeParkingSummary, useVisit } from "@/features/visit/client";
 import { buildingPoi } from "@/lib/geo/facility";
 import { nearbySubwayStations } from "@/lib/geo/subway-stations";
 import { usePark } from "@/stores/parkStore";
@@ -83,10 +86,58 @@ const modes = [
   ["혼잡도", AudioLines],
   ["커뮤니티", MessagesSquare],
 ] as const;
+const crowdLevels: Record<string, { position: number; color: string }> = {
+  여유: { position: 12, color: "var(--crowd-teal)" },
+  보통: { position: 38, color: "var(--crowd-yellow)" },
+  "약간 붐빔": { position: 62, color: "var(--crowd-orange)" },
+  붐빔: { position: 88, color: "var(--crowd-red)" },
+};
 type Popup = "status" | "layers" | null;
+
+/**
+ * 탭 ↔ 주소의 ?mode= 값. 탭마다 페이지를 나누면 3D 지도와 공원 데이터를 다시 불러오므로
+ * 한 화면에서 주소만 맞춘다. 새로고침·공유한 주소로 같은 탭이 열린다.
+ * community는 글 상세의 "커뮤니티로 돌아가기" 링크가 이미 쓰는 값이라 그대로 둔다.
+ */
+const modeSlugs: Record<Mode, string | null> = {
+  탐색: null,
+  공연: "events",
+  막차런: "lastrun",
+  주차: "parking",
+  혼잡도: "crowd",
+  커뮤니티: "community",
+};
+function modeFromUrl(): Mode {
+  const slug = new URLSearchParams(location.search).get("mode");
+  return (Object.keys(modeSlugs) as Mode[]).find((m) => modeSlugs[m] === slug) ?? "탐색";
+}
+/** 방문 기록은 쌓지 않는다. 뒤로 가기는 탭이 아니라 사이트를 떠나는 동작으로 남긴다. */
+function writeModeToUrl(mode: Mode) {
+  const url = new URL(location.href);
+  const slug = modeSlugs[mode];
+  if (slug) url.searchParams.set("mode", slug);
+  else url.searchParams.delete("mode");
+  if (url.href !== location.href) history.replaceState(null, "", url);
+}
+/** 탭마다 켜 두는 지도 레이어. */
+const modeLayers = [
+  ["events", "공연"],
+  ["parking", "주차"],
+  ["crowd", "혼잡도"],
+] as const;
+function syncLayers(mode: Mode) {
+  const state = usePark.getState();
+  for (const [key, label] of modeLayers)
+    if (state.layers[key] !== (mode === label)) state.toggle(key);
+}
 
 function Atlas({ park, data, initialMode }: { park: ParkData; data: FacilityData; initialMode: Mode }) {
   const [mode, setMode] = useState<Mode>(initialMode);
+  // 주소로 바로 연 탭도 그 탭의 지도 레이어를 켜고, 알 수 없는 ?mode= 값은 주소에서 지운다.
+  useEffect(() => {
+    syncLayers(initialMode);
+    writeModeToUrl(initialMode);
+  }, [initialMode]);
   const [popup, setPopup] = useState<Popup>(null);
   const [query, setQuery] = useState("");
   // 탐색 탭을 누르면 뜨는 존 버튼 줄. 공연 줄처럼 바깥을 눌러도 닫히지 않는다.
@@ -108,20 +159,28 @@ function Atlas({ park, data, initialMode }: { park: ParkData; data: FacilityData
   const place = pois.find((p) => p.id === selected);
   const shownEvent = feeds.events?.items.find((e) => e.id === event);
   const detail = Boolean(selected || event || interior);
-  const parking = feeds["parking-summary"];
-  const count =
-    parking?.state === "live" ? parking.items[0]?.reportedCount : undefined;
   const crowd = feeds.crowd;
   const population = crowd?.state === "live" ? crowd.items[0] : undefined;
+  const crowdLevel = crowdLevels[population?.value ?? ""];
   const { populationMin, populationMax } = population ?? {};
   const populationRange =
     populationMin !== undefined && populationMax !== undefined
       ? `${populationMin.toLocaleString("ko-KR")}~${populationMax.toLocaleString("ko-KR")}명`
       : null;
+  const visitors =
+    populationRange && population?.visitorShare !== undefined
+      ? Math.round((((populationMin! + populationMax!) / 2) * population.visitorShare) / 100) * 100
+      : null;
+  const peak = crowd?.items.find((i) => i.id === "ksponco_prediction");
+  // 범례에 붙이는 추정 근거. 혼잡도 탭을 볼 때만 계산한다(네트워크 없음).
+  const heatBasis = useCrowdScenario(mode === "혼잡도" && Boolean(populationRange));
   const search = useRef<HTMLInputElement>(null);
   const pickDeparture = useRef<PickDeparture | null>(null);
   const walkButton = useRef<HTMLButtonElement>(null);
   useEffect(subscribeFeeds, []);
+  useEffect(() => {
+    if (mode === "주차" && view === "map") return subscribeParkingSummary();
+  }, [mode, view]);
   useEffect(
     () =>
       usePark.subscribe((s, old) => {
@@ -171,12 +230,8 @@ function Atlas({ park, data, initialMode }: { park: ParkData; data: FacilityData
     setPopup(null);
     setZoneStrip(false);
     state.setZone(null);
-    for (const [key, label] of [
-      ["events", "공연"],
-      ["parking", "주차"],
-      ["crowd", "혼잡도"],
-    ] as const)
-      if (state.layers[key] !== (next === label)) state.toggle(key);
+    syncLayers(next);
+    writeModeToUrl(next);
     setMode(next);
   }
   function toggle(next: Popup) {
@@ -236,37 +291,29 @@ function Atlas({ park, data, initialMode }: { park: ParkData; data: FacilityData
             toggle={() => toggle("status")}
             pois={pois}
           />
-          {mode === "주차" && !detail && (
-            <>
-              <div className="modeSummary surface">
-                <strong>동2·남2·북2문 주차 집계</strong>
-                <b>
-                  {count === undefined
-                    ? parking
-                      ? "현재 집계 미제공"
-                      : "조회 중…"
-                    : count.toLocaleString() + "대"}
-                </b>
-                <small>실시간 잔여 면수 미제공</small>
-              </div>
-              <div className="feedCredit">
-                <Metadata name="parking-summary" feed={parking} />
-              </div>
-            </>
+          {mode === "주차" && (
+            <ParkingStrip hidden={detail || Boolean(query)} pois={pois} />
           )}
           {mode === "혼잡도" && !detail && (
             <>
               <section
-                className="modeSummary surface"
+                className="modeSummary crowdSummary surface"
                 aria-label="올림픽공원 실시간 인파"
               >
                 <strong>올림픽공원 인파 혼잡도</strong>
-                <b>
+                <b style={populationRange && crowdLevel ? {
+                  color: `color-mix(in srgb, ${crowdLevel.color} 45%, #18251f)`,
+                } : undefined}>
                   {populationRange
                     ? population?.value
                     : crowd ? "현재 정보 미제공" : "조회 중…"}
                 </b>
-                {populationRange && <small>추정 인구 {populationRange}</small>}
+                {populationRange && (
+                  <small>
+                    구역 인구 {populationRange}
+                    {visitors !== null && ` · 방문객 약 ${visitors.toLocaleString("ko-KR")}명`}
+                  </small>
+                )}
                 {populationRange && (
                   <div className="heatLegend">
                     <div
@@ -275,17 +322,30 @@ function Atlas({ park, data, initialMode }: { park: ParkData; data: FacilityData
                       aria-label={"지도 색: 한산에서 붐빔까지, 현재 " + population?.value}
                     >
                       <i
-                        style={{
-                          left:
-                            ({ 여유: 12, 보통: 38, "약간 붐빔": 62, 붐빔: 88 }[
-                              population?.value ?? ""
-                            ] ?? 50) + "%",
-                        }}
+                        style={{ left: (crowdLevel?.position ?? 50) + "%" }}
                       />
                     </div>
                     <span>한산</span>
                     <span>붐빔</span>
-                    <p>인원은 실측, 지도 위 분포는 공연·동선 기반 추정</p>
+                    <p>
+                      단계는 공원 전체 밀도 기준 · 지도 분포는 공연 시각·동선 기반 추정
+                    </p>
+                    {peak?.peakHour !== undefined && (
+                      <p className="heatPeak">
+                        공단 예측 · 오늘 남은 시간 중 가장 붐빌 때 {peak.peakHour}시
+                        {peak.peakVisitors !== undefined &&
+                          ` (약 ${(Math.round(peak.peakVisitors / 100) * 100).toLocaleString("ko-KR")}명)`}
+                      </p>
+                    )}
+                    {heatBasis.gatherings.length > 0 && (
+                      <ul className="heatBasis">
+                        {heatBasis.gatherings.map((g) => (
+                          <li key={g.venue + g.startsAt}>
+                            {describeGathering(g, heatBasis.routes)}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
                 )}
               </section>
@@ -455,7 +515,7 @@ export default function Explorer() {
   return state ? (
     <Atlas
       {...state}
-      initialMode={new URLSearchParams(location.search).get("mode") === "community" ? "커뮤니티" : "탐색"}
+      initialMode={modeFromUrl()}
     />
   ) : (
     <main className="loading">

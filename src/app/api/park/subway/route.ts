@@ -49,7 +49,7 @@ export async function GET(request: Request) {
   try {
     return Response.json(
       { source: "서울교통공사 OA-22724 최단경로이동정보", routes: await pending },
-      { headers: { "Cache-Control": "public, max-age=21600" } },
+      { headers: { "Cache-Control": "public, max-age=21600, s-maxage=21600" } },
     );
   } catch {
     return Response.json({ message: "지하철 경로를 불러오지 못했습니다." }, { status: 502 });

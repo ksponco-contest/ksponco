@@ -15,7 +15,8 @@ export type PlaceType =
   | "heritage"
   | "plaza"
   | "garden"
-  | "museum";
+  | "museum"
+  | "parking";
 
 export const typeLabels: Record<PlaceType, string> = {
   venue: "공연장",
@@ -25,6 +26,7 @@ export const typeLabels: Record<PlaceType, string> = {
   plaza: "광장과 조형물",
   garden: "꽃 정원",
   museum: "박물관과 미술관",
+  parking: "주차장",
 };
 
 export interface PlacePhoto {
@@ -32,6 +34,8 @@ export interface PlacePhoto {
   alt: string;
   /** 기관 사진 가장자리에 둥근 모서리가 이미 그려져 있으면 true. 살짝 확대해 잘라낸다. */
   rounded?: boolean;
+  /** 사진 출처. 없으면 기관 홈페이지 사진(PHOTO_CREDIT)으로 표시한다. 빈 문자열이면 표시하지 않는다. */
+  credit?: string;
 }
 
 /** "HH:MM" 두 개. 끝이 "24:00"이면 자정까지. */
@@ -68,11 +72,19 @@ export interface PlaceInfo {
   gate?: string;
   /** 지하철 출구 POI id. 없으면 가장 가까운 출구 */
   exit?: string;
-  /** 기관이 안내하는 가까운 주차장 */
-  parking?: { id: string; spaces: number; hours: string };
   /** 지붕 없는 장소면 가까운 공중화장실을 함께 보여 준다. */
   outdoor?: boolean;
 }
+
+import {
+  gateAreas,
+  lotNotes,
+  parkingEntryHours,
+  parkingFeeRows,
+  parkingGuideUrl,
+  parkingLots,
+  parkingRules,
+} from "./parking-guide.ts";
 
 const site = "https://www.ksponco.or.kr/olympicpark";
 const img = (name: string, alt: string): PlacePhoto => ({
@@ -85,10 +97,15 @@ const wide = (name: string, alt: string): PlacePhoto => ({
   src: `${site}/img/sub/${name}.jpg`,
   alt,
 });
+/** 저장소에 담아 둔 사진(public/images/places). 기관 서버가 막혀도 보인다. */
+const local = (file: string, alt: string, credit = ""): PlacePhoto => ({
+  src: `/images/places/${file}`,
+  alt,
+  credit,
+});
 const page = (mid: string) => `${site}/menu.es?mid=${mid}`;
 
 export const PHOTO_CREDIT = "사진 올림픽공원 홈페이지";
-export const PARKING_FEE = "소형 10분당 600원, 10분 안에 나가면 무료";
 /** 기관 FAQ와 잔디시설안내에서 공원 전역에 적용되는 수칙 */
 export const PARK_RULES = [
   "공원 전역 금연",
@@ -130,7 +147,6 @@ export const places: Record<string, PlaceInfo> = {
     times: VENUE_TIMES,
     gate: "gate_동2문",
     exit: "exit_3401446009",
-    parking: { id: "parking_P5", spaces: 181, hours: "06:00 ~ 22:00" },
   },
   venue_handball: {
     type: "venue",
@@ -150,7 +166,6 @@ export const places: Record<string, PlaceInfo> = {
     times: VENUE_TIMES,
     gate: "gate_동2문",
     exit: "exit_3401446009",
-    parking: { id: "parking_P6", spaces: 220, hours: "06:00 ~ 23:00" },
   },
   venue_hall: {
     type: "venue",
@@ -170,7 +185,6 @@ export const places: Record<string, PlaceInfo> = {
     times: VENUE_TIMES,
     gate: "gate_동2문",
     exit: "exit_3401446009",
-    parking: { id: "parking_P2", spaces: 380, hours: "06:00 ~ 23:00" },
   },
   facility_muse_live: {
     type: "venue",
@@ -186,7 +200,6 @@ export const places: Record<string, PlaceInfo> = {
     times: VENUE_TIMES,
     gate: "gate_동2문",
     exit: "exit_3401446009",
-    parking: { id: "parking_P2", spaces: 380, hours: "06:00 ~ 23:00" },
   },
   venue_art: {
     type: "venue",
@@ -205,7 +218,6 @@ export const places: Record<string, PlaceInfo> = {
     times: VENUE_TIMES,
     gate: "gate_남2문",
     exit: "exit_3401446009",
-    parking: { id: "parking_P7", spaces: 94, hours: "06:00 ~ 23:00" },
   },
   venue_stage: {
     type: "venue",
@@ -252,7 +264,7 @@ export const places: Record<string, PlaceInfo> = {
     zone: "자연생태존",
     en: "Picnic Area",
     intro: "숲에 둘러싸인 잔디밭, 아이들 소풍 장소로 인기",
-    photos: [img("s3_01_03_07_thumb5", "피크닉장 잔디밭")],
+    photos: [local("lawn_picnic.webp", "피크닉장 안내판과 잔디밭에서 쉬는 사람들")],
     page: page("a20402000000"),
     facts: [
       ["면적", "약 5,950㎡"],
@@ -270,7 +282,7 @@ export const places: Record<string, PlaceInfo> = {
     intro: "가운데 노천무대가 있는 공원에서 가장 넓은 잔디광장",
     story:
       "대형 야외 콘서트와 어린이 사생대회가 열리고, 둘레의 느티나무 숲은 가족 쉼터가 됩니다.",
-    photos: [img("s3_01_03_07_thumb2", "88마당 잔디광장")],
+    photos: [local("lawn_88.webp", "공연 객석이 깔린 88마당 항공 사진")],
     page: page("a20402000000"),
     facts: [
       ["면적", "약 33,000㎡"],
@@ -521,14 +533,9 @@ export const places: Record<string, PlaceInfo> = {
   osm_way_75956850: {
     type: "museum",
     zone: "자연생태존",
-    intro: "옛 몽촌역사관을 고쳐 다시 연 어린이 역사 체험 박물관",
-    story:
-      "1992년 문을 연 몽촌역사관을 리모델링해 놀이로 백제 역사를 배우는 공간으로 바꿨습니다. 종합안내도에는 아직 몽촌역사관으로 표기돼 있습니다.",
-    photos: [],
-    facts: [
-      ["옛 이름", "몽촌역사관"],
-      ["관람료", "무료"],
-    ],
+    intro: "놀이로 백제 역사를 배우는 어린이 체험 박물관",
+    photos: [local("seoul-baekje-childrens-museum.jpg", "서울백제어린이박물관 입구 전경")],
+    facts: [["관람료", "무료"]],
     times: [
       ["평일", "09:00 ~ 18:00 (17:30 입장 마감)"],
       ["주말과 공휴일", "09:30 ~ 17:30"],
@@ -541,6 +548,34 @@ export const places: Record<string, PlaceInfo> = {
 
 // 소마미술관은 건물이 둘이다. 어느 쪽을 눌러도 같은 카드를 띄운다.
 places.osm_relation_6185424_1 = places.osm_relation_6185424;
+
+// ── 주차장 ──────────────────────────────────────────────────
+// 내용은 parking-guide.ts(공식 주차 안내 페이지) 하나에서 만든다. 사진이 없어
+// 카드 머리에는 사진 대신 면수와 출입문이 들어간다(PlaceCard ParkingHero).
+const parkingZone = (gate: string): Zone =>
+  gate === "남3문" ? "문화역사존" : ["남4문", "서1문", "서2문"].includes(gate) ? "올림픽존" : "익사이팅존";
+for (const [id, lot] of Object.entries(parkingLots)) {
+  const area = gateAreas[lot.gate];
+  const notes = lotNotes(id, lot);
+  places[id] = {
+    type: "parking",
+    zone: parkingZone(lot.gate),
+    intro: lot.near.length
+      ? lot.near.map((n) => `${n.name}까지 도보 ${n.walk}`).join(" · ")
+      : `${area.facilities.slice(0, 3).join(" · ")} 방면`,
+    photos: [],
+    page: parkingGuideUrl,
+    facts: [
+      ["가능 주차대수", lot.spaces ? `${lot.spaces.toLocaleString("ko-KR")}대${lot.spacesNote ? ` (${lot.spacesNote})` : ""}` : "공식 안내 없음"],
+      ["차량 출입문", `${lot.gate} · ${lot.official ?? `${area.lots}${area.note ? ` (${area.note})` : ""}`}`],
+      ["이용 가능 시설", area.facilities.join(", ")],
+      ...(lot.near.length ? [["지하철역", "5·9호선 올림픽공원역"] as Row] : []),
+    ],
+    hours: [parkingEntryHours.slice(0, 5), parkingEntryHours.slice(-5)] as Hours,
+    times: [...parkingFeeRows, ...notes.map((n, i): Row => [i ? "" : "참고", n])],
+    rules: parkingRules,
+  };
+}
 
 export const zoneColors: Record<Zone, string> = {
   올림픽존: "#2f6fd0",

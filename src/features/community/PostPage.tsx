@@ -1,15 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import {
-  ArrowLeft,
-  CalendarDays,
-  MapPin,
-  MessagesSquare,
-  Pencil,
-  Trash2,
-} from "lucide-react";
+import { CalendarDays, MapPin, Pencil, Trash2 } from "lucide-react";
 import {
   LIMITS,
   PASSWORD_MAX,
@@ -19,13 +11,23 @@ import {
   hasPlaceName,
   type Post,
 } from "@/lib/community/post";
-import type { Poi } from "@/types/park";
+import type { PlaceOption } from "@/lib/community/places";
 import { useCommunity, getPost } from "./client";
 import { ago, BOARD_LABEL, TOPIC_LABEL, when } from "./labels";
 import { Comments } from "./Comments";
+import { BackLink, CommunityShell } from "./CommunityShell";
 
-export function PostPage({ id, places }: { id: string; places: Poi[] }) {
+export function PostPage({
+  id,
+  places,
+  overlay = false,
+}: {
+  id: string;
+  places: PlaceOption[];
+  overlay?: boolean;
+}) {
   const router = useRouter();
+  const close = useCallback(() => router.back(), [router]);
   const remove = useCommunity((state) => state.remove);
   const [post, setPost] = useState<Post | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
@@ -65,31 +67,25 @@ export function PostPage({ id, places }: { id: string; places: Poi[] }) {
   const place = post ? namedPlaces.find((item) => item.id === post.facilityId) : undefined;
   if (state !== "ready" || !post)
     return (
-      <main className="communityPage" aria-label="게시글 상세">
-        <header className="communityPageHeader">
-          <Link href="/">올림픽공원 3D</Link>
-          <span><MessagesSquare size={15} /> 커뮤니티</span>
-        </header>
+      <CommunityShell overlay={overlay} close={close}>
         <section className="communityArticle surface">
-          <Link href="/?mode=community"><ArrowLeft size={16} /> 커뮤니티로 돌아가기</Link>
+          <nav className="communityPageNav">
+            <BackLink overlay={overlay} close={close} />
+          </nav>
           <p className={state === "error" ? "communityError" : "notice"} role="status">
             {state === "loading" ? "글을 불러오는 중…" : message}
           </p>
         </section>
-      </main>
+      </CommunityShell>
     );
 
   const href = contactHref(post.contact);
   const mayManage = Boolean(post.canManage) || post.access === "password";
   return (
-    <main className="communityPage" aria-label="게시글 상세">
-      <header className="communityPageHeader">
-        <Link href="/">올림픽공원 3D</Link>
-        <span><MessagesSquare size={15} /> 커뮤니티</span>
-      </header>
+    <CommunityShell overlay={overlay} close={close}>
       <article className="communityArticle surface">
         <nav className="communityPageNav">
-          <Link href="/?mode=community"><ArrowLeft size={16} /> 커뮤니티로 돌아가기</Link>
+          <BackLink overlay={overlay} close={close} />
         </nav>
         <header className="communityArticleHead">
           <b>{post.topic ? TOPIC_LABEL[post.topic] : BOARD_LABEL[post.board]}</b>
@@ -128,7 +124,9 @@ export function PostPage({ id, places }: { id: string; places: Poi[] }) {
                 onClick={async () => {
                   try {
                     await remove(post.id, { password: password || undefined });
-                    router.push("/");
+                    // 창이면 닫기만 한다(지도와 목록은 그대로). 단독 페이지면 커뮤니티 탭을 연다.
+                    if (overlay) close();
+                    else router.push("/?mode=community");
                   } catch (error) {
                     setMessage((error as Error).message);
                   }
@@ -151,7 +149,7 @@ export function PostPage({ id, places }: { id: string; places: Poi[] }) {
         )}
         <Comments postId={post.id} />
       </article>
-    </main>
+    </CommunityShell>
   );
 }
 

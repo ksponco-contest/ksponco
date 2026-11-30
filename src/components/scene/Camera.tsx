@@ -10,7 +10,7 @@ import { getElevation } from "@/lib/geo/elevation";
 import { poiIcon, subwayLineColors } from "@/lib/park/icons";
 import { LONE_TREE } from "./LoneTree";
 import { places, zoneColors } from "@/lib/park/places";
-import { zoneIds, zoneNames } from "@/lib/park/zones";
+import { zoneIds } from "@/lib/park/zones";
 import { buildingPoi } from "@/lib/geo/facility";
 import Image from "next/image";
 
@@ -310,11 +310,7 @@ export function Labels({ park }: { park: ParkData }) {
           (poiIcon(p) && !marks.has(p.id) ? 20 : 0) +
           Math.min(
             19,
-            (
-              marks.get(p.id)?.title ??
-              (zoneSet && zoneNames.get(p.id)) ??
-              p.name.ko
-            ).length,
+            (marks.get(p.id)?.title ?? p.name.ko).length,
           ) * 5.5;
       // 존 라벨은 모두 보여야 하므로 겹치면 위아래로 비켜 놓는다.
       const offsets = compactStation
@@ -405,9 +401,7 @@ export function Labels({ park }: { park: ParkData }) {
             {poiIcon(p) && !marks.has(p.id) && (
               <Image src={poiIcon(p)!} width={16} height={16} alt="" />
             )}
-            {marks.get(p.id)?.title ??
-              (zone && zoneNames.get(p.id)) ??
-              p.name.ko}
+            {marks.get(p.id)?.title ?? p.name.ko}
           </button>
         </Html>
       ))}

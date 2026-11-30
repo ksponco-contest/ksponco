@@ -7,13 +7,18 @@ export const useVisit = create<{
   setRoute: (r: Vec2[]) => void;
 }>((set) => ({ data: {}, route: [], setRoute: (route) => set({ route }) }));
 const flights = new Map<FeedName, Promise<void>>();
+const parkingSummaryInterval = 60000;
+let lastParkingSummaryRequest = -Infinity;
 export function refresh(key: FeedName) {
   const existing = flights.get(key);
   if (existing) return existing;
+  if (key === "parking-summary") lastParkingSummaryRequest = Date.now();
   const promise = (async () => {
     let value: Feed;
     try {
-      const res = await fetch("/api/park/" + key, { cache: "no-store" });
+      // cache: "no-store"는 요청에 no-cache 헤더를 붙여 CDN 캐시까지 건너뛸 수 있다.
+      // 응답이 max-age=0이라 브라우저는 매번 새로 묻고, CDN은 s-maxage 동안 대신 답한다.
+      const res = await fetch("/api/park/" + key);
       value = await res.json();
       if (!Array.isArray(value.items)) throw Error();
     } catch {
@@ -35,10 +40,25 @@ export function refresh(key: FeedName) {
 }
 export function subscribeFeeds() {
   const load = () => {
-    if (!document.hidden) feeds.forEach(refresh);
+    if (!document.hidden)
+      feeds.filter((key) => key !== "parking-summary").forEach(refresh);
   };
   load();
   const timer = setInterval(load, 60000);
+  document.addEventListener("visibilitychange", load);
+  return () => {
+    clearInterval(timer);
+    document.removeEventListener("visibilitychange", load);
+  };
+}
+
+export function subscribeParkingSummary() {
+  const load = () => {
+    if (!document.hidden && Date.now() - lastParkingSummaryRequest >= parkingSummaryInterval)
+      void refresh("parking-summary");
+  };
+  load();
+  const timer = setInterval(load, parkingSummaryInterval);
   document.addEventListener("visibilitychange", load);
   return () => {
     clearInterval(timer);

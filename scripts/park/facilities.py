@@ -12,14 +12,16 @@ def attach_csv(pois):
     faqs = rows("FAQ")
 
     def clean(text):
-        return " ".join(html.unescape(re.sub("<[^>]*>", " ", text)).split())
+        return " ".join(html.unescape(re.sub("<[^>]*>", " ", text)).split()).replace(
+            "평화의광장", "평화의 광장"
+        )
 
     details = {}
     for p in pois:
         name = p["name"]["ko"]
         info = {}
         matches = []
-        lawn = lawns.get("88마당" if name == "88잔디마당" else name)
+        lawn = lawns.get(name)
         if lawn:
             info[lawn["개방시간"]] = lawn["개방내용"]
             info["기관 안내"] = lawn["링크"]

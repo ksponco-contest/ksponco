@@ -249,6 +249,12 @@
   text-align: center;
 }
 /* 혼잡도 히트맵 범례. 색 단계는 CrowdHeatmap 셰이더와 같다. */
+.crowdSummary {
+  --crowd-teal: #40b5a8;
+  --crowd-yellow: #f2c94c;
+  --crowd-orange: #f28f3d;
+  --crowd-red: #e04048;
+}
 .heatLegend {
   width: 100%;
   display: grid;
@@ -265,11 +271,11 @@
   border-radius: 4px;
   background: linear-gradient(
     90deg,
-    rgba(64, 181, 168, 0.35),
-    #40b5a8 20%,
-    #f2c94c 45%,
-    #f28f3d 70%,
-    #e04048
+    color-mix(in srgb, var(--crowd-teal) 35%, transparent),
+    var(--crowd-teal) 20%,
+    var(--crowd-yellow) 45%,
+    var(--crowd-orange) 70%,
+    var(--crowd-red)
   );
 }
 .heatScale i {
@@ -291,6 +297,21 @@
   margin: 2px 0 0;
   text-align: center;
   font-size: 11px;
+}
+.heatLegend p.heatPeak {
+  color: #1b1b1b;
+  font-weight: 600;
+}
+.heatBasis {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+  padding: 6px 0 0;
+  border-top: 1px solid #eceef1;
+  list-style: none;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #4b5563;
+  text-align: center;
 }
 .feedCredit {
   left: var(--edge);
@@ -2186,6 +2207,8 @@
   display: none;
 }
 .communityCard {
+  color: inherit;
+  text-decoration: none;
   width: 100%;
   min-width: 0;
   height: 100%;
@@ -2414,7 +2437,405 @@
   resize: vertical;
   line-height: 1.5;
 }
+/* ── 커뮤니티 글쓰기 페이지: 1 무엇을 → 2 대상 → 3 내용 → 4 연락·관리 ─────────── */
+.communityCompose {
+  gap: 14px;
+}
+.composeHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.composeHead h1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: -0.6px;
+}
+.composeSummary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 8px 0 0;
+}
+.composeSummary span {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+  background: #1b1b1b0f;
+}
+.composeSummary span:first-child {
+  color: #fff;
+  background: #1b1b1b;
+}
+.composeClose {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: #1b1b1b0d;
+}
+.composeRestored {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  background: #fff6d6;
+}
+.composeRestored button {
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.composeSection {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.66);
+  box-shadow: inset 0 0 0 1px rgba(27, 27, 27, 0.06);
+}
+.composeSection h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  letter-spacing: -0.3px;
+}
+.composeSection h2 span {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 12px;
+  color: #fff;
+  background: #1b1b1b;
+}
+.composeSection label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.composeSection label small,
+.composeWhen small {
+  font-weight: 500;
+  color: rgba(27, 27, 27, 0.5);
+}
+.composeSection :is(input:not([type="checkbox"]), textarea) {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid #1b1b1b24;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  background: rgba(255, 255, 255, 0.9);
+}
+.composeSection textarea {
+  resize: vertical;
+  line-height: 1.55;
+}
+.composeTwo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+/* 게시판 카드 셋 */
+.composeBoards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.composeBoards button {
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+  padding: 12px;
+  border-radius: 16px;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: inset 0 0 0 1px rgba(27, 27, 27, 0.1);
+}
+.composeBoards strong {
+  font-size: 15px;
+}
+.composeBoards small {
+  font-size: 11.5px;
+  color: rgba(27, 27, 27, 0.6);
+}
+.composeBoards button[aria-checked="true"] {
+  color: #fff;
+  background: #1b1b1b;
+  box-shadow: none;
+}
+.composeBoards button[aria-checked="true"] small {
+  color: rgba(255, 255, 255, 0.72);
+}
+/* 칩(찾는 것·장소·날짜) */
+.composeChips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.composeChips > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: inset 0 0 0 1px rgba(27, 27, 27, 0.12);
+}
+.composeChips > button small {
+  font-weight: 500;
+  color: rgba(27, 27, 27, 0.55);
+}
+.composeChips > button:is([aria-pressed="true"], [aria-checked="true"]) {
+  color: #fff;
+  background: #1b1b1b;
+  box-shadow: none;
+}
+.composeChips > button:is([aria-pressed="true"], [aria-checked="true"]) small {
+  color: rgba(255, 255, 255, 0.72);
+}
+.composeChips > input {
+  width: auto;
+  min-height: 36px;
+  border-radius: 999px;
+}
+.composeTopics > button {
+  min-height: 40px;
+}
+/* 공연 한 줄: 포스터 · 제목 · 공연장·기간 */
+.composeEvents {
+  display: grid;
+  gap: 6px;
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 2px;
+}
+.composeEvent {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 6px 6px;
+  border-radius: 14px;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: inset 0 0 0 1px rgba(27, 27, 27, 0.08);
+}
+.composeEvent .eventThumb {
+  width: 42px;
+  height: 56px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.composeEvent span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.composeEvent strong {
+  overflow: hidden;
+  font-size: 13.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.composeEvent small {
+  overflow: hidden;
+  font-size: 12px;
+  color: rgba(27, 27, 27, 0.6);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.composeEvent b {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: #1b1b1b0f;
+}
+.composeEvent[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px #1b1b1b;
+}
+/* 접는 목록(지난 공연의 달, 장소 종류, 공연 태그) */
+.composeGroup {
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.6);
+  box-shadow: inset 0 0 0 1px rgba(27, 27, 27, 0.08);
+}
+.composeGroup > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 11px 13px;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.composeGroup > summary::-webkit-details-marker {
+  display: none;
+}
+.composeGroup > summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  rotate: 45deg;
+  opacity: 0.5;
+}
+.composeGroup[open] > summary::after {
+  rotate: 225deg;
+}
+.composeGroup > summary small {
+  font-weight: 600;
+  color: rgba(27, 27, 27, 0.5);
+}
+.composeGroup > :not(summary) {
+  padding: 0 10px 10px;
+}
+.composePlaces {
+  display: grid;
+  gap: 8px;
+}
+.composeSearch {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid #1b1b1b24;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.9);
+}
+.composeSearch input {
+  border: 0 !important;
+  background: none !important;
+  padding-left: 0 !important;
+}
+.composeDays,
+.composeWhen {
+  display: grid;
+  gap: 8px;
+}
+.composeDays p,
+.composeWhen p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.composeNote {
+  font-size: 12.5px;
+  color: rgba(27, 27, 27, 0.55);
+}
+.composeLink {
+  justify-self: start;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.communityCompose .communityNotice {
+  display: flex;
+  gap: 6px;
+}
+/* 단독 글쓰기 페이지는 문서가 스크롤된다. 바깥 틀이 스크롤 영역이면 아래 올리기 줄이 붙지 않는다. */
+.communityPage:not(.communityPageCover):has(.communityCompose) {
+  overflow: visible;
+}
+/* 올리기 줄은 화면 아래에 붙어 있어 긴 글을 쓰는 중에도 남은 항목이 보인다. */
+.composeFoot {
+  position: sticky;
+  bottom: -26px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0 -26px -26px;
+  padding: 12px 26px 16px;
+  border-radius: 0 0 28px 28px;
+  background: rgba(249, 251, 247, 0.96);
+  box-shadow: 0 -1px 0 rgba(27, 27, 27, 0.08);
+}
+.composeMissing {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 12.5px;
+  color: rgba(27, 27, 27, 0.6);
+}
+.composeFoot button {
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+@media (max-width: 767px) {
+  .composeBoards {
+    grid-template-columns: 1fr;
+  }
+  .composeBoards button {
+    grid-template-columns: auto auto 1fr;
+    align-items: center;
+    column-gap: 8px;
+  }
+  .composeTwo {
+    grid-template-columns: 1fr;
+  }
+  /* 모바일 글 카드 안쪽 여백(18px 14px 22px)에 맞춘다. */
+  .composeFoot {
+    bottom: -22px;
+    margin: 0 -14px -22px;
+    padding: 12px 14px 14px;
+  }
+}
 /* 공유 가능한 게시글 상세 페이지 */
+/* 지도 화면에서 연 글: 단독 페이지와 같은 모양으로 화면 전체를 덮는다. 지도는 뒤에 남아 있다. */
+.communityPageCover {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overscroll-behavior: contain;
+}
+.communityPageCover:focus {
+  outline: none;
+}
+.communityPageHeader button {
+  padding: 0;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: -0.7px;
+  background: none;
+  cursor: pointer;
+}
 .communityPage {
   height: auto;
   min-height: 100dvh;
@@ -3441,4 +3862,288 @@
   translate: -50% 0;
   width: max-content;
   max-width: calc(100% - 2 * var(--edge));
+}
+
+/* ── 주차 탭: 주차장 카드 줄과 주차장 장소 카드 ────────────────────── */
+/* 탐색 탭 존 카드(.zoneCard)와 같은 유리 상자. 주차장이 많아 공연 줄처럼 왼쪽부터 흐른다. */
+.parkingBeam {
+  flex: 0 0 172px;
+}
+/* 상황 카드가 더 높아서, 화면 아래에 붙은 줄답게 카드 바닥을 맞춘다. */
+.parkingStrip .eventCards {
+  align-items: flex-end;
+}
+/* 맨 앞 상황 카드: 공연 카드와 같은 유리 상자에 남은 자리를 가장 크게 */
+.parkingStatus {
+  flex: 0 0 236px;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 13px 16px 14px;
+  color: var(--tint-ink);
+  border-radius: 24px;
+  background: rgba(var(--tint), var(--card-glass));
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 10px 28px rgba(27, 27, 27, 0.2);
+  backdrop-filter: blur(var(--card-blur)) saturate(1.7);
+}
+.parkingStatus > small {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(27, 27, 27, 0.6);
+}
+.parkingStatus p {
+  margin: 0;
+}
+.parkingStatusLeft {
+  font-size: 14px;
+  font-weight: 600;
+  color: rgba(27, 27, 27, 0.7);
+}
+.parkingStatusLeft strong {
+  margin-right: 3px;
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -0.8px;
+  color: #1b1b1b;
+}
+.parkingStatusAdvice {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--level, #1b1b1b);
+}
+.parkingStatusForecast {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(27, 27, 27, 0.08);
+  color: var(--level);
+}
+.parkingStatusForecast svg {
+  flex: none;
+  margin-top: 2px;
+}
+.parkingStatusForecast span {
+  display: grid;
+  gap: 1px;
+}
+.parkingStatusForecast b {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.parkingStatusForecast small {
+  font-size: 11.5px;
+  color: rgba(27, 27, 27, 0.62);
+}
+.parkingStatus a {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  width: max-content;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(27, 27, 27, 0.6);
+}
+/* 주차장 카드: 목적지 이름 → 주차장 번호·진입 문 → 도보 시간 */
+.parkingCard {
+  align-content: start;
+  gap: 5px;
+}
+.parkingCardTop {
+  display: flex;
+  height: 18px;
+  align-items: center;
+}
+.parkingCardTop i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--zone);
+}
+.parkingCardToday {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: #1b1b1b;
+  white-space: nowrap;
+}
+.parkingCardDest {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 750;
+  letter-spacing: -0.4px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.parkingCardLot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  color: rgba(27, 27, 27, 0.7);
+  white-space: nowrap;
+}
+.parkingCardLot svg {
+  flex: none;
+  color: var(--zone);
+}
+.parkingCardLot b {
+  font-weight: 750;
+  color: #1b1b1b;
+}
+.parkingCardWhere {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  font-size: 12px;
+  color: rgba(27, 27, 27, 0.62);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 장소 카드 머리: 사진 대신 주차대수·진입 출입문·실시간 집계 */
+.parkingHero {
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  padding: 18px 20px;
+  color: #1b1b1b;
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--zone) 22%, transparent), transparent 70%),
+    rgba(255, 255, 255, 0.6);
+}
+.parkingHeroMark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  padding: 3px 10px 3px 7px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 750;
+  color: #fff;
+  background: #1b1b1b;
+}
+.parkingHeroSpaces {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+.parkingHeroSpaces strong {
+  margin-right: 2px;
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+.parkingHeroSpaces small {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(27, 27, 27, 0.6);
+}
+.parkingHeroGate {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12.5px;
+  color: rgba(27, 27, 27, 0.72);
+}
+/* 예상 이용률 단계 색(공단 화면 범례와 같은 단계) */
+[data-level="여유"] {
+  --level: #16a34a;
+}
+[data-level="다소혼잡"] {
+  --level: #d99a00;
+}
+[data-level="혼잡"] {
+  --level: #e8590c;
+}
+[data-level="만차"] {
+  --level: #d92d20;
+}
+
+/* 주차장 카드의 버튼 자리: 지금 이용률 + 공연일 30분 단위 예상 */
+.parkingForecast {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.72);
+  font-size: 13px;
+}
+.parkingForecastNone {
+  color: rgba(27, 27, 27, 0.6);
+}
+.parkingForecast p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.parkingForecastNow strong {
+  font-size: 17px;
+  font-weight: 800;
+}
+.parkingForecastNow small,
+.parkingForecastNote {
+  font-size: 11.5px;
+  color: rgba(27, 27, 27, 0.6);
+}
+.parkingForecastBar {
+  flex: 1;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(27, 27, 27, 0.1);
+}
+.parkingForecastBar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--level);
+}
+.parkingForecastDay {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.parkingForecastDay span {
+  font-weight: 700;
+  color: var(--level);
+}
+.parkingForecastSlots {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 58px;
+  margin: 0;
+  padding: 0 0 14px;
+  list-style: none;
+}
+.parkingForecastSlots li {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  height: 100%;
+}
+.parkingForecastSlots i {
+  width: 100%;
+  min-height: 2px;
+  border-radius: 3px 3px 0 0;
+  background: var(--level, rgba(27, 27, 27, 0.15));
+}
+.parkingForecastSlots span {
+  position: absolute;
+  left: 0;
+  bottom: -14px;
+  font-size: 9.5px;
+  color: rgba(27, 27, 27, 0.55);
 }
