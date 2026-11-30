@@ -87,14 +87,14 @@ export async function community(
 
   if (request.method === "GET") {
     if (id) {
-      const post = db.get(id, viewer(author), now());
+      const post = await db.get(id, viewer(author), now());
       return post ? json({ post }) : fail("글을 찾을 수 없습니다.", 404);
     }
     const board = query.get("board") as Board;
     if (!BOARDS.includes(board)) return fail("게시판을 확인해주세요.", 400);
     const topic = (query.get("topic") as Topic) || undefined;
     if (topic && !TOPICS.includes(topic)) return fail("무엇을 찾는 글인지 확인해주세요.", 400);
-    return json({ items: db.list({ board, topic, now: now() }, viewer(author)) });
+    return json({ items: await db.list({ board, topic, now: now() }, viewer(author)) });
   }
 
   if (request.method === "POST") {
@@ -113,7 +113,7 @@ export async function community(
     if (room && !room.ok)
       return fail("지금은 글이 몰리고 있습니다. 잠시 뒤에 다시 올려주세요.", 429);
     const owner = { kind: "password" as const, passwordHash: await hashPassword(password.value) };
-    return json({ post: db.create(checked.value, owner, now()) }, 201);
+    return json({ post: await db.create(checked.value, owner, now()) }, 201);
   }
 
   if (request.method === "PUT") {
@@ -122,7 +122,7 @@ export async function community(
     if (!body) return fail("보낸 내용을 읽지 못했습니다.", 400);
     const checked = validatePost(body, known, now());
     if (!checked.ok) return fail(checked.message, 400);
-    const owner = db.owner(id);
+    const owner = await db.owner(id);
     if (!owner) return fail("글을 찾을 수 없습니다.", 404);
     const authorized = await owns(
       owner, author, body.password, passwordLimit,
@@ -131,13 +131,13 @@ export async function community(
     if (authorized === "blocked") return fail("비밀번호를 여러 번 틀렸습니다. 15분 후 다시 시도해주세요.", 429);
     if (!authorized)
       return fail("글을 수정할 권한을 확인하지 못했습니다.", 403);
-    const post = db.update(id, checked.value);
+    const post = await db.update(id, checked.value);
     return post ? json({ post }) : fail("글을 찾을 수 없습니다.", 404);
   }
 
   if (request.method === "DELETE") {
     if (!id) return fail("지울 글을 확인할 수 없습니다.", 400);
-    const owner = db.owner(id);
+    const owner = await db.owner(id);
     if (!owner) return fail("글을 찾을 수 없습니다.", 404);
     const body = await bodyOf(request, true);
     if (body === null) return fail("보낸 내용을 읽지 못했습니다.", 400);
@@ -148,7 +148,7 @@ export async function community(
     if (authorized === "blocked") return fail("비밀번호를 여러 번 틀렸습니다. 15분 후 다시 시도해주세요.", 429);
     if (!authorized)
       return fail("글을 지울 권한을 확인하지 못했습니다.", 403);
-    return db.remove(id)
+    return await db.remove(id)
       ? new Response(null, { status: 204 })
       : fail("글을 찾을 수 없습니다.", 404);
   }
