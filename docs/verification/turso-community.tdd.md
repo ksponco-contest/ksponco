@@ -21,6 +21,7 @@
 | 린트 | `npm run lint` | exit 0 |
 | 빌드 | `npm run build` | Next.js 16.4.6 프로덕션 빌드 성공 |
 | 커버리지 | `node --experimental-test-coverage --test scripts/park/community*.test.mjs` | 101 pass / 0 fail, 전체 line 92.11% · branch 90.55% · functions 82.35% |
+| 원격 DB | `npm run db:setup` 후 원격 카운트·런타임 목록 조회 | 테이블 3개, migration 1개, 예시 글 6개. 재실행 후에도 6개 유지 |
 
 체크포인트 커밋은 RED `968e07f`, GREEN `42822ee`, 보강 테스트 `cd72512`다.
 
@@ -37,6 +38,6 @@
 ## 보안·미검증 범위
 
 - 쿼리 값은 모두 바인딩하고 Turso 토큰은 서버 환경변수에서만 읽는다. `npm audit --omit=dev`는 취약점 0건이었다.
-- 실제 Turso 인스턴스 검증은 자격증명이 로컬에 없어 수행하지 않았다. 로컬 `.env`에는 두 Turso 키가 없고 `.env.local` 및 `.vercel/project.json`도 없다.
+- 실제 Turso 인스턴스에서 스키마 생성과 재실행, 원격 조회를 검증했다. 런타임 목록은 찾아요 3개·동행 1개·꿀팁 2개를 반환했다. 비밀 값은 출력하지 않았다.
 - 기존 `var/community.db`의 글은 자동 이전하지 않는다. 원격 DB에는 공개 예시 글만 초기화한다.
 - 도배·비밀번호 실패 제한은 기존처럼 Vercel 인스턴스 메모리에 있다. 여러 인스턴스에 분산된 공격을 막는 전역 제한은 별도 저장소가 필요하다.
