@@ -891,9 +891,17 @@ footer {
   font-size: 13px;
   font-weight: 550;
 }
+/* 서비스 주 버튼(장소 카드·공연 상세)과 같은 검정 톤 */
 .seatList button[aria-checked="true"] {
-  background: var(--accent);
+  background: #1b1b1b;
   color: white;
+}
+.interiorAction:not(.secondaryAction) {
+  background: #1b1b1b;
+  border-radius: 12px;
+}
+.interiorAction:not(.secondaryAction):hover {
+  background: #2c2c2e;
 }
 @media (max-width: 767px) {
   main {
