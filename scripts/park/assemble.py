@@ -96,17 +96,21 @@ RENAMED = {
     76425931: "국립스포츠박물관",  # OSM: 서울올림픽기념관
     16563734: "세계평화의문",  # OSM: 올림픽공원 세계평화의문
 }
+VENUE_ENGLISH = {75956853: "ticketLINK Live Arena"}
 # Buildings that are the same place as a POI below share its id, so the map shows
 # one label and one place card for them.
 BUILDING_POI_IDS = {16563734: "gate_peace"}
-# Tenant labels identify the occupied building, not a surveyed building name.
-# Compared against Naver Map at the corresponding OSM outlines, 2026-11-25.
+# Display names follow the park guide or the tenant at each mapped footprint.
 BUILDING_LABELS = {
-    75542627: "투썸플레이스 (평화의광장)",
+    75542627: "투썸플레이스 (평화의 광장)",
     75542630: "올림픽공원프라자",
-    75542631: "세븐일레븐 (평화의광장)",
+    75542631: "세븐일레븐 (평화의 광장)",
+    75956856: "올림픽수영장",
+    75956848: "실내테니스장",
+    8679966: "올림픽테니스경기장",
+    76425868: "백제집자리전시관·움집터전시관",
     76425872: "서울역사편찬원",
-    76425878: "국민체력센터의원",
+    76425878: "국민체력센터",
     76425881: "송도불고기·제일제면소",
     76425916: "시설지원센터",
 }
@@ -174,8 +178,8 @@ for i, (t, g, typ) in features.items():
             )
             label = dict(
                 ko=venue[1] if venue else name,
-                en=None if renamed else t.get("name:en"),
-                aliases=[name] if venue else ([t["name"]] if renamed else []),
+                en=None if renamed else VENUE_ENGLISH.get(i, t.get("name:en")),
+                aliases=[t["name"]] if i in BUILDING_POI_IDS and renamed else [],
             )
             b = dict(
                 id=ident,
@@ -206,8 +210,7 @@ for i, (t, g, typ) in features.items():
                     "venue",
                     venue[1],
                     b["center"],
-                    en=t.get("name:en"),
-                    aliases=[name],
+                    en=label["en"],
                 )
             buildings.append(b)
     if t.get("natural") == "water":
@@ -289,21 +292,15 @@ for name, xy in [
     guide_poi("gate_" + name, "gate", name, xy)
 osm_poi(BUILDING_POI_IDS[16563734], "gate", "세계평화의문", 16563734)
 osm_poi("lawn_tree", "lawn", "나홀로나무", 3739451104)
-for name, xy in [
-    ("피크닉장", (258, 290)),
-    ("가족놀이동산", (299, 401)),
-    ("지구촌공원", (387, 609)),
-    ("88잔디마당", (463, 422)),
+for id, name, xy in [
+    ("lawn_피크닉장", "피크닉장", (258, 290)),
+    ("lawn_가족놀이동산", "가족놀이동산", (299, 401)),
+    ("lawn_지구촌공원", "지구촌공원", (387, 609)),
+    ("lawn_88잔디마당", "88마당", (463, 422)),
 ]:
-    guide_poi(
-        "lawn_" + name,
-        "lawn",
-        name,
-        xy,
-        aliases=["88마당"] if name == "88잔디마당" else [],
-    )
+    guide_poi(id, "lawn", name, xy)
 for id, name, i in [
-    ("peace", "평화의광장", 473971980),
+    ("peace", "평화의 광장", 473971980),
     ("lake", "88호수", 222074696),
     ("moat", "몽촌해자", 6968154),
 ]:
@@ -321,7 +318,7 @@ for id, name, xy in [
 # 장소 카드가 있는 박물관·미술관은 건물과 같은 id로 라벨을 단다(공연장과 같은 방식).
 for id, name, i, aliases in [
     ("osm_way_415026027", "한성백제박물관", 415026027, ()),
-    ("osm_way_75956850", "서울백제어린이박물관", 75956850, ("몽촌역사관",)),
+    ("osm_way_75956850", "서울백제어린이박물관", 75956850, ()),
     ("osm_relation_6185424", "소마미술관", 6185424, ("SOMA",)),
 ]:
     osm_poi(id, "plaza", name, i, aliases=aliases)
@@ -411,8 +408,8 @@ parking_access = {
     "P1A": ("남2문", "K-아트홀·예술극장 방면"), "P1B": ("동2문", "K-아트홀·예술극장 방면"),
     "P2": ("동2문", "올림픽홀"), "P4": ("북2문", "올림픽수영장"),
     "P5": ("북2문", "KSPO DOME"), "P6": ("남2문", "티켓링크 라이브 아레나"),
-    "P7": ("남2문", "우리금융아트홀"), "P8": ("남4문", "평화의광장 남측·그린존"),
-    "P9": ("서1문", "평화의광장 북측"), "P10": ("서2문", "올림픽회관·올림픽파크텔"),
+    "P7": ("남2문", "우리금융아트홀"), "P8": ("남4문", "평화의 광장 남측·그린존"),
+    "P9": ("서1문", "평화의 광장 북측"), "P10": ("서2문", "올림픽회관·올림픽파크텔"),
     "P11": ("동2문", "올림픽테니스경기장"), "south3": ("남3문", "소마미술관"),
 }
 related_parking = {

@@ -51,7 +51,7 @@ const EXAMPLES: Example[] = [
   {
     board: "찾아요",
     topic: "일행",
-    title: "평화의광장에서 일행을 놓쳤어요",
+    title: "평화의 광장에서 일행을 놓쳤어요",
     body: "검정 패딩에 흰 목도리 한 친구를 찾습니다. 휴대폰 배터리가 나가서 연락이 안 돼요. 분수대 앞에서 기다리고 있습니다.",
     nickname: "길잃음",
     contact: "https://open.kakao.com/o/example2",

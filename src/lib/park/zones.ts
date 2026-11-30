@@ -80,7 +80,7 @@ export const zones: { zone: Zone; en: string; places: ZonePlace[] }[] = [
       { name: "나홀로나무", id: "lawn_tree" },
       { name: "피크닉장", id: "lawn_피크닉장" },
       { name: "무지개다리" },
-      { name: "몽촌역사관", id: "osm_way_75956850" },
+      { name: "서울백제어린이박물관", id: "osm_way_75956850" },
       { name: "청룡교" },
       { name: "까치다리" },
       { name: "오륜정" },
@@ -101,12 +101,3 @@ export const zoneIds = (zone: Zone) =>
   zones
     .find((z) => z.zone === zone)!
     .places.flatMap((p) => (p.id === undefined ? [] : [p.id].flat()));
-
-/** 존을 고른 동안 지도 라벨에 쓸 안내도 표기. 여러 건물을 묶은 항목은 각자 이름을 쓴다. */
-export const zoneNames = new Map(
-  zones.flatMap((z) =>
-    z.places.flatMap((p) =>
-      typeof p.id === "string" ? [[p.id, p.name] as const] : [],
-    ),
-  ),
-);

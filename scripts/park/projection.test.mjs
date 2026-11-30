@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { project, unproject } from "../../src/lib/geo/projection.ts";
+import { zones } from "../../src/lib/park/zones.ts";
 test("local metres agree with haversine distance and round-trip", () => {
   const a = { lat: 37.519, lon: 127.127 },
     b = { lat: 37.514, lon: 127.113 };
@@ -26,10 +27,15 @@ test("exported metre axes, venue identities, CSV links and geometry stay consist
   assert.equal(new Set(park.pois.map((p) => p.id)).size, park.pois.length);
   const dome = venues.find((b) => b.venueId === "kspodome");
   assert.ok(Math.hypot(...dome.center) < 0.1);
+  const venueOsmIds = {
+    kspodome: 75956855,
+    handball: 75956853,
+    hall: 75956846,
+    art: 75956852,
+    stage: 609827759,
+  };
   for (const b of venues) {
-    const original = raw.find(
-      (e) => e.tags?.building && e.tags.name === b.name.aliases[0],
-    );
+    const original = raw.find((e) => e.id === venueOsmIds[b.venueId]);
     const real = project(original.geometry[0], park.origin);
     assert.ok(
       b.footprint[0].some(
@@ -52,6 +58,18 @@ test("exported metre axes, venue identities, CSV links and geometry stay consist
         l.polygons.every((r) => r.length >= 4),
     ),
   );
+});
+
+test("mapped zone places share the names shown in search and place cards", () => {
+  const { buildings, pois } = JSON.parse(readFileSync("public/data/park.json"));
+  const names = new Map([...buildings, ...pois].map((place) => [place.id, place.name?.ko]));
+  for (const zone of zones) {
+    for (const { id, name } of zone.places) {
+      if (!id) continue;
+      const label = [id].flat().map((key) => names.get(key)).join("·");
+      assert.equal(label, name);
+    }
+  }
 });
 
 test("park relief surfaces and Blender landmarks ship with the static scene", () => {
