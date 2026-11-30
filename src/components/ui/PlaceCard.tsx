@@ -2,16 +2,25 @@ import { useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
 import {
   ArrowUpRight,
+  CarFront,
   Footprints,
   SquareParking,
   TrainFront,
   X,
 } from "lucide-react";
 import { RoutePlanner } from "@/features/visit/Panel";
+import { ParkingForecastPanel } from "@/features/visit/parkingForecast";
 import { InteriorButton } from "./InteriorControls";
 import {
+  countedGates,
+  parkingDestinations,
+  parkingEntryHours,
+  parkingFees,
+  parkingLots,
+  smallParkingFee,
+} from "@/lib/park/parking-guide";
+import {
   PARK_RULES,
-  PARKING_FEE,
   PHOTO_CREDIT,
   typeLabels,
   zoneColors,
@@ -124,23 +133,28 @@ function hoursStatus(info: PlaceInfo, now: Now): Status | undefined {
   const hours = info.hoursOn
     ? info.hoursOn(now.weekday, now.month)
     : info.hours;
-  const museum = info.type === "museum";
+  const museum = info.type === "museum",
+    parking = info.type === "parking";
   if (hours === null)
     return { tone: "closed", label: "오늘 휴관", text: "정기 휴관일입니다" };
   if (!hours) return undefined;
   const [from, to] = hours;
   if (now.minutes < toMinutes(from))
-    return { tone: "closed", label: "개방 전", text: `오늘 ${from}에 엽니다` };
+    return {
+      tone: "closed",
+      label: parking ? "입차 전" : "개방 전",
+      text: `오늘 ${from}${parking ? "부터 입차" : "에 엽니다"}`,
+    };
   if (now.minutes >= toMinutes(to))
     return {
       tone: "closed",
-      label: museum ? "관람 종료" : "개방 시간 끝",
-      text: `내일 ${from}에 엽니다`,
+      label: museum ? "관람 종료" : parking ? "입차 마감" : "개방 시간 끝",
+      text: parking ? `출차는 가능, 내일 ${from}부터 입차` : `내일 ${from}에 엽니다`,
     };
   return {
     tone: "open",
-    label: museum ? "관람 가능" : "지금 개방",
-    text: `${clock(to)}까지`,
+    label: museum ? "관람 가능" : parking ? "입차 가능" : "지금 개방",
+    text: `${clock(to)}까지${parking ? " 입차" : ""}`,
   };
 }
 
@@ -211,7 +225,45 @@ function Hero({ info, name }: { info: PlaceInfo; name: string }) {
           ))}
         </div>
       )}
-      {photo && <figcaption>{PHOTO_CREDIT}</figcaption>}
+      {photo && (photo.credit ?? PHOTO_CREDIT) && (
+        <figcaption>{photo.credit ?? PHOTO_CREDIT}</figcaption>
+      )}
+    </figure>
+  );
+}
+
+const count = new Intl.NumberFormat("ko-KR");
+
+/** 주차장은 사진이 없다. 사진 자리에 면수·진입 출입문·실시간 집계를 크게 보인다. */
+function ParkingHero({ id, name }: { id: string; name: string }) {
+  const lot = parkingLots[id];
+  return (
+    <figure className="placeHero parkingHero">
+      <span className="parkingHeroMark" aria-hidden="true">
+        <SquareParking size={20} />
+        {lot?.short}
+      </span>
+      <p className="parkingHeroSpaces">
+        {lot?.spaces ? (
+          <>
+            <strong>{count.format(lot.spaces)}</strong>대
+            {lot.spacesNote && <small>{lot.spacesNote}</small>}
+          </>
+        ) : (
+          <small>주차대수 공식 안내 없음</small>
+        )}
+      </p>
+      <p className="parkingHeroGate">
+        <CarFront size={14} aria-hidden="true" />
+        {lot?.gate}으로 진입 · 입차 {parkingEntryHours}
+      </p>
+      <button
+        className="placeClose"
+        aria-label={name + " 카드 닫기"}
+        onClick={() => usePark.getState().select(null)}
+      >
+        <X size={17} />
+      </button>
     </figure>
   );
 }
@@ -230,7 +282,7 @@ function Rows({ rows }: { rows: Row[] }) {
   return (
     <dl className="placeRows">
       {rows.map(([k, v]) => (
-        <div key={k}>
+        <div key={k + v}>
           <dt>{k}</dt>
           <dd>{v}</dd>
         </div>
@@ -250,6 +302,8 @@ export function PlaceCard({
   info: PlaceInfo;
 }) {
   const status = placeStatus(info);
+  const isParking = info.type === "parking",
+    lot = parkingLots[p.id];
   const exit =
     park.pois.find((q) => q.id === info.exit) ??
     nearest(
@@ -260,9 +314,10 @@ export function PlaceCard({
     park.pois.find((q) => q.id === exit?.stationId)?.subwayLines ??
     park.pois.find((q) => q.subwayLines && exit?.name.ko.startsWith(q.name.ko))
       ?.subwayLines;
-  const parking = info.parking
-    ? park.pois.find((q) => q.id === info.parking!.id)
-    : nearest(
+  const parkingGuide = parkingDestinations[p.id === "facility_muse_live" ? "venue_hall" : p.id];
+  const parking =
+    park.pois.find((q) => q.id === parkingGuide?.lots[0].id) ??
+    nearest(
         park.pois.filter((q) => q.kind === "parking"),
         p.position,
       );
@@ -272,12 +327,13 @@ export function PlaceCard({
         p.position,
       )
     : undefined;
-  const gateWalk = useWalk(info.gate ?? "auto", p.id);
-  const exitWalk = useWalk(exit?.id, p.id);
+  // 주차장 카드는 걸어서 오는 길을 보이지 않으므로 경로를 묻지 않는다.
+  const gateWalk = useWalk(isParking ? undefined : (info.gate ?? "auto"), p.id);
+  const exitWalk = useWalk(isParking ? undefined : exit?.id, p.id);
   const gate = park.pois.find((q) => q.id === (info.gate ?? gateWalk.from));
   const times: Row[] = [
     ...(info.hours && !info.hoursOn
-      ? [["개방", `${info.hours[0]} ~ ${info.hours[1]}`] as Row]
+      ? [[isParking ? "입차" : "개방", `${info.hours[0]} ~ ${info.hours[1]}`] as Row]
       : []),
     ...(info.times ?? []),
   ];
@@ -301,7 +357,11 @@ export function PlaceCard({
         )}
       </span>
       <div className="placeScroll">
-        <Hero info={info} name={p.name.ko} />
+        {isParking ? (
+          <ParkingHero id={p.id} name={p.name.ko} />
+        ) : (
+          <Hero info={info} name={p.name.ko} />
+        )}
         <header className="placeHead">
           <p className="placeTags">
             <span className="zoneTag">{info.zone}</span>
@@ -314,10 +374,16 @@ export function PlaceCard({
             </p>
           )}
           <p className="placeIntro">{info.intro}</p>
-          <div className="placeActions">
-            <RoutePlanner key={p.id} park={park} p={p} />
-            <InteriorButton p={p} />
-          </div>
+          {/* 주차장은 걸어서 찾아갈 곳이 아니라 차로 오는 곳이라, 도보 경로·보행 시점 대신
+              동2·남2·북2문 예상 이용률을 둔다. */}
+          {isParking ? (
+            <ParkingForecastPanel counted={Boolean(lot && countedGates.includes(lot.gate))} />
+          ) : (
+            <div className="placeActions">
+              <RoutePlanner key={p.id} park={park} p={p} />
+              <InteriorButton p={p} />
+            </div>
+          )}
         </header>
 
         <Section title="장소 정보">
@@ -335,9 +401,30 @@ export function PlaceCard({
           )}
         </Section>
 
-        <Section title="오는 길">
+        <Section title={isParking ? "차로 오는 길" : "오는 길"}>
           <ul className="placeWays">
-            {exit && (
+            {isParking && lot && (
+              <>
+                <li>
+                  <CarFront size={17} aria-hidden="true" />
+                  <span>
+                    <strong>{lot.gate}</strong>
+                    <small>차량 진입 출입문</small>
+                  </span>
+                </li>
+                {lot.near.map((n) => (
+                  <li key={n.name}>
+                    <Footprints size={17} aria-hidden="true" />
+                    <span>
+                      <strong>{n.name}</strong>
+                      <small>주차 후 걸어서</small>
+                    </span>
+                    <em>도보 {n.walk}</em>
+                  </li>
+                ))}
+              </>
+            )}
+            {!isParking && exit && (
               <li>
                 <TrainFront size={17} aria-hidden="true" />
                 <span>
@@ -358,7 +445,7 @@ export function PlaceCard({
                 <WalkValue m={exitWalk.meters} />
               </li>
             )}
-            {gate && (
+            {!isParking && gate && (
               <li>
                 <Footprints size={17} aria-hidden="true" />
                 <span>
@@ -368,19 +455,19 @@ export function PlaceCard({
                 <WalkValue m={gateWalk.meters} />
               </li>
             )}
-            {parking && (
+            {!isParking && parking && (
               <li>
                 <SquareParking size={17} aria-hidden="true" />
                 <span>
-                  <strong>{parking.name.ko}</strong>
-                  {info.parking && (
+                  <strong>{parkingGuide?.lots.map((lot) => lot.name).join(" · ") ?? parking.name.ko}</strong>
+                  {parkingGuide && (
                     <small>
-                      {info.parking.spaces}대, {info.parking.hours}
+                      안내 기준 {parkingGuide.lots.length > 1 && "합계 "}{parkingGuide.spaces}대 · 입차 {parkingEntryHours}
                     </small>
                   )}
-                  <small>{PARKING_FEE}</small>
+                  <small>{smallParkingFee} · {parkingFees.freeMinutes}분 이내 출차 무료</small>
                 </span>
-                {!info.parking && (
+                {!parkingGuide && (
                   <em>
                     {meters(dist(parking.position, p.position))}
                     <small>직선거리</small>
@@ -408,7 +495,7 @@ export function PlaceCard({
           </ul>
         </Section>
 
-        <Section title="이용시간">
+        <Section title={isParking ? "이용시간·요금" : "이용시간"}>
           {status && (
             <p className="placeNow" data-tone={status.tone}>
               <b>{status.label}</b>
@@ -420,7 +507,7 @@ export function PlaceCard({
 
         <Section title="주의사항">
           <ul className="placeRules">
-            {[...(info.rules ?? []), ...PARK_RULES].map((r) => (
+            {[...(info.rules ?? []), ...(isParking ? [] : PARK_RULES)].map((r) => (
               <li key={r}>{r}</li>
             ))}
           </ul>
