@@ -267,7 +267,7 @@ function Atlas({ park, data, initialMode }: { park: ParkData; data: FacilityData
               height={34}
               alt=""
             />
-            올림픽공원
+            올팍
           </button>
           <div className="atlasSearch">
             <label className="glass searchField">
