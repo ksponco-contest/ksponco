@@ -62,17 +62,26 @@
   min-height: 44px;
   padding: 0 13px;
 }
+/* 배경 상자 없이 아이콘과 글자만 지도 위에 띄운다. 지도 색에 묻히지 않게 그림자를 준다. */
 .atlasBrand {
-  gap: 7px;
-  padding: 7px 12px 7px 8px;
-  font-size: 15px;
-  line-height: 1;
-  letter-spacing: -0.35px;
-  font-weight: 700;
+  width: 130px;
+  height: 60px;
+  padding: 0;
+  gap: 8px;
+  justify-content: flex-start;
+  background: none;
+  border: 0;
+  font-size: 26px;
+  letter-spacing: -1px;
+  font-weight: 800;
+  color: #17201a;
+  text-shadow: 0 0 3px #fff, 0 0 8px #fffc;
+  cursor: pointer;
 }
 .atlasBrand img {
-  border-radius: 8px;
-  box-shadow: 0 1px 3px rgba(27, 27, 27, 0.16);
+  flex: none;
+  border-radius: 14px;
+  filter: drop-shadow(0 2px 5px #0004);
 }
 .atlasSearch {
   width: min(32vw, 365px);
@@ -411,7 +420,7 @@
     --edge: 12px;
   }
   .atlasSearch {
-    top: calc(65px + env(safe-area-inset-top));
+    top: calc(80px + env(safe-area-inset-top));
     width: calc(100% - 24px);
   }
   .atlasNav {
@@ -450,7 +459,7 @@
     padding: 0;
   }
   .modeSummary {
-    top: calc(118px + env(safe-area-inset-top));
+    top: calc(133px + env(safe-area-inset-top));
     width: max-content;
     max-width: 92vw;
   }
@@ -1676,7 +1685,7 @@
 @media (max-width: 767px) {
   /* 모바일은 검색창이 두 번째 줄에 있고, 지도 도구가 창과 겹친다. */
   .egressStage {
-    padding: calc(118px + env(safe-area-inset-top)) 10px calc(var(--dock) + 56px);
+    padding: calc(133px + env(safe-area-inset-top)) 10px calc(var(--dock) + 56px);
   }
   .atlas:has(.egressStage:not([hidden]), .egressNav) :is(.atlasTools, .atlasWalk) {
     display: none;
@@ -3224,7 +3233,7 @@
 }
 @media (max-width: 767px) {
   .communityStage {
-    padding: calc(118px + env(safe-area-inset-top)) 10px calc(var(--dock) + 56px);
+    padding: calc(133px + env(safe-area-inset-top)) 10px calc(var(--dock) + 56px);
   }
   .atlas:has(.communityStage:not([hidden])) :is(.atlasTools, .atlasWalk) {
     display: none;

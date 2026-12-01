@@ -56,6 +56,27 @@ export async function getComments(postId: string): Promise<Comment[]> {
   const data = await callNested("GET", postId);
   return data.items;
 }
+
+/**
+ * 글 상세가 글과 댓글을 동시에 요청하게 하는 자리. 글 화면이 열릴 때 미리 요청해 두고,
+ * 댓글 영역이 처음 그려질 때 takePrefetchedComments로 한 번만 꺼내 쓴다.
+ */
+const prefetched = new Map<string, Promise<Comment[]>>();
+export function prefetchComments(postId: string) {
+  if (prefetched.has(postId)) return;
+  const request = getComments(postId);
+  // 글을 못 찾아 댓글 영역이 끝내 안 나와도 처리되지 않은 거부로 남지 않게 한다.
+  request.catch(() => {});
+  prefetched.set(postId, request);
+}
+export function takePrefetchedComments(postId: string) {
+  const request = prefetched.get(postId);
+  prefetched.delete(postId);
+  return request;
+}
+export function dropPrefetchedComments(postId: string) {
+  prefetched.delete(postId);
+}
 export interface CommentDraft {
   nickname: string;
   body: string;

@@ -3,12 +3,16 @@ import "@seed-design/css/recipes/switch.css";
 import "@seed-design/css/recipes/switchmark.css";
 import "./globals.css";
 import "./atlas.css";
-export const metadata = {
-  title: "올팍 | Olympic Park Atlas",
+import type { Metadata } from "next";
+import { BrandFavicon } from "@/components/ui/Brand";
+import { brandIcon } from "@/lib/brand";
+export const metadata: Metadata = {
+  title: "올팍-올림픽공원의 모든것",
   description: "실제 지리 데이터로 둘러보는 서울 올림픽공원 공연장과 방문 시설",
+  // 주말 아이콘은 브라우저에서 BrandFavicon이 바꾼다.
   icons: {
-    icon: "/icons/woori-olpark-app-icon.png",
-    apple: "/icons/woori-olpark-app-icon.png",
+    icon: [{ url: brandIcon("weekday", 48), sizes: "48x48", type: "image/png" }],
+    apple: [{ url: brandIcon("weekday", 180), sizes: "180x180", type: "image/png" }],
   },
 };
 /**
@@ -25,6 +29,7 @@ export default function Layout({
   return (
     <html lang="ko" data-seed-color-mode="light-only">
       <body>
+        <BrandFavicon />
         {children}
         {modal}
       </body>

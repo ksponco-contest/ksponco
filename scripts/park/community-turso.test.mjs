@@ -131,3 +131,38 @@ test("원격 DB 예시 글은 빈 저장소에 한 번만 만든다", async (t) 
   assert.equal(await seedRemoteIfEmpty(db, NOW), false);
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS count FROM post").get().count, 6);
 });
+
+test("목록 조회는 만료 글을 조건으로 거르고 쿼리 한 번으로 끝난다", async (t) => {
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec("PRAGMA foreign_keys = ON");
+  for (const sql of TURSO_SCHEMA) sqlite.exec(sql);
+  const connection = asyncConnection(sqlite);
+  const queries = [];
+  const counted = {
+    ...connection,
+    get: (sql, ...args) => (queries.push(sql), connection.get(sql, ...args)),
+    all: (sql, ...args) => (queries.push(sql), connection.all(sql, ...args)),
+    run: (sql, ...args) => (queries.push(sql), connection.run(sql, ...args)),
+  };
+  const db = communityFromTurso(counted);
+  t.after(() => db.close());
+
+  const owner = { kind: "password", passwordHash: "h" };
+  const lasting = await db.create(draft, owner, NOW);
+  const expiring = await db.create(
+    { ...draft, title: "곧 사라질 글", expiresAt: "2026-11-27T13:00:00.000Z" },
+    owner,
+    NOW,
+  );
+  const later = new Date("2026-11-28T00:00:00+09:00");
+
+  queries.length = 0;
+  const items = await db.list({ board: "꿀팁", now: later });
+  assert.deepEqual(items.map((item) => item.id), [lasting.id]);
+  assert.equal(queries.length, 1);
+  assert.match(queries[0], /^\s*SELECT/);
+  // 조회는 지우지 않는다. 만료 글은 다음 글쓰기 때 정리된다.
+  assert.ok(sqlite.prepare("SELECT 1 FROM post WHERE id = ?").get(expiring.id));
+  await db.create(draft, owner, later);
+  assert.equal(sqlite.prepare("SELECT 1 FROM post WHERE id = ?").get(expiring.id), undefined);
+});
