@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, MessagesSquare } from "lucide-react";
 
@@ -66,7 +67,7 @@ export function CommunityShell({
     return () => document.removeEventListener("keydown", keydown, true);
   }, [overlay]);
   // 지도에서 연 글도 단독 페이지와 똑같이 화면 전체를 덮는 페이지로 보인다.
-  // 다른 점은 지도가 뒤에 그대로 남아 있다는 것뿐이고, 머리의 "올림픽공원 3D"는 뒤로 가기로 지도에 돌아간다.
+  // 다른 점은 지도가 뒤에 그대로 남아 있다는 것뿐이고, 머리의 "올팍"은 뒤로 가기로 지도에 돌아간다.
   if (overlay)
     return (
       <main
@@ -76,7 +77,10 @@ export function CommunityShell({
         aria-label={label}
       >
         <header className="communityPageHeader">
-          <button type="button" onClick={close}>올림픽공원 3D</button>
+          <button type="button" onClick={close}>
+            <Image src="/icons/woori-olpark-app-icon.png" width={30} height={30} alt="" />
+            올팍
+          </button>
           <span><MessagesSquare size={15} /> 커뮤니티</span>
         </header>
         {children}
@@ -85,7 +89,10 @@ export function CommunityShell({
   return (
     <main className="communityPage" aria-label={label}>
       <header className="communityPageHeader">
-        <Link href="/">올림픽공원 3D</Link>
+        <Link href="/">
+          <Image src="/icons/woori-olpark-app-icon.png" width={30} height={30} alt="" />
+          올팍
+        </Link>
         <span><MessagesSquare size={15} /> 커뮤니티</span>
       </header>
       {children}

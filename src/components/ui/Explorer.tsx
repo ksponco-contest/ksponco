@@ -262,9 +262,9 @@ function Atlas({ park, data, initialMode }: { park: ParkData; data: FacilityData
         <>
           <button className="atlasBrand glass" onClick={home}>
             <Image
-              src="/icons/olympic-park.avif"
-              width={34}
-              height={34}
+              src="/icons/woori-olpark-app-icon.png"
+              width={30}
+              height={30}
               alt=""
             />
             올팍
@@ -520,7 +520,7 @@ export default function Explorer() {
   ) : (
     <main className="loading">
       <Map />
-      <h1>올림픽공원 3D</h1>
+      <h1>올팍</h1>
       <p role="status">
         {error
           ? "지도 데이터를 불러오지 못했습니다."
