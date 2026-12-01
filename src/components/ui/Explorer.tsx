@@ -43,6 +43,8 @@ import { ParkStatus } from "./ParkStatus";
 import { PlaceCard } from "./PlaceCard";
 import { places } from "@/lib/park/places";
 import { ZoneStrip } from "./ZoneStrip";
+import { useBrandKind } from "./Brand";
+import { brandIcon } from "@/lib/brand";
 import type { ParkData, FacilityData } from "@/types/park";
 const Scene = memo(
   dynamic(() => import("../scene/ParkCanvas"), {
@@ -133,6 +135,7 @@ function syncLayers(mode: Mode) {
 
 function Atlas({ park, data, initialMode }: { park: ParkData; data: FacilityData; initialMode: Mode }) {
   const [mode, setMode] = useState<Mode>(initialMode);
+  const brand = useBrandKind();
   // 주소로 바로 연 탭도 그 탭의 지도 레이어를 켜고, 알 수 없는 ?mode= 값은 주소에서 지운다.
   useEffect(() => {
     syncLayers(initialMode);
@@ -260,12 +263,13 @@ function Atlas({ park, data, initialMode }: { park: ParkData; data: FacilityData
         <WalkPanel park={park} view={view} pickDeparture={pickDeparture} />
       ) : (
         <>
-          <button className="atlasBrand glass" onClick={home}>
+          <button className="atlasBrand" onClick={home}>
             <Image
-              src="/icons/woori-olpark-app-icon.png"
-              width={30}
-              height={30}
+              src={brandIcon(brand, 180)}
+              width={52}
+              height={52}
               alt=""
+              unoptimized
             />
             올팍
           </button>
