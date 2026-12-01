@@ -73,6 +73,7 @@ export function openCommunity(file = process.env.PARK_COMMUNITY_DB || "var/commu
   const sweep = db.prepare("DELETE FROM post WHERE expiresAt IS NOT NULL AND expiresAt <= ?");
   const select = db.prepare(`SELECT ${PUBLIC}, authorKey, passwordHash FROM post
     WHERE board = ? AND (? IS NULL OR topic = ?) AND reports < ?
+      AND (expiresAt IS NULL OR expiresAt > ?)
     ORDER BY createdAt DESC, rowid DESC`);
   const selectOne = db.prepare(`SELECT ${PUBLIC}, authorKey, passwordHash FROM post
     WHERE id = ? AND reports < ? AND (expiresAt IS NULL OR expiresAt > ?)`);
@@ -100,9 +101,9 @@ export function openCommunity(file = process.env.PARK_COMMUNITY_DB || "var/commu
   const countComment = db.prepare("SELECT reports FROM comment WHERE id = ? AND postId = ?");
 
   return {
+    // 만료된 글은 조건으로 걸러낸다. 실제로 지우는 일은 글을 쓸 때(create) 한다.
     list({ board, topic, now = new Date() }, viewer = {}) {
-      sweep.run(now.toISOString());
-      return (select.all(board, topic ?? null, topic ?? null, REPORTS_HIDDEN) as Row[])
+      return (select.all(board, topic ?? null, topic ?? null, REPORTS_HIDDEN, now.toISOString()) as Row[])
         .map((row) => publicPost(row, viewer));
     },
     get(id, viewer = {}, now = new Date()) {
@@ -120,6 +121,7 @@ export function openCommunity(file = process.env.PARK_COMMUNITY_DB || "var/commu
         ...draft, id: randomUUID(), reports: 0, createdAt: now.toISOString(),
         updatedAt: null, access: owner.kind, canManage: owner.kind !== "password",
       };
+      sweep.run(post.createdAt);
       insert.run(
         ...FIELDS.map((field) => post[field] ?? null),
         owner.kind === "legacy" ? owner.authorKey : "",

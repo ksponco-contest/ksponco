@@ -12,7 +12,7 @@ import {
   type Post,
 } from "@/lib/community/post";
 import type { PlaceOption } from "@/lib/community/places";
-import { useCommunity, getPost } from "./client";
+import { useCommunity, getPost, prefetchComments, dropPrefetchedComments } from "./client";
 import { ago, BOARD_LABEL, TOPIC_LABEL, when } from "./labels";
 import { Comments } from "./Comments";
 import { BackLink, CommunityShell } from "./CommunityShell";
@@ -47,6 +47,9 @@ export function PostPage({
   }, [id]);
   useEffect(() => {
     let current = true;
+    // 댓글은 글을 다 받은 뒤에야 화면에 나온다. 그때 요청하면 글 → 댓글 순서로 기다리므로
+    // 글과 함께 미리 요청해 두고, 댓글 영역이 나타나면 그 응답을 받아 쓴다.
+    prefetchComments(id);
     getPost(id).then(
       (found) => {
         if (!current) return;
@@ -60,7 +63,10 @@ export function PostPage({
         setMessage(error.message);
       },
     );
-    return () => { current = false; };
+    return () => {
+      current = false;
+      dropPrefetchedComments(id);
+    };
   }, [id]);
 
   const namedPlaces = useMemo(() => places.filter(hasPlaceName), [places]);

@@ -14,13 +14,20 @@ import type { Community, StoredOwner, Viewer } from "./db.ts";
 export const AUTHOR_HEADER = "x-park-author";
 export interface Deps {
   db: Community;
-  known: Known;
+  /**
+   * 글이 가리킬 수 있는 공연·시설. 글을 쓰거나 고칠 때만 필요하므로, 함수로 주면
+   * 그때만 불러온다. 조회 요청이 공연 피드 응답을 기다리지 않게 하기 위해서다.
+   */
+  known: Known | (() => Promise<Known>);
   limit: ReturnType<typeof rateLimiter>;
   /** 신원을 바꿔가며 들어오는 글까지 막는 서버 전체 상한. */
   globalLimit?: ReturnType<typeof rateLimiter>;
   passwordLimit?: ReturnType<typeof passwordAttempts>;
   now?: () => Date;
 }
+
+const resolveKnown = async (known: Deps["known"]) =>
+  typeof known === "function" ? await known() : known;
 
 const json = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -100,7 +107,7 @@ export async function community(
   if (request.method === "POST") {
     const body = await bodyOf(request);
     if (!body) return fail("보낸 내용을 읽지 못했습니다.", 400);
-    const checked = validatePost(body, known, now());
+    const checked = validatePost(body, await resolveKnown(known), now());
     if (!checked.ok) return fail(checked.message, 400);
     const password = validatePassword(body.password);
     if (!password.ok) return fail(password.message, 400);
@@ -120,7 +127,7 @@ export async function community(
     if (!id) return fail("수정할 글을 확인할 수 없습니다.", 400);
     const body = await bodyOf(request);
     if (!body) return fail("보낸 내용을 읽지 못했습니다.", 400);
-    const checked = validatePost(body, known, now());
+    const checked = validatePost(body, await resolveKnown(known), now());
     if (!checked.ok) return fail(checked.message, 400);
     const owner = await db.owner(id);
     if (!owner) return fail("글을 찾을 수 없습니다.", 404);

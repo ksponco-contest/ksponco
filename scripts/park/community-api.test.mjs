@@ -456,3 +456,46 @@ test("상세 조회는 만료·없는 글을 404로 답한다", async (t) => {
   t.after(() => db.close());
   assert.equal((await call("GET", "?id=missing")).status, 404);
 });
+
+test("조회는 공연·시설 목록을 부르지 않고, 글쓰기와 수정에서만 부른다", async (t) => {
+  const db = openCommunity(":memory:");
+  t.after(() => db.close());
+  let calls = 0;
+  const lazyKnown = async () => {
+    calls += 1;
+    return known;
+  };
+  const call = (method, query = "", body) =>
+    community(
+      new Request(URL_BASE + query, {
+        method,
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }),
+      { db, known: lazyKnown, limit: rateLimiter(), now: () => NOW },
+    );
+
+  assert.equal((await call("GET", "?board=꿀팁")).status, 200);
+  assert.equal(calls, 0);
+  const created = await call("POST", "", tip);
+  assert.equal(created.status, 201);
+  assert.equal(calls, 1);
+  const { post } = await created.json();
+  assert.equal((await call("GET", "?id=" + post.id)).status, 200);
+  assert.equal(calls, 1);
+  const edited = await call("PUT", "?id=" + post.id, { ...tip, title: "고친 꿀팁" });
+  assert.equal(edited.status, 200);
+  assert.equal(calls, 2);
+});
+
+test("로컬 DB도 목록에서 만료 글을 거르고, 실제 삭제는 글쓰기 때 한다", (t) => {
+  const db = openCommunity(":memory:");
+  t.after(() => db.close());
+  const draft = { board: "꿀팁", title: "글", body: "본문", nickname: "n", facilityId: "venue_kspodome" };
+  const lasting = db.create({ ...draft, expiresAt: null }, "seed", NOW);
+  const expiring = db.create({ ...draft, expiresAt: "2026-11-27T13:00:00.000Z" }, "seed", NOW);
+  const later = new Date("2026-11-28T00:00:00+09:00");
+  assert.deepEqual(db.list({ board: "꿀팁", now: later }).map((p) => p.id), [lasting.id]);
+  assert.ok(db.owner(expiring.id));
+  db.create({ ...draft, expiresAt: null }, "seed", later);
+  assert.equal(db.owner(expiring.id), null);
+});

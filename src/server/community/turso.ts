@@ -63,13 +63,15 @@ export function resolveTursoConfig(
 
 export function communityFromTurso(db: TursoConnection): Community {
   return {
+    // 조회는 쿼리 한 번(HTTP 왕복 한 번)으로 끝낸다. 만료된 글은 조건으로 거르고,
+    // 실제 삭제는 글을 쓸 때(create) 한다.
     async list({ board, topic, now = new Date() }, viewer = {}) {
-      await db.run("DELETE FROM post WHERE expiresAt IS NOT NULL AND expiresAt <= ?", now.toISOString());
       const rows = await db.all(
         `SELECT ${PUBLIC}, authorKey, passwordHash FROM post
           WHERE board = ? AND (? IS NULL OR topic = ?) AND reports < ?
+            AND (expiresAt IS NULL OR expiresAt > ?)
           ORDER BY createdAt DESC, rowid DESC`,
-        board, topic ?? null, topic ?? null, REPORTS_HIDDEN,
+        board, topic ?? null, topic ?? null, REPORTS_HIDDEN, now.toISOString(),
       );
       return rows.map((row) => publicPost(row, viewer));
     },
@@ -100,6 +102,7 @@ export function communityFromTurso(db: TursoConnection): Community {
         access: owner.kind,
         canManage: owner.kind !== "password",
       };
+      await db.run("DELETE FROM post WHERE expiresAt IS NOT NULL AND expiresAt <= ?", post.createdAt);
       await db.run(
         `INSERT INTO post (${PUBLIC}, authorKey, passwordHash)
           VALUES (${FIELDS.map(() => "?").join(", ")}, ?, ?)`,

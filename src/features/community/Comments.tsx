@@ -10,6 +10,7 @@ import {
 } from "@/lib/community/post";
 import {
   getComments,
+  takePrefetchedComments,
   editComment,
   removeComment,
   writeComment,
@@ -39,7 +40,8 @@ export function Comments({ postId }: { postId: string }) {
   };
   useEffect(() => {
     let current = true;
-    getComments(postId).then(
+    // 글 화면이 글과 함께 미리 보낸 요청이 있으면 그 응답을 쓴다.
+    (takePrefetchedComments(postId) ?? getComments(postId)).then(
       (comments) => current && setItems(comments),
       (error: Error) => current && setMessage(error.message),
     );
