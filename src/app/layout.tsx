@@ -4,8 +4,12 @@ import "@seed-design/css/recipes/switchmark.css";
 import "./globals.css";
 import "./atlas.css";
 export const metadata = {
-  title: "올림픽공원 3D | Olympic Park Atlas",
+  title: "올팍 | Olympic Park Atlas",
   description: "실제 지리 데이터로 둘러보는 서울 올림픽공원 공연장과 방문 시설",
+  icons: {
+    icon: "/icons/woori-olpark-app-icon.png",
+    apple: "/icons/woori-olpark-app-icon.png",
+  },
 };
 /**
  * modal: 지도 화면에서 커뮤니티 글을 열면 지도를 그대로 둔 채 그 위에 띄우는 자리

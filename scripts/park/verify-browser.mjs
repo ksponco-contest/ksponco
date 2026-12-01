@@ -71,10 +71,18 @@ try {
       .waitFor();
     await page.getByRole("button", { name: "공연 상세 닫기" }).click();
     await menu("막차런").click();
-    await page
-      .getByRole("heading", { name: "막차런", exact: true })
-      .waitFor();
-    await page.locator(".row").filter({ hasText: "KSPO DOME" }).first().click();
+    const egressDialog = page.getByRole("dialog", { name: "어느 공연장인가요?" });
+    await egressDialog.waitFor();
+    const firstEgressControl = egressDialog.locator("button:not([disabled])").first();
+    const lastEgressControl = egressDialog.locator("button:not([disabled])").last();
+    await lastEgressControl.focus();
+    await page.keyboard.press("Tab");
+    assert.equal(
+      await firstEgressControl.evaluate((element) => document.activeElement === element),
+      true,
+      "막차런의 마지막 제어에서 Tab을 눌러도 첫 항목으로 돌아오지 않음",
+    );
+    await egressDialog.getByRole("button", { name: /KSPO DOME/ }).click();
     const eventPicker = page.getByLabel("공연 선택");
     assert.ok((await eventPicker.locator("option").count()) > 2);
     await eventPicker.selectOption("");
@@ -160,6 +168,13 @@ try {
     assert.match(
       await page.locator(".egressHint").filter({ hasText: "서울역" }).textContent(),
       /\d{2}:\d{2} 출발.+\d{2}:\d{2} 도착.+환승.+가장 늦은 경로/,
+    );
+    await page.keyboard.press("Escape");
+    await egressDialog.waitFor({ state: "hidden" });
+    assert.equal(
+      await menu("막차런").evaluate((element) => document.activeElement === element),
+      true,
+      "막차런을 닫은 뒤 메뉴 버튼으로 포커스가 돌아오지 않음",
     );
     await menu("주차").click();
     await page.locator(".modeSummary").waitFor();

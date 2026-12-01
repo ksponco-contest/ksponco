@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarDays, MapPin, Pencil, Trash2 } from "lucide-react";
+import { CalendarDays, MapPin, MessageCircle, Pencil, Trash2 } from "lucide-react";
 import {
   LIMITS,
   PASSWORD_MAX,
@@ -97,7 +97,7 @@ export function PostPage({
         <dl>
           {post.eventTitle && <div className="dlrow"><dt><CalendarDays size={14} /> 공연</dt><dd>{post.eventTitle}</dd></div>}
           {(place || post.placeName) && <div className="dlrow"><dt><MapPin size={14} /> 장소</dt><dd>{place ? place.name.ko : post.placeName}</dd></div>}
-          {post.contact && <div className="dlrow"><dt>연락</dt><dd>{href ? <a href={href} target="_blank" rel="noreferrer noopener">{post.contact}</a> : post.contact}</dd></div>}
+          {post.contact && <div className="dlrow"><dt><MessageCircle size={14} /> 연락</dt><dd>{href ? <a href={href} target="_blank" rel="noreferrer noopener">연락 링크 열기</a> : post.contact}</dd></div>}
         </dl>
         {mayManage && (
           <section className="communityManage" aria-label="게시글 관리">

@@ -12,7 +12,7 @@ type Props = { params: Promise<{ id: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const post = await communityRuntime().db.get(id);
-  if (!post) return { title: "커뮤니티 | 올림픽공원 3D" };
+  if (!post) return { title: "커뮤니티 | 올팍" };
   const description = post.body.replace(/\s+/g, " ").slice(0, 90);
   return {
     title: `${post.title} | 올림픽공원 커뮤니티`,

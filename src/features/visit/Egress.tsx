@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import {
   ArrowLeft,
@@ -55,6 +55,8 @@ const modes = [
   { id: "지하철", deadline: "목적역행 막차 출발", kind: null, Icon: TrainFrontTunnel, hint: "막차 시간표로" },
 ] as const;
 type Mode = (typeof modes)[number]["id"];
+
+const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])";
 
 /** Rides to the city's departure points, measured by scripts/park/transit.mjs. */
 interface TransitTable {
@@ -324,6 +326,8 @@ export function EgressPlanner({
   hidden?: boolean;
   close: () => void;
 }) {
+  const dialog = useRef<HTMLElement>(null);
+  const closeRef = useRef(close);
   const [routes, setRoutes] = useState<EgressRoute[] | null>(null),
     [trains, setTrains] = useState<LastTrainTable | null>(null),
     [transit, setTransit] = useState<TransitTable | null>(null),
@@ -351,6 +355,44 @@ export function EgressPlanner({
     routes: OfficialSubwayRoute[];
     failed: boolean;
   } | null>(null);
+
+  useEffect(() => {
+    closeRef.current = close;
+  }, [close]);
+  useEffect(() => {
+    if (hidden || collapsed || !dialog.current) return;
+    const element = dialog.current;
+    const previous = document.activeElement;
+    const focusable = () =>
+      [...element.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+        (item) => item.getClientRects().length > 0,
+      );
+    focusable()[0]?.focus();
+    const keydown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        closeRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const items = focusable();
+      if (!items.length) return;
+      const first = items[0], last = items.at(-1)!;
+      if (event.shiftKey && (document.activeElement === first || !element.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !element.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", keydown, true);
+    return () => {
+      document.removeEventListener("keydown", keydown, true);
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+    };
+  }, [hidden, collapsed]);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -1145,8 +1187,10 @@ export function EgressPlanner({
       <div className="egressStage" hidden={hidden || collapsed}>
         <div className="egressBeam">
           <article
+            ref={dialog}
             className="egressModal"
             role="dialog"
+            aria-modal="true"
             aria-labelledby="egress-title"
           >
             {event && venue && <PosterTint event={event} />}
