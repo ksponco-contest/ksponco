@@ -1,10 +1,10 @@
+import { PARK, isParkNight } from "@/lib/park/daylight";
 import type { Entry, Feed } from "@/features/visit/types";
 
 // Olympic Park (KSPO DOME) in the KMA 5 km forecast grid. Computed from the park
 // origin with the KMA Lambert conformal conic conversion; Seoul City Hall gives
 // the published (60, 127) with the same formula.
 const GRID = { nx: 62, ny: 126 };
-const PARK = { latitude: 37.5192, longitude: 127.1275 };
 const KMA = "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/";
 
 type Sky = NonNullable<Entry["sky"]>;
@@ -128,31 +128,6 @@ async function openMeteoWeather(): Promise<Feed> {
   });
 }
 
-/** 공원 위치의 태양 고도(도). NOAA 근사식으로 낮·밤 아이콘을 고르는 데만 쓴다. */
-function solarElevation(date: Date) {
-  const rad = Math.PI / 180;
-  const day = date.getTime() / 86400000 - 10957.5; // days since J2000.0
-  const anomaly = (357.529 + 0.98560028 * day) * rad;
-  const longitude =
-    (280.459 + 0.98564736 * day) * rad +
-    (1.915 * Math.sin(anomaly) + 0.02 * Math.sin(2 * anomaly)) * rad;
-  const obliquity = (23.439 - 0.00000036 * day) * rad;
-  const declination = Math.asin(Math.sin(obliquity) * Math.sin(longitude));
-  const ascension = Math.atan2(
-    Math.cos(obliquity) * Math.sin(longitude),
-    Math.cos(longitude),
-  );
-  const sidereal = (280.46061837 + 360.98564736629 * day) * rad;
-  const hour = sidereal + PARK.longitude * rad - ascension;
-  const latitude = PARK.latitude * rad;
-  return (
-    Math.asin(
-      Math.sin(latitude) * Math.sin(declination) +
-        Math.cos(latitude) * Math.cos(declination) * Math.cos(hour),
-    ) / rad
-  );
-}
-
 const labels: Record<Sky, string> = {
   clear: "맑음",
   cloudy: "구름 많음",
@@ -179,7 +154,7 @@ function weatherFeed(
         temperature: Math.round(temperature * 10) / 10,
         humidity: Number.isFinite(humidity) ? Math.round(humidity) : undefined,
         // 해가 지평선 아래면 밤 아이콘을 쓴다(대기 굴절 보정 -0.833°).
-        night: solarElevation(new Date()) < -0.833,
+        night: isParkNight(new Date()),
       },
     ],
     source,
