@@ -70,7 +70,8 @@ profiles = {
         (0.81, 0.72),
         (0.79, 0.55),
         (0.72, 0.39),
-        (0.60, 0.13),
+        # Keep the infield above the baked park terrain and its court markings.
+        (0.60, 0.20),
     ],
     "stage": [
         (1, 0),

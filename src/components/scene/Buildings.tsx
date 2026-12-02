@@ -9,17 +9,25 @@ import type { ParkBuilding } from "@/types/park";
 // labeled: 시설 라벨(Labels)이 따로 그려지는 건물. 이 건물은 hover 라벨을 띄우지 않는다.
 function Landmark({ b, labeled, night }: { night: boolean; b: ParkBuilding; labeled: boolean }) {
   const { scene } = useGLTF(b.modelUrl!);
+  const walk = usePark((s) => s.view === "walk");
+  const receiveShadow = walk || b.id !== "osm_relation_9229376";
   const model = useMemo(() => {
     const copy = scene.clone(true);
     copy.traverse((part) => {
       if (part instanceof Mesh) {
-        part.castShadow = part.receiveShadow = true;
+        part.castShadow = true;
         if (part.material instanceof MeshStandardMaterial)
           part.material = part.material.clone();
       }
     });
     return copy;
   }, [scene]);
+  useEffect(() => {
+    // The overview shadow map produces stripes on the velodrome's shallow bowl.
+    model.traverse((part) => {
+      if (part instanceof Mesh) part.receiveShadow = receiveShadow;
+    });
+  }, [model, receiveShadow]);
   const selected = usePark((s) => s.selectedId === b.id),
     hovered = usePark((s) => s.hoveredId === b.id);
   useEffect(() => {
