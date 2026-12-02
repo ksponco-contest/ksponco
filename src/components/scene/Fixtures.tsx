@@ -52,7 +52,9 @@ const parts: Part[] = [
 function Instances({
   part,
   fixtures,
+  night,
 }: {
+  night: boolean;
   part: Part;
   fixtures: ParkData["fixtures"];
 }) {
@@ -88,15 +90,23 @@ function Instances({
       castShadow
     >
       <boxGeometry />
-      <meshStandardMaterial color={part.color} />
+      <meshStandardMaterial color={part.color}
+        emissive={night && part === parts.at(-1) ? "#ffd59c" : "#000000"} />
     </instancedMesh>
   );
 }
-export function Fixtures({ park }: { park: ParkData }) {
+export function Fixtures({ park, night }: { park: ParkData; night: boolean }) {
   return (
     <>
+      {night && park.fixtures.map(({ kind, source, position: [x, z], yaw }) =>
+        kind === "lamp" && source === "osm" ? (
+          <pointLight key={x + "," + z} color="#ffcc88" intensity={120}
+            distance={23} decay={2}
+            position={[x + 0.37 * Math.sin(yaw), getElevation(x, z) + 4.25, z + 0.37 * Math.cos(yaw)]} />
+        ) : null
+      )}
       {parts.map((p, i) => (
-        <Instances key={i} part={p} fixtures={park.fixtures} />
+        <Instances night={night} key={i} part={p} fixtures={park.fixtures} />
       ))}
     </>
   );

@@ -11,7 +11,7 @@ const overlay = {
   toneMapped: false,
 };
 
-export function SubwayLines({ origin }: { origin: GeoPoint }) {
+export function SubwayLines({ origin, night }: { origin: GeoPoint; night: boolean }) {
   const routes = useMemo(
     () => subwayLines.map(({ line, coordinates }) => ({
       line,
@@ -29,7 +29,7 @@ export function SubwayLines({ origin }: { origin: GeoPoint }) {
         <Line
           key={`outline-${line}`}
           points={points}
-          color="#ffffff"
+          color={night ? "#202e41" : "#ffffff"}
           lineWidth={4.8}
           renderOrder={1}
           {...overlay}
@@ -41,7 +41,9 @@ export function SubwayLines({ origin }: { origin: GeoPoint }) {
           name={`subway-line-${line}`}
           points={points}
           color={subwayLineColors[line]}
-          lineWidth={3}
+          transparent={night}
+          opacity={night ? 0.55 : 1}
+          lineWidth={night ? 2 : 3}
           renderOrder={2}
           {...overlay}
         />

@@ -68,7 +68,7 @@ function Stats({ report }: { report: (s: string) => void }) {
   });
   return null;
 }
-function WalkSun({ shadows }: { shadows: boolean }) {
+function WalkSun({ shadows, night }: { shadows: boolean; night: boolean }) {
   const light = useRef<DirectionalLight>(null);
   const [target] = useState(() => new Object3D());
   useFrame(({ camera }) => {
@@ -86,7 +86,8 @@ function WalkSun({ shadows }: { shadows: boolean }) {
       <directionalLight
         ref={light}
         target={target}
-        intensity={1.75}
+        color={night ? "#accaff" : "#ffffff"}
+        intensity={night ? 0.48 : 1.75}
         castShadow={shadows}
         shadow-mapSize={[1024, 1024]}
         shadow-camera-left={-85}
@@ -107,7 +108,9 @@ function Quality() {
 export default function ParkCanvas({
   park,
   pickDeparture,
+  night,
 }: {
+  night: boolean;
   park: ParkData;
   pickDeparture: RefObject<PickDeparture | null>;
 }) {
@@ -122,6 +125,7 @@ export default function ParkCanvas({
   const covered = usePathname().startsWith("/community/");
   const hovered = usePark((s) => s.hoveredId);
   const interior = usePark((s) => s.interior);
+  const outdoorsAtNight = night && !interior;
   const poiIds = useMemo(() => new Set(park.pois.map((p) => p.id)), [park]);
   // 나홀로나무 자리에 겹친 장식용 수목은 빼고 랜드마크 모델만 그린다.
   const treePoints = useMemo(() => {
@@ -166,24 +170,25 @@ export default function ParkCanvas({
         >
           <color
             attach="background"
-            args={[interior ? "#1d2127" : "#e4ede7"]}
+            args={[interior ? "#1d2127" : outdoorsAtNight ? "#101e35" : "#e4ede7"]}
           />
           <Environment
             files="/materials/park/daylight.hdr"
-            background={view === "walk"}
-            environmentIntensity={0.65}
+            background={view === "walk" && !outdoorsAtNight}
+            environmentIntensity={outdoorsAtNight ? 0.07 : 0.65}
             backgroundIntensity={0.85}
           />
           {view === "walk" && (
-            <fog attach="fog" args={["#cddfdc", 220, 1600]} />
+            <fog attach="fog" args={[outdoorsAtNight ? "#101e35" : "#cddfdc", 220, 1600]} />
           )}
-          <hemisphereLight args={["#fff8e8", "#b1bdad", 1.45]} />
+          <hemisphereLight args={outdoorsAtNight ? ["#8aa7d4", "#354456", 0.4] : ["#fff8e8", "#b1bdad", 1.45]} />
           {view === "walk" ? (
-            <WalkSun shadows={desktop} />
+            <WalkSun night={outdoorsAtNight} shadows={desktop} />
           ) : (
             <directionalLight
-              position={[500, 1500, -600]}
-              intensity={2.25}
+              position={outdoorsAtNight ? [-950, 800, 500] : [500, 1500, -600]}
+              color={outdoorsAtNight ? "#aecaff" : "#ffffff"}
+              intensity={outdoorsAtNight ? 0.48 : 2.25}
               castShadow={desktop}
               shadow-mapSize={[1024, 1024]}
               shadow-camera-left={-1600}
@@ -196,16 +201,16 @@ export default function ParkCanvas({
           )}
           {/* 실내에 있는 동안 공원은 숨기기만 해서 나올 때 다시 만들지 않는다. */}
           <group visible={!interior}>
-            <Surroundings />
-            <Terrain park={park} />
+            <Surroundings night={outdoorsAtNight} />
+            <Terrain night={outdoorsAtNight} park={park} />
             <Bridges park={park} />
             <Trees points={treePoints} />
             <Suspense fallback={null}>
               <LoneTree park={park} />
             </Suspense>
-            <Buildings buildings={park.buildings} labeled={poiIds} />
+            <Buildings night={outdoorsAtNight} buildings={park.buildings} labeled={poiIds} />
             <ImmersiveLandmarks park={park} />
-            <Fixtures park={park} />
+            <Fixtures night={outdoorsAtNight && view === "walk"} park={park} />
           </group>
           {interior ? (
             <Suspense fallback={null}>
@@ -218,7 +223,7 @@ export default function ParkCanvas({
           )}
           {view === "map" && !interior && (
             <>
-              <SubwayLines origin={park.origin} />
+              <SubwayLines night={outdoorsAtNight} origin={park.origin} />
               <Labels park={park} />
               <VisitLayers park={park} />
               <EgressWalker park={park} />

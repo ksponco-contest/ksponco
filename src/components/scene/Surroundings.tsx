@@ -74,7 +74,7 @@ function blocks(data: ContextData) {
   return merged;
 }
 
-export function Surroundings() {
+export function Surroundings({ night }: { night: boolean }) {
   const [data, setData] = useState<ContextData | null>(null);
   useEffect(() => {
     let live = true;
@@ -108,22 +108,22 @@ export function Surroundings() {
     <group>
       {geo.ground && (
         <mesh geometry={geo.ground} receiveShadow raycast={none}>
-          <meshStandardMaterial color="#e3dfd5" roughness={1} />
+          <meshStandardMaterial color={night ? "#596778" : "#e3dfd5"} roughness={1} />
         </mesh>
       )}
       {geo.green && (
         <mesh geometry={geo.green} receiveShadow raycast={none}>
-          <meshStandardMaterial color="#bfd3a3" roughness={1} />
+          <meshStandardMaterial color={night ? "#596b62" : "#bfd3a3"} roughness={1} />
         </mesh>
       )}
       {geo.water && (
         <mesh geometry={geo.water} raycast={none}>
-          <meshStandardMaterial color="#86b4c9" roughness={0.3} />
+          <meshStandardMaterial color={night ? "#465d77" : "#86b4c9"} roughness={0.3} />
         </mesh>
       )}
       {geo.roads && (
         <mesh geometry={geo.roads} receiveShadow raycast={none}>
-          <meshStandardMaterial color="#f6f4ef" roughness={0.95} />
+          <meshStandardMaterial color={night ? "#86919b" : "#f6f4ef"} roughness={0.95} />
         </mesh>
       )}
       {geo.buildings && (
@@ -133,7 +133,7 @@ export function Surroundings() {
           receiveShadow
           raycast={none}
         >
-          <meshStandardMaterial vertexColors roughness={0.85} />
+          <meshStandardMaterial vertexColors color={night ? "#939ca9" : "#ffffff"} roughness={0.85} />
         </mesh>
       )}
     </group>

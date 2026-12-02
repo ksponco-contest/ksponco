@@ -4,6 +4,8 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import {
   Compass,
+  Moon,
+  Sun,
   Footprints,
   Layers3,
   LocateFixed,
@@ -135,6 +137,7 @@ function syncLayers(mode: Mode) {
 
 function Atlas({ park, data, initialMode }: { park: ParkData; data: FacilityData; initialMode: Mode }) {
   const [mode, setMode] = useState<Mode>(initialMode);
+  const [night, setNight] = useState(false);
   const brand = useBrandKind();
   // 주소로 바로 연 탭도 그 탭의 지도 레이어를 켜고, 알 수 없는 ?mode= 값은 주소에서 지운다.
   useEffect(() => {
@@ -257,8 +260,8 @@ function Atlas({ park, data, initialMode }: { park: ParkData; data: FacilityData
     />
   );
   return (
-    <main className={"atlas view-" + view}>
-      <Scene park={park} pickDeparture={pickDeparture} />
+    <main className={"atlas view-" + view} data-night={night || undefined}>
+      <Scene night={night} park={park} pickDeparture={pickDeparture} />
       {view !== "map" ? (
         <WalkPanel park={park} view={view} pickDeparture={pickDeparture} />
       ) : (
@@ -453,6 +456,16 @@ function Atlas({ park, data, initialMode }: { park: ParkData; data: FacilityData
             <ZoneStrip hidden={detail || Boolean(query)} pois={pois} />
           )}
           <div className="atlasTools">
+            <button
+              type="button"
+              className="glass layerTrigger"
+              aria-label="다크 모드"
+              aria-pressed={night}
+              title={night ? "다크 모드 끄기" : "다크 모드 켜기"}
+              onClick={() => setNight((enabled) => !enabled)}
+            >
+              {night ? <Moon size={18} aria-hidden="true" /> : <Sun size={18} aria-hidden="true" />}
+            </button>
             <Controls home={home} />
             <div className="popupAnchor">
               <button

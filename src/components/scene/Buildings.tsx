@@ -7,7 +7,7 @@ import { building, merge } from "@/lib/geometry/park";
 import { usePark } from "@/stores/parkStore";
 import type { ParkBuilding } from "@/types/park";
 // labeled: 시설 라벨(Labels)이 따로 그려지는 건물. 이 건물은 hover 라벨을 띄우지 않는다.
-function Landmark({ b, labeled }: { b: ParkBuilding; labeled: boolean }) {
+function Landmark({ b, labeled, night }: { night: boolean; b: ParkBuilding; labeled: boolean }) {
   const { scene } = useGLTF(b.modelUrl!);
   const model = useMemo(() => {
     const copy = scene.clone(true);
@@ -29,11 +29,11 @@ function Landmark({ b, labeled }: { b: ParkBuilding; labeled: boolean }) {
         part.material instanceof MeshStandardMaterial
       ) {
         part.material.emissive.set(
-          selected ? "#47240d" : hovered ? "#332c19" : "#000000",
+          selected ? "#47240d" : hovered ? "#332c19" : night && /glazing/i.test(part.material.name) ? "#795837" : "#000000",
         );
       }
     });
-  }, [model, selected, hovered]);
+  }, [model, selected, hovered, night]);
   useEffect(
     () => () =>
       model.traverse((part) => {
@@ -79,7 +79,9 @@ function Landmark({ b, labeled }: { b: ParkBuilding; labeled: boolean }) {
 export function Buildings({
   buildings,
   labeled,
+  night,
 }: {
+  night: boolean;
   buildings: ParkBuilding[];
   labeled: ReadonlySet<string>;
 }) {
@@ -171,7 +173,7 @@ export function Buildings({
       {buildings
         .filter((b) => b.modelUrl && b.id !== "venue_stage")
         .map((b) => (
-          <Landmark key={b.id} b={b} labeled={labeled.has(b.id)} />
+          <Landmark night={night} key={b.id} b={b} labeled={labeled.has(b.id)} />
         ))}
     </group>
   );

@@ -4176,3 +4176,43 @@
   font-size: 9.5px;
   color: rgba(27, 27, 27, 0.55);
 }
+
+.atlas[data-night] {
+  --glass-bg: rgb(22 36 52 / 94%);
+  --rim: 1px solid #91adc43d;
+  --depth: inset 0 1px 0 #bfdcff20, 0 3px 12px #07101a66;
+  --bg: #223344;
+  --ink: #edf2f7;
+  --surface: #192a3b;
+  --muted: #b1bfcc;
+  --line: #425468;
+  color: var(--ink);
+  background: #101e35;
+}
+.atlas[data-night] :is(.glass, .controls, .surface, .layerSwitch, .statusDate, .statusTime, .statusWeather, .statusSky, .atlasNav button, .controls button) {
+  color: var(--ink);
+}
+.atlas[data-night] :is(.surface, .stripHead, .feedCredit, footer) {
+  background: var(--surface);
+  color: var(--ink);
+}
+.atlas[data-night] .atlasNav i { background: #41556b; }
+.atlas[data-night] .atlasBrand {
+  color: #f3f7fa;
+  text-shadow: 0 1px 5px #08101d;
+}
+.atlas[data-night] .searchField input::placeholder { color: #b5c2d1; }
+.atlas[data-night] .eventCard {
+  background: linear-gradient(135deg, rgba(var(--tint), .15), transparent), #223244;
+  color: var(--ink);
+  border-color: #aec9df45;
+  box-shadow: var(--depth);
+}
+.atlas[data-night] .eventCard :is(p, small, time) { color: #dce6ef; }
+.atlas[data-night] .maplabel {
+  background: #223243f2;
+  border-color: #75889c;
+  color: #f4f6f8;
+}
+.atlas[data-night] .maplabel:hover,
+.atlas[data-night] .maplabel[aria-pressed="true"] { background: #435d73; }
