@@ -170,7 +170,7 @@ export default function ParkCanvas({
         >
           <color
             attach="background"
-            args={[interior ? "#1d2127" : outdoorsAtNight ? "#101e35" : "#e4ede7"]}
+            args={[interior ? "#1d2127" : outdoorsAtNight ? "#101e35" : "#d7e0da"]}
           />
           <Environment
             files="/materials/park/daylight.hdr"
