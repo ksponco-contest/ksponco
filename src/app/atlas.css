@@ -4216,3 +4216,17 @@
 }
 .atlas[data-night] .maplabel:hover,
 .atlas[data-night] .maplabel[aria-pressed="true"] { background: #435d73; }
+
+.atlas .maplabel.showInProgress {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #fff5fa;
+  background: linear-gradient(110deg, #743353, #412948);
+  border-color: #e4a3be;
+  box-shadow: 0 0 14px #d95b934a;
+}
+.showBadge {
+  font-weight: 750;
+  color: #ffe4b5;
+}

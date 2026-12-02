@@ -266,6 +266,48 @@ export function showtimesOn(event: { time?: string }, date: string): number[] {
   return [...new Set(starts)].sort((a, b) => a - b);
 }
 
+/** Check the published performance window, including a show that runs past midnight. */
+export function isShowInProgress(
+  event: { start?: string; end?: string; duration?: string; time?: string },
+  now: Date,
+) {
+  if (!event.start || !event.time) return false;
+  const lastDay = event.end ?? event.start;
+  const singleDay = event.start === lastDay;
+  const duration = runMinutes(event);
+  const range = singleDay && event.time.match(
+    /^\s*([01]?\d|2[0-3]):([0-5]\d)\s*[~–-]\s*([01]?\d|2[0-3]):([0-5]\d)\s*$/,
+  );
+  if (!duration && !range) return false;
+
+  const kst = new Date(now.getTime() + 9 * 3600000);
+  const currentMinute = kst.getUTCHours() * 60 + kst.getUTCMinutes();
+  for (const daysAgo of [0, 1]) {
+    const day = new Date(kst.getTime() - daysAgo * 86400000).toISOString().slice(0, 10);
+    if (day < event.start || day > lastDay) continue;
+
+    const minute = currentMinute + daysAgo * 1440;
+    if (range) {
+      const start = Number(range[1]) * 60 + Number(range[2]);
+      const end = Number(range[3]) * 60 + Number(range[4]);
+      return start <= minute && minute < (end < start ? end + 1440 : end);
+    }
+
+    let starts = showtimesOn(event, day);
+    if (
+      singleDay && !starts.length &&
+      /^\s*(?:오전|오후)?\s*\d{1,2}(?::\d{2}|시(?:\s*\d{1,2}분)?|\s*[AP]M)\s*$/i.test(event.time)
+    ) {
+      // Attribute a bare clock to the only date in the listing.
+      const monthDay = day.slice(5).split("-").map(Number).join(".");
+      starts = showtimesOn({ time: monthDay + " " + event.time }, day);
+    }
+    if (duration && starts.some((start) => start <= minute && minute < start + duration))
+      return true;
+  }
+  return false;
+}
+
 /**
  * The end time for one date, only when the feed pins exactly one showtime and
  * gives a duration. A wrong end time becomes a wrong departure time and a

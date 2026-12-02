@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useMinute } from "@/features/visit/useMinute";
 import {
   Cloud,
   CloudMoon,
@@ -21,21 +21,6 @@ const skyIcons = {
   rain: [CloudRain, CloudRain],
   snow: [Snowflake, Snowflake],
 };
-
-/** 분이 바뀌는 순간마다 다시 그린다. 이 버튼만 갱신되도록 상태를 여기 둔다. */
-function useMinute() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const tick = () => {
-      setNow(new Date());
-      timer = setTimeout(tick, 60000 - (Date.now() % 60000));
-    };
-    timer = setTimeout(tick, 60000 - (Date.now() % 60000));
-    return () => clearTimeout(timer);
-  }, []);
-  return now;
-}
 
 /** 우상단: 오늘 날짜·현재 시각·날씨. 누르면 오늘 열리는 공연·행사만 보여 준다. */
 export function ParkStatus({
