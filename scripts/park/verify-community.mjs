@@ -169,10 +169,7 @@ try {
         choosable.length,
         "이름이 같은 장소 선택지가 남아 있음",
       );
-      assert.ok(
-        !choosable.some((name) => name.includes("이름 미확인")),
-        "이름 없는 건물이 선택지에 들어감",
-      );
+
       assert.equal(placeNames.at(-1)?.trim(), "직접 입력하기…");
       await facility.selectOption("venue_kspodome");
       const event = form.getByLabel("공연 태그 (선택)");

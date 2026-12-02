@@ -3,6 +3,7 @@ import { useMemo, useEffect } from "react";
 import { Html, useGLTF } from "@react-three/drei";
 import { Mesh, MeshStandardMaterial } from "three";
 import { getElevation } from "@/lib/geo/elevation";
+import { hasBuildingName } from "@/lib/geo/facility";
 import { building, merge } from "@/lib/geometry/park";
 import { usePark } from "@/stores/parkStore";
 import type { ParkBuilding } from "@/types/park";
@@ -28,8 +29,9 @@ function Landmark({ b, labeled, night }: { night: boolean; b: ParkBuilding; labe
       if (part instanceof Mesh) part.receiveShadow = receiveShadow;
     });
   }, [model, receiveShadow]);
-  const selected = usePark((s) => s.selectedId === b.id),
-    hovered = usePark((s) => s.hoveredId === b.id);
+  const named = hasBuildingName(b);
+  const selected = usePark((s) => named && s.selectedId === b.id),
+    hovered = usePark((s) => named && s.hoveredId === b.id);
   useEffect(() => {
     model.traverse((part) => {
       if (
@@ -60,14 +62,17 @@ function Landmark({ b, labeled, night }: { night: boolean; b: ParkBuilding; labe
         if (usePark.getState().view !== "map" || usePark.getState().interior)
           return;
         e.stopPropagation();
-        if (e.pointerType !== "touch") usePark.getState().hover(b.id);
+        if (e.pointerType !== "touch") usePark.getState().hover(named ? b.id : null);
       }}
       onPointerOut={() => usePark.getState().hover(null)}
       onClick={(e) => {
         if (usePark.getState().view !== "map" || usePark.getState().interior)
           return;
         e.stopPropagation();
-        if (e.delta < 5) usePark.getState().select(b.id, b.center);
+        if (e.delta < 5) {
+          if (named) usePark.getState().select(b.id, b.center);
+          else usePark.getState().select(null);
+        }
       }}
     >
       <primitive object={model} />
@@ -111,7 +116,8 @@ export function Buildings({
   }, [items]);
   useEffect(() => () => batch.geometry?.dispose(), [batch]);
   const picked = usePark((s) => s.hoveredId ?? s.selectedId);
-  const active = items.find((b) => b.id === picked);
+  const pickedBuilding = items.find((b) => b.id === picked);
+  const active = pickedBuilding && hasBuildingName(pickedBuilding) ? pickedBuilding : undefined;
   const overlay = useMemo(() => (active ? building(active) : null), [active]);
   useEffect(() => () => overlay?.dispose(), [overlay]);
   function hit(e: ThreeEvent<PointerEvent | MouseEvent>) {
@@ -134,7 +140,8 @@ export function Buildings({
               return;
             e.stopPropagation();
             const b = hit(e);
-            if (b && e.pointerType !== "touch") usePark.getState().hover(b.id);
+            if (e.pointerType !== "touch")
+              usePark.getState().hover(b && hasBuildingName(b) ? b.id : null);
           }}
           onPointerOut={() => usePark.getState().hover(null)}
           onClick={(e) => {
@@ -145,7 +152,10 @@ export function Buildings({
               return;
             e.stopPropagation();
             const b = hit(e);
-            if (b && e.delta < 5) usePark.getState().select(b.id, b.center);
+            if (b && e.delta < 5) {
+              if (hasBuildingName(b)) usePark.getState().select(b.id, b.center);
+              else usePark.getState().select(null);
+            }
           }}
         >
           <meshStandardMaterial vertexColors roughness={0.82} />
@@ -171,9 +181,7 @@ export function Buildings({
               zIndexRange={[8, 1]}
               style={{ pointerEvents: "none" }}
             >
-              <span className="maplabel">
-                {active.name?.ko ?? "이름 미확인 건물"}
-              </span>
+              <span className="maplabel">{active.name.ko}</span>
             </Html>
           )}
         </mesh>

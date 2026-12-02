@@ -13,7 +13,7 @@ import { poiIcon, subwayLineColors } from "@/lib/park/icons";
 import { LONE_TREE } from "./LoneTree";
 import { places, zoneColors } from "@/lib/park/places";
 import { zoneIds } from "@/lib/park/zones";
-import { buildingPoi } from "@/lib/geo/facility";
+import { buildingPoi, hasBuildingName } from "@/lib/geo/facility";
 import Image from "next/image";
 
 // Keep the subway exits just outside the park reachable from the map.
@@ -214,6 +214,7 @@ export function Labels({ park }: { park: ParkData }) {
     () => [
       ...park.pois,
       ...park.buildings
+        .filter(hasBuildingName)
         .filter(
           (b) => zoneSet?.has(b.id) && !park.pois.some((p) => p.id === b.id),
         )

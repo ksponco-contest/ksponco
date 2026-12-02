@@ -37,7 +37,7 @@ import {
   type Mode,
 } from "@/features/visit/Panel";
 import { subscribeFeeds, subscribeParkingSummary, useVisit } from "@/features/visit/client";
-import { buildingPoi } from "@/lib/geo/facility";
+import { buildingPoi, hasBuildingName } from "@/lib/geo/facility";
 import { nearbySubwayStations } from "@/lib/geo/subway-stations";
 import { usePark } from "@/stores/parkStore";
 import { InteriorBar } from "./InteriorControls";
@@ -157,6 +157,7 @@ function Atlas({ park, data, initialMode }: { park: ParkData; data: FacilityData
     () => [
       ...park.pois,
       ...park.buildings
+        .filter(hasBuildingName)
         .filter((b) => !park.pois.some((p) => p.id === b.id))
         .map(buildingPoi),
     ],

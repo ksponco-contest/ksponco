@@ -1,9 +1,16 @@
 import type { ParkBuilding, Poi } from "@/types/park";
-export function buildingPoi(b: ParkBuilding): Poi {
+
+type NamedBuilding = ParkBuilding & Required<Pick<ParkBuilding, "name">>;
+
+export function hasBuildingName(b: ParkBuilding): b is NamedBuilding {
+  return typeof b.name?.ko === "string" && Boolean(b.name.ko.trim());
+}
+
+export function buildingPoi(b: NamedBuilding): Poi {
   return {
     id: b.id,
     kind: "amenity",
-    name: b.name ?? { ko: "이름 미확인 건물" },
+    name: b.name,
     position: b.center,
     source: b.source,
     confidence: "measured",

@@ -846,12 +846,6 @@ test("고르는 사람이 구별할 수 없는 선택지는 목록에서 뺀다"
   const twice = names.filter((name, at) => names.indexOf(name) !== at);
   assert.deepEqual(twice, [], "이름이 같은 선택지가 남아 있음: " + twice);
 
-  // 이름을 모르는 건물에 붙은 자리 채우기 이름. 가리키는 바가 없다.
-  assert.equal(
-    names.includes("이름 미확인 건물"),
-    false,
-    "이름 없는 건물의 자리 채우기 이름이 선택지에 들어감",
-  );
 
   // 그래도 실제로 고를 만한 곳은 남아 있어야 한다.
   assert.ok(names.length > 60, "장소가 과하게 깎였음: " + names.length);

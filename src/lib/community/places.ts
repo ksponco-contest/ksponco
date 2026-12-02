@@ -1,6 +1,5 @@
-import { buildingPoi } from "../geo/facility.ts";
+import { buildingPoi, hasBuildingName } from "../geo/facility.ts";
 import { nearbySubwayStations } from "../geo/subway-stations.ts";
-import { hasPlaceName } from "./post.ts";
 import type { ParkBuilding, Poi } from "@/types/park";
 
 /**
@@ -26,9 +25,7 @@ export function communityPlaces(park: PlaceSource): Poi[] {
   const byName = new Map<string, Poi>();
   for (const place of [
     ...(park.pois as Poi[]),
-    // buildingPoi 는 이름 없는 건물에 "이름 미확인 건물"을 채워 넣는다.
-    // 그 자리 채우기 이름도 hasPlaceName 을 통과하므로 그 전에 걸러낸다.
-    ...(park.buildings as ParkBuilding[]).filter(hasPlaceName).map(buildingPoi),
+    ...(park.buildings as ParkBuilding[]).filter(hasBuildingName).map(buildingPoi),
     ...nearbySubwayStations(park.origin),
   ]) {
     // 먼저 들어온 쪽이 이긴다. pois 의 이름이 건물 이름보다 정확하다.
