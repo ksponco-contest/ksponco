@@ -5,13 +5,15 @@ import { Vector3 } from "three";
 import type { ParkData, Poi, Vec2 } from "@/types/park";
 import { usePark } from "@/stores/parkStore";
 import { useVisit } from "@/features/visit/client";
+import { useMinute } from "@/features/visit/useMinute";
+import { isShowInProgress } from "@/lib/park/egress";
 import { seoulDate } from "@/features/visit/types";
 import { getElevation } from "@/lib/geo/elevation";
 import { poiIcon, subwayLineColors } from "@/lib/park/icons";
 import { LONE_TREE } from "./LoneTree";
 import { places, zoneColors } from "@/lib/park/places";
 import { zoneIds } from "@/lib/park/zones";
-import { buildingPoi } from "@/lib/geo/facility";
+import { buildingPoi, hasBuildingName } from "@/lib/geo/facility";
 import Image from "next/image";
 
 // Keep the subway exits just outside the park reachable from the map.
@@ -212,6 +214,7 @@ export function Labels({ park }: { park: ParkData }) {
     () => [
       ...park.pois,
       ...park.buildings
+        .filter(hasBuildingName)
         .filter(
           (b) => zoneSet?.has(b.id) && !park.pois.some((p) => p.id === b.id),
         )
@@ -221,6 +224,18 @@ export function Labels({ park }: { park: ParkData }) {
   );
   const layers = usePark((s) => s.layers),
     data = useVisit((s) => s.data);
+  const now = useMinute();
+  const activeShows = useMemo(() => {
+    const shows = new Map<string, { title: string; event: string }>();
+    const feed = data.events;
+    if (feed?.state === "published" || feed?.state === "live") {
+      for (const entry of feed.items) {
+        if (entry.facilityId && !shows.has(entry.facilityId) && isShowInProgress(entry, now))
+          shows.set(entry.facilityId, { title: entry.title, event: entry.id });
+      }
+    }
+    return shows;
+  }, [data.events, now]);
   const marks = useMemo(() => {
     const result = new Map<string, { title: string; event?: string }>();
     if (layers.events)
@@ -252,8 +267,9 @@ export function Labels({ park }: { park: ParkData }) {
               (e.method === "estimated" ? "예측 " : "관측 ") +
               e.value,
           });
+    for (const [id, show] of activeShows) result.set(id, show);
     return result;
-  }, [layers, data, park]);
+  }, [layers, data, park, activeShows]);
   const [labels, setLabels] = useState<{ poi: Poi; offsetY: number }[]>([]);
   const last = useRef(""),
     elapsed = useRef(0);
@@ -275,6 +291,7 @@ export function Labels({ park }: { park: ParkData }) {
       (a, b) =>
         Number(b.id === selected) - Number(a.id === selected) ||
         Number(b.id === hovered) - Number(a.id === hovered) ||
+        Number(activeShows.has(b.id)) - Number(activeShows.has(a.id)) ||
         Number(marks.has(b.id)) - Number(marks.has(a.id)) ||
         Number(Boolean(b.subwayLines && !b.stationId)) - Number(Boolean(a.subwayLines && !a.stationId)) ||
         Number(b.id === "venue_kspodome") - Number(a.id === "venue_kspodome") ||
@@ -302,18 +319,19 @@ export function Labels({ park }: { park: ParkData }) {
       ).project(camera);
       if (Math.abs(v.x) > 0.98 || Math.abs(v.y) > 0.95 || Math.abs(v.z) > 1)
         continue;
+      const active = activeShows.has(p.id);
       const compactStation = p.subwayLines && !p.stationId && size.width < 600;
       const x = (v.x * size.width) / 2,
         y = (-v.y * size.height) / 2,
         w =
-          (compactStation ? 6 : 18) + (p.subwayLines?.length ?? 0) * 9 +
+          (active ? 40 : 0) + (compactStation ? 6 : 18) + (p.subwayLines?.length ?? 0) * 9 +
           (poiIcon(p) && !marks.has(p.id) ? 20 : 0) +
           Math.min(
             19,
             (marks.get(p.id)?.title ?? p.name.ko).length,
           ) * 5.5;
       // 존 라벨은 모두 보여야 하므로 겹치면 위아래로 비켜 놓는다.
-      const offsets = compactStation
+      const offsets = compactStation || active
         ? [0, 32, -32]
         : zoneSet
           ? [0, 34, -34, 68]
@@ -340,6 +358,19 @@ export function Labels({ park }: { park: ParkData }) {
   const focus = park.pois.find((p) => p.id === selected);
   return (
     <>
+      {buildings && park.pois.filter((p) => activeShows.has(p.id)).map((p) => (
+        <pointLight
+          key={p.id}
+          color="#ff80af"
+          intensity={22000}
+          distance={165}
+          position={[
+            p.position[0],
+            getElevation(...p.position) + labelHeight(p.id) + 22,
+            p.position[1],
+          ]}
+        />
+      ))}
       {focus && (
         <mesh
           position={[
@@ -369,6 +400,7 @@ export function Labels({ park }: { park: ParkData }) {
           <button
             className={
               "maplabel " +
+              (activeShows.has(p.id) ? "showInProgress " : "") +
               (marks.has(p.id) ? "overlayLabel " : "") +
               (p.kind === "venue" ? "venue " : "") +
               (zone && zoneSet?.has(p.id) ? "zoneLabel" : "")
@@ -388,6 +420,9 @@ export function Labels({ park }: { park: ParkData }) {
                 .select(p.id, p.position, marks.get(p.id)?.event);
             }}
           >
+            {activeShows.has(p.id) && (
+              <span className="showBadge" title="공식 일정 기준">공연 중</span>
+            )}
             {p.subwayLines?.map((line) => (
               <span
                 key={line}

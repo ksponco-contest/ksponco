@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { Raycaster, Vector3 } from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { getElevation } from "../../src/lib/geo/elevation.ts";
 import { project, unproject } from "../../src/lib/geo/projection.ts";
 import { zones } from "../../src/lib/park/zones.ts";
 test("local metres agree with haversine distance and round-trip", () => {
@@ -108,6 +111,26 @@ test("park relief surfaces and Blender landmarks ship with the static scene", ()
     assert.equal(file.readUInt32LE(8), file.length);
     const gltf = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)));
     assert.ok(gltf.meshes[0].primitives[0].attributes.COLOR_0 !== undefined);
+  }
+});
+
+test("velodrome infield clears the surrounding park terrain", async () => {
+  const { buildings } = JSON.parse(readFileSync("public/data/park.json"));
+  const venue = buildings.find((building) => building.id === "osm_relation_9229376");
+  const glb = readFileSync("public" + venue.modelUrl);
+  const buffer = glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength);
+  const { scene } = await new GLTFLoader().parseAsync(buffer, "");
+  const [cx, cz] = venue.center;
+  scene.position.set(cx, getElevation(cx, cz), cz);
+  scene.updateMatrixWorld(true);
+
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
+  for (const [dx, dz] of [[0, 0], [0, 28], [-10, 31], [15, 31]]) {
+    const x = cx + dx;
+    const z = cz + dz;
+    ray.ray.origin.set(x, scene.position.y + venue.height + 1, z);
+    const hit = ray.intersectObject(scene)[0];
+    assert.ok(hit && hit.point.y > getElevation(x, z) + 0.2);
   }
 });
 
