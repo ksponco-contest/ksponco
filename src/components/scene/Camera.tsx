@@ -18,6 +18,8 @@ import Image from "next/image";
 
 // Keep the subway exits just outside the park reachable from the map.
 const OUTLINE_MARGIN = 160;
+// 동시에 비추는 공연장 조명 자리 수. 넘치는 공연은 라벨 배지만 단다.
+const SHOW_LIGHTS = 4;
 // 맥(트랙패드 중심)인지. 지도 드래그 버튼 배치를 나누는 데만 쓴다.
 const MAC = typeof navigator !== "undefined" && /Mac/.test(navigator.platform);
 
@@ -252,6 +254,10 @@ export function Labels({ park }: { park: ParkData }) {
     }
     return shows;
   }, [data.events, now]);
+  const showPois = useMemo(
+    () => park.pois.filter((p) => activeShows.has(p.id)).slice(0, SHOW_LIGHTS),
+    [park.pois, activeShows],
+  );
   const marks = useMemo(() => {
     const result = new Map<string, { title: string; event?: string }>();
     if (layers.events)
@@ -374,19 +380,28 @@ export function Labels({ park }: { park: ParkData }) {
   const focus = park.pois.find((p) => p.id === selected);
   return (
     <>
-      {buildings && park.pois.filter((p) => activeShows.has(p.id)).map((p) => (
-        <pointLight
-          key={p.id}
-          color="#ff80af"
-          intensity={22000}
-          distance={165}
-          position={[
-            p.position[0],
-            getElevation(...p.position) + labelHeight(p.id) + 22,
-            p.position[1],
-          ]}
-        />
-      ))}
+      {/* 조명 수가 바뀌면 three.js가 조명을 받는 모든 재질의 셰이더를 다시 컴파일해 화면이 잠깐 멈춘다.
+          공연 일정이 늦게 도착하거나 공연이 시작·끝날 때마다 그러지 않게 자리는 늘 고정해 두고 밝기만 바꾼다. */}
+      {Array.from({ length: SHOW_LIGHTS }, (_, i) => {
+        const p = buildings ? showPois[i] : undefined;
+        return (
+          <pointLight
+            key={i}
+            color="#ff80af"
+            intensity={p ? 22000 : 0}
+            distance={165}
+            position={
+              p
+                ? [
+                    p.position[0],
+                    getElevation(...p.position) + labelHeight(p.id) + 22,
+                    p.position[1],
+                  ]
+                : [0, -1000, 0]
+            }
+          />
+        );
+      })}
       {focus && (
         <mesh
           position={[
