@@ -101,10 +101,14 @@ export function Camera({ park }: { park: ParkData }) {
         // Programmatic camera moves also have to respect the zoom limits.
         const offset = new Vector3(x - tx, y - ty, z - tz)
           .clampLength(this.minDistance, this.maxDistance);
-        return super.setLookAt(
+        const done = super.setLookAt(
           targetX + offset.x, ty + offset.y, targetZ + offset.z,
           targetX, ty, targetZ, transition,
         );
+        // 사용자가 돌린 방위각은 바퀴 수만큼 누적되는데(예: 10바퀴 = 20π) 새 목표는 -π~π라,
+        // 그대로 두면 이동하면서 돌린 바퀴 수를 거꾸로 전부 풀어 버린다. 가까운 쪽으로 돌게 맞춘다.
+        this.normalizeRotations();
+        return done;
       }
     };
   }, [park.boundary, stations]);
@@ -176,7 +180,8 @@ export function Camera({ park }: { park: ParkData }) {
       c.setFocalOffset(...cardOffset(size.width, size.height), 0, true);
     } else if (command.kind === "north") {
       c.dollyTo(c.distance, true);
-      c.rotateTo(0, c.polarAngle, true);
+      // 누적된 바퀴 수를 먼저 지워야 북쪽까지 반 바퀴 안쪽으로만 돈다.
+      c.normalizeRotations().rotateTo(0, c.polarAngle, true);
     }
     else c.dolly(c.distance * (command.kind === "in" ? 0.3 : -0.42), true);
     initial.current = false;
