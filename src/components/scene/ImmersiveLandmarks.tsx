@@ -1,7 +1,8 @@
 import { Lawn88 } from "./Lawn88";
-import { useMemo, Suspense } from "react";
+import { useEffect, useMemo, Suspense } from "react";
 import { useGLTF } from "@react-three/drei";
-import { Box3, Vector3 } from "three";
+import { Box3, Vector3, type Mesh } from "three";
+import { mergeByMaterial } from "@/lib/geometry/mergeByMaterial";
 import { getElevation } from "@/lib/geo/elevation";
 import { usePark } from "@/stores/parkStore";
 import type { ParkData, Poi } from "@/types/park";
@@ -15,7 +16,8 @@ function Landmark({ poi }: { poi: Poi }) {
   const [file, width] = sites[poi.id];
   const { scene } = useGLTF("/models/immersive/" + file);
   const model = useMemo(() => {
-    const copy = scene.clone(true);
+    // 수백 조각을 재질별로 합쳐 드로우콜을 줄인다(수변무대 650 → 21).
+    const copy = mergeByMaterial(scene);
     const bounds = new Box3().setFromObject(copy, true);
     const center = bounds.getCenter(new Vector3());
     const size = bounds.getSize(new Vector3());
@@ -24,6 +26,10 @@ function Landmark({ poi }: { poi: Poi }) {
     copy.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
     return copy;
   }, [scene, width]);
+  useEffect(
+    () => () => model.traverse((o) => (o as Mesh).isMesh && (o as Mesh).geometry.dispose()),
+    [model],
+  );
   const [x, z] = poi.position;
   return <group position={[x, getElevation(x, z) + 0.45, z]} dispose={null}
     onClick={event => {
