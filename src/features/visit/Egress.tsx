@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { scrollX } from "@/lib/scrollX";
 import Image from "next/image";
 import {
   ArrowLeft,
@@ -800,7 +801,7 @@ export function EgressPlanner({
         {showDays.length ? (
           <div className="egressGroup egressGroupFirst">
             <span className="egressInputLabel">공연 날짜</span>
-            <div className="egressChips egressDates" role="group" aria-label="공연 날짜">
+            <div className="egressChips egressDates" ref={scrollX} role="group" aria-label="공연 날짜">
               {showDays.map((d) => (
                 <button
                   key={d.date}

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { scrollX } from "@/lib/scrollX";
 import { BorderBeam } from "border-beam";
 import { ArrowUpRight, CalendarDays, Footprints, SquareParking } from "lucide-react";
 import { showtimesOn } from "@/lib/park/egress";
@@ -126,7 +127,7 @@ export function ParkingStrip({ hidden, pois }: { hidden: boolean; pois: Poi[] })
       <div className="stripHead">
         <h2>어디에 주차할까요</h2>
       </div>
-      <div className="eventTrack">
+      <div className="eventTrack" ref={scrollX}>
         <div className="eventCards">
           <ParkingStatus />
           {lots.map(({ id, lot, poi }) => (

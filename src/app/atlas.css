@@ -4230,3 +4230,12 @@
   font-weight: 750;
   color: #ffe4b5;
 }
+
+/* 마우스로 가로 카드 줄을 끄는 동안(src/lib/scrollX.ts) 글자 선택과 카드 hover를 멈춘다. */
+:is(.eventTrack, .egressDates)[data-dragging] {
+  cursor: grabbing;
+  user-select: none;
+}
+:is(.eventTrack, .egressDates)[data-dragging] * {
+  pointer-events: none;
+}
