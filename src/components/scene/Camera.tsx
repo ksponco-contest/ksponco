@@ -18,6 +18,8 @@ import Image from "next/image";
 
 // Keep the subway exits just outside the park reachable from the map.
 const OUTLINE_MARGIN = 160;
+// 맥(트랙패드 중심)인지. 지도 드래그 버튼 배치를 나누는 데만 쓴다.
+const MAC = typeof navigator !== "undefined" && /Mac/.test(navigator.platform);
 
 function nearestParkPoint([x, z]: Vec2, ring: Vec2[]): Vec2 {
   let inside = false,
@@ -140,7 +142,16 @@ export function Camera({ park }: { park: ParkData }) {
     }));
     c.maxDistance = distance;
     if (command.kind !== "focus") c.setFocalOffset(0, 0, 0, true);
-    c.mouseButtons.right = CameraControlsImpl.ACTION.SCREEN_PAN;
+    // 마우스 데스크톱은 지도 표준대로 왼쪽 드래그 = 이동, 오른쪽 드래그 = 회전.
+    // 브라우저는 맥 트랙패드의 누른 채 끌기와 마우스 왼쪽 드래그를 구분하지 못해서,
+    // 맥에서는 트랙패드에 익숙한 기존 배치(한 손가락 = 회전, 두 손가락 누름 = 이동)를 유지한다.
+    if (MAC) {
+      c.mouseButtons.left = CameraControlsImpl.ACTION.ROTATE;
+      c.mouseButtons.right = CameraControlsImpl.ACTION.SCREEN_PAN;
+    } else {
+      c.mouseButtons.left = CameraControlsImpl.ACTION.SCREEN_PAN;
+      c.mouseButtons.right = CameraControlsImpl.ACTION.ROTATE;
+    }
     c.touches.three = 0;
     c.touches.two = CameraControlsImpl.ACTION.TOUCH_DOLLY;
     if (command.kind === "home") {
