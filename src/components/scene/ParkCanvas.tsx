@@ -30,6 +30,7 @@ import { ImmersiveLandmarks } from "./ImmersiveLandmarks";
 import { Camera, Labels } from "./Camera";
 import { Interior } from "./Interior";
 import { usePark } from "@/stores/parkStore";
+import { isSoftwareRenderer } from "@/lib/softwareRenderer";
 import type { ParkData } from "@/types/park";
 class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -119,6 +120,8 @@ export default function ParkCanvas({
   const [desktop, setDesktop] = useState(
     () => matchMedia("(min-width:1024px)").matches,
   );
+  // GPU 가속 없이(CPU로) 그리는 환경이면 지도가 느릴 수 있다고 알려 준다. 렌더링 방식은 그대로다.
+  const [notice, setNotice] = useState(isSoftwareRenderer);
   const view = usePark((s) => s.view);
   // 커뮤니티 글 페이지가 지도를 덮고 있는 동안(/community/…)은 장면을 그리지 않는다.
   // 지도는 그대로 남아 있어 돌아오면 다시 불러오지 않고 바로 이어 그린다.
@@ -235,6 +238,17 @@ export default function ParkCanvas({
         </Canvas>
       </Boundary>
       {debug && <output className="debug">{stats}</output>}
+      {notice && (
+        <p className="gpuNotice" role="status">
+          <span>
+            그래픽카드(GPU)를 쓸 수 없는 환경이라 지도가 느리게 움직일 수 있어요. 크롬 설정 › 시스템에서
+            <b> ‘가능한 경우 그래픽 가속 사용’</b>을 켜고 브라우저를 다시 열어 주세요.
+          </span>
+          <button type="button" aria-label="안내 닫기" onClick={() => setNotice(false)}>
+            ×
+          </button>
+        </p>
+      )}
     </div>
   );
 }

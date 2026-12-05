@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { scrollX } from "@/lib/scrollX";
 import { BorderBeam } from "border-beam";
 import { zoneColors, type Zone } from "@/lib/park/places";
 import { zoneIds, zones } from "@/lib/park/zones";
@@ -15,7 +16,7 @@ export function ZoneStrip({ hidden, pois }: { hidden: boolean; pois: Poi[] }) {
       <div className="stripHead">
         <h2>구역별 장소</h2>
       </div>
-      <div className="eventTrack">
+      <div className="eventTrack" ref={scrollX}>
         <div className="eventCards">
           {zones.map(({ zone, en, places }) => (
             <ZoneCard

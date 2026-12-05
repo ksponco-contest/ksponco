@@ -18,6 +18,10 @@ import Image from "next/image";
 
 // Keep the subway exits just outside the park reachable from the map.
 const OUTLINE_MARGIN = 160;
+// 동시에 비추는 공연장 조명 자리 수. 넘치는 공연은 라벨 배지만 단다.
+const SHOW_LIGHTS = 4;
+// 맥(트랙패드 중심)인지. 지도 드래그 버튼 배치를 나누는 데만 쓴다.
+const MAC = typeof navigator !== "undefined" && /Mac/.test(navigator.platform);
 
 function nearestParkPoint([x, z]: Vec2, ring: Vec2[]): Vec2 {
   let inside = false,
@@ -101,10 +105,14 @@ export function Camera({ park }: { park: ParkData }) {
         // Programmatic camera moves also have to respect the zoom limits.
         const offset = new Vector3(x - tx, y - ty, z - tz)
           .clampLength(this.minDistance, this.maxDistance);
-        return super.setLookAt(
+        const done = super.setLookAt(
           targetX + offset.x, ty + offset.y, targetZ + offset.z,
           targetX, ty, targetZ, transition,
         );
+        // 사용자가 돌린 방위각은 바퀴 수만큼 누적되는데(예: 10바퀴 = 20π) 새 목표는 -π~π라,
+        // 그대로 두면 이동하면서 돌린 바퀴 수를 거꾸로 전부 풀어 버린다. 가까운 쪽으로 돌게 맞춘다.
+        this.normalizeRotations();
+        return done;
       }
     };
   }, [park.boundary, stations]);
@@ -136,7 +144,16 @@ export function Camera({ park }: { park: ParkData }) {
     }));
     c.maxDistance = distance;
     if (command.kind !== "focus") c.setFocalOffset(0, 0, 0, true);
-    c.mouseButtons.right = CameraControlsImpl.ACTION.SCREEN_PAN;
+    // 마우스 데스크톱은 지도 표준대로 왼쪽 드래그 = 이동, 오른쪽 드래그 = 회전.
+    // 브라우저는 맥 트랙패드의 누른 채 끌기와 마우스 왼쪽 드래그를 구분하지 못해서,
+    // 맥에서는 트랙패드에 익숙한 기존 배치(한 손가락 = 회전, 두 손가락 누름 = 이동)를 유지한다.
+    if (MAC) {
+      c.mouseButtons.left = CameraControlsImpl.ACTION.ROTATE;
+      c.mouseButtons.right = CameraControlsImpl.ACTION.SCREEN_PAN;
+    } else {
+      c.mouseButtons.left = CameraControlsImpl.ACTION.SCREEN_PAN;
+      c.mouseButtons.right = CameraControlsImpl.ACTION.ROTATE;
+    }
     c.touches.three = 0;
     c.touches.two = CameraControlsImpl.ACTION.TOUCH_DOLLY;
     if (command.kind === "home") {
@@ -176,7 +193,8 @@ export function Camera({ park }: { park: ParkData }) {
       c.setFocalOffset(...cardOffset(size.width, size.height), 0, true);
     } else if (command.kind === "north") {
       c.dollyTo(c.distance, true);
-      c.rotateTo(0, c.polarAngle, true);
+      // 누적된 바퀴 수를 먼저 지워야 북쪽까지 반 바퀴 안쪽으로만 돈다.
+      c.normalizeRotations().rotateTo(0, c.polarAngle, true);
     }
     else c.dolly(c.distance * (command.kind === "in" ? 0.3 : -0.42), true);
     initial.current = false;
@@ -236,6 +254,10 @@ export function Labels({ park }: { park: ParkData }) {
     }
     return shows;
   }, [data.events, now]);
+  const showPois = useMemo(
+    () => park.pois.filter((p) => activeShows.has(p.id)).slice(0, SHOW_LIGHTS),
+    [park.pois, activeShows],
+  );
   const marks = useMemo(() => {
     const result = new Map<string, { title: string; event?: string }>();
     if (layers.events)
@@ -358,19 +380,28 @@ export function Labels({ park }: { park: ParkData }) {
   const focus = park.pois.find((p) => p.id === selected);
   return (
     <>
-      {buildings && park.pois.filter((p) => activeShows.has(p.id)).map((p) => (
-        <pointLight
-          key={p.id}
-          color="#ff80af"
-          intensity={22000}
-          distance={165}
-          position={[
-            p.position[0],
-            getElevation(...p.position) + labelHeight(p.id) + 22,
-            p.position[1],
-          ]}
-        />
-      ))}
+      {/* 조명 수가 바뀌면 three.js가 조명을 받는 모든 재질의 셰이더를 다시 컴파일해 화면이 잠깐 멈춘다.
+          공연 일정이 늦게 도착하거나 공연이 시작·끝날 때마다 그러지 않게 자리는 늘 고정해 두고 밝기만 바꾼다. */}
+      {Array.from({ length: SHOW_LIGHTS }, (_, i) => {
+        const p = buildings ? showPois[i] : undefined;
+        return (
+          <pointLight
+            key={i}
+            color="#ff80af"
+            intensity={p ? 22000 : 0}
+            distance={165}
+            position={
+              p
+                ? [
+                    p.position[0],
+                    getElevation(...p.position) + labelHeight(p.id) + 22,
+                    p.position[1],
+                  ]
+                : [0, -1000, 0]
+            }
+          />
+        );
+      })}
       {focus && (
         <mesh
           position={[

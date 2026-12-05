@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect, useRef } from "react";
+import { scrollX } from "@/lib/scrollX";
 import Image from "next/image";
 import { BorderBeam } from "border-beam";
 import { poiIcon } from "@/lib/park/icons";
@@ -603,7 +604,7 @@ export function VisitPanel({
         <div className="stripHead">
           <h2>다가오는 공연</h2>
         </div>
-        <div className="eventTrack">
+        <div className="eventTrack" ref={scrollX}>
           <EventCards items={upcoming} choose={chooseEvent} />
         </div>
         {!upcoming.length && (

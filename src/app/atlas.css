@@ -4230,3 +4230,42 @@
   font-weight: 750;
   color: #ffe4b5;
 }
+
+/* 마우스로 가로 카드 줄을 끄는 동안(src/lib/scrollX.ts) 글자 선택과 카드 hover를 멈춘다. */
+:is(.eventTrack, .egressDates)[data-dragging] {
+  cursor: grabbing;
+  user-select: none;
+}
+:is(.eventTrack, .egressDates)[data-dragging] * {
+  pointer-events: none;
+}
+
+/* 소프트웨어 렌더링(그래픽 가속 꺼짐) 안내. 검색창 아래 가운데에 띄운다. */
+.gpuNotice {
+  position: absolute;
+  z-index: 30;
+  top: 76px;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: min(460px, calc(100% - 32px));
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #1b1b1bee;
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.5;
+  box-shadow: 0 4px 18px #1b1b1b30;
+}
+.gpuNotice button {
+  flex: none;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
