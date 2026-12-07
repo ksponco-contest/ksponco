@@ -197,30 +197,6 @@ for i, (x, z) in enumerate(park["decorativeTrees"]["points"]):
     h = w * (0.76 + i % 3 * 0.09) + 1.7 + i % 5 * 0.24
     repeated("수목", profiles[i % 2], grove, (x, -z, elevation(x, z)), i, (w, w, h))
 
-
-# Use the same near-camera meshes as the pedestrian web renderer.
-def detailed_trees():
-    nearby = sorted(
-        [o for o in grove.objects],
-        key=lambda o: (o.location.x - 50) ** 2 + (o.location.y + 112) ** 2,
-    )
-    ids = {o.name: i for i, o in enumerate(grove.objects)}
-    for parity, seed in enumerate((17, 39)):
-        bpy.ops.import_scene.gltf(
-            filepath=str(root / f"public/models/park/tree-{seed}.glb")
-        )
-        tree = next(o for o in bpy.context.selected_objects if o.type == "MESH")
-        for o in nearby[:24]:
-            if (
-                ids[o.name] % 2 == parity
-                and (o.location.x - 50) ** 2 + (o.location.y + 112) ** 2 < 65**2
-            ):
-                o.data = tree.data
-        bpy.data.objects.remove(tree, do_unlink=True)
-
-
-detailed_trees()
-
 metal = material("시설 금속", (0.14, 0.17, 0.16))
 timber = material("벤치 목재", (0.4, 0.24, 0.13))
 
