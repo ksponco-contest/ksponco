@@ -117,4 +117,4 @@ blender --background --factory-startup --python-exit-code 1 --python scripts/par
 
 상단의 **보행 시점**을 누르거나 `/?view=walk`로 진입합니다. 기본 출발점은 KSPO DOME 인근 산책로입니다. **위치 변경**에서 공원의 다른 지점을 선택할 수 있습니다. 화면을 드래그해 시선을 돌리고 WASD·방향키 또는 화면의 이동 버튼으로 걷습니다. **전체 지도**나 Esc로 조감도로 돌아갑니다.
 
-전체 장면과 보행 카메라는 [Blender 원본](data/park/olympic-park.blend)에 들어 있습니다. 공원 지형, 건축, 수목, 산책로 시설을 컬렉션별로 편집할 수 있습니다. 건물, 근거리 수목, 조감도 수관은 각각 `model-venues.py`, `model-trees.py`, `model-crowns.py`로 생성하며, `assemble-blender.py`는 GLB와 지형 데이터로 전체 장면을 구성합니다. 네 스크립트는 저장소 루트에서 각각 새 Blender 세션으로 실행합니다.
+전체 장면과 보행 카메라는 [Blender 원본](data/park/olympic-park.blend)에 들어 있습니다. 공원 지형, 건축, 수목, 산책로 시설을 컬렉션별로 편집할 수 있습니다. 건물, 공원 활엽수(장식용 수목·나홀로나무), 침엽수 수관은 각각 `model-venues.py`, `model-park-tree.py`, `model-crowns.py`로 생성하며, `assemble-blender.py`는 GLB와 지형 데이터로 전체 장면을 구성합니다. 네 스크립트는 저장소 루트에서 각각 새 Blender 세션으로 실행합니다.

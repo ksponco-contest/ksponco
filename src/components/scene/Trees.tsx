@@ -1,26 +1,17 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
-import {
-  Color,
-  DoubleSide,
-  FrontSide,
-  InstancedMesh,
-  Matrix4,
-  Mesh,
-  Object3D,
-} from "three";
+import { Color, InstancedMesh, Mesh, Object3D } from "three";
 import { getElevation } from "@/lib/geo/elevation";
 import { usePark } from "@/stores/parkStore";
 import type { Vec2 } from "@/types/park";
+import { placeLeaves, useLeafSprites, useParkTree } from "./parkTree";
 
 const CROWNS = "/models/park/crowns.glb";
-// 활엽수(round·cluster 자리)는 수변무대 실감형 모델에서 뽑은 나무(model-stage-tree.py)를 쓴다.
-const STAGE_TREE = "/models/park/stage-tree.glb";
-const VARIANTS = ["broadleaf", "broadleaf-alt", "crown_pine"] as const;
-const NEAR = 24;
 const DARK = new Color("#03462E"),
   LIGHT = new Color("#27824A");
+// 활엽수 잎은 사진 텍스처에 곱해지므로 흰색 근처에서만 나무마다 살짝 다르게 한다.
+const LEAF_SHADE = new Color(0.8, 0.88, 0.74),
+  LEAF_BRIGHT = new Color(1.04, 1.06, 0.96);
 
 /** Deterministic per-tree shape: variant, crown width and total height (metres). */
 function shapeOf(i: number) {
@@ -33,199 +24,102 @@ function shapeOf(i: number) {
     : { variant, w, h: h * 0.92 };
 }
 
+/**
+ * 장식용 수목. 활엽수(round·cluster 자리)는 공원 활엽수(parkTree), 침엽수는 crowns.glb의
+ * 저폴리 수관이다. 지도와 보행 시점 모두 같은 나무를 쓴다.
+ */
 export function Trees({ points }: { points: Vec2[] }) {
-  const walking = usePark((s) => s.view === "walk");
-  return walking ? (
-    <WalkingTrees points={points} />
-  ) : (
-    <TreeInstances points={points} />
-  );
-}
-
-function WalkingTrees({ points }: { points: Vec2[] }) {
-  const assets = useGLTF([
-    "/models/park/tree-17.glb",
-    "/models/park/tree-39.glb",
-  ]);
-  const models = assets.map(
-    (g) => g.scene.getObjectByProperty("isMesh", true) as Mesh,
-  );
-  return <TreeInstances points={points} models={models} />;
-}
-
-function TreeInstances({
-  points,
-  models,
-}: {
-  points: Vec2[];
-  models?: Mesh[];
-}) {
   const { nodes } = useGLTF(CROWNS);
-  const stageNodes = useGLTF(STAGE_TREE).nodes;
-  const stage = stageNodes.tree_stage as Mesh,
-    bark = stageNodes.tree_stage_bark as Mesh;
-  const crowns = [stage, stage, nodes.crown_pine as Mesh];
+  const { wood, leafMap, barkMap, clumps } = useParkTree();
+  // 0: 활엽수 줄기·가지, 1: 침엽수 수관. 활엽수 잎은 leaves 한 메시에 나무마다 clumps.length개씩.
   const refs = useRef<(InstancedMesh | null)[]>([]);
-  // 활엽수 줄기: 잎과 같은 행렬 버퍼를 공유하고, 나무별 초록 틴트 없이 갈색으로 그린다.
-  const barks = useRef<(InstancedMesh | null)[]>([]);
-  const closeA = useRef<InstancedMesh>(null),
-    closeB = useRef<InstancedMesh>(null);
+  const leaves = useRef<InstancedMesh>(null);
   const visible = usePark((s) => s.layers.grass || s.view === "walk");
-  // Which variant mesh and slot each tree occupies.
+  // Which mesh (broadleaf or pine) and slot each tree occupies.
   const layout = useMemo(() => {
-    const counts = [0, 0, 0];
+    const counts = [0, 0];
     const slots = points.map((_, i) => {
-      const { variant } = shapeOf(i);
-      return { variant, index: counts[variant]++ };
+      const group = shapeOf(i).variant === 2 ? 1 : 0;
+      return { group, index: counts[group]++ };
     });
     return { counts, slots };
   }, [points]);
-  const state = useRef({
-    x: Infinity,
-    z: Infinity,
-    hidden: new Set<number>(),
-    original: [] as Float32Array[],
-  });
+  const sprites = useLeafSprites(clumps, layout.counts[0], leafMap);
 
   useLayoutEffect(() => {
     const o = new Object3D();
     const tint = new Color();
     points.forEach(([x, z], i) => {
-      const { w, h } = shapeOf(i);
-      const { variant, index } = layout.slots[i];
-      o.position.set(x, getElevation(x, z) - 0.15, z);
-      o.rotation.set(0, i * 2.39996, 0);
+      const { w, h, variant } = shapeOf(i);
+      const { group, index } = layout.slots[i];
+      const y = getElevation(x, z) - 0.15,
+        angle = i * 2.39996;
+      o.position.set(x, y, z);
+      o.rotation.set(0, angle, 0);
       o.scale.set(w, h, w);
       o.updateMatrix();
-      const mesh = refs.current[variant]!;
+      const mesh = refs.current[group]!;
       mesh.setMatrixAt(index, o.matrix);
-      // Leaf colour: a per-tree mix of the two greens; pines lean darker.
+      // Leaf colour: pines mix the two greens; broadleaf photos get a light per-tree shade.
       const r = ((i * 7919) % 101) / 100;
-      tint.copy(DARK).lerp(LIGHT, variant === 2 ? r * 0.45 : r);
-      mesh.setColorAt(index, tint);
+      if (variant === 2)
+        mesh.setColorAt(index, tint.copy(DARK).lerp(LIGHT, r * 0.45));
+      else
+        placeLeaves(
+          leaves.current!,
+          clumps,
+          index,
+          [x, y, z],
+          w,
+          h,
+          angle,
+          tint.copy(LEAF_SHADE).lerp(LEAF_BRIGHT, r),
+        );
     });
-    for (const m of refs.current) {
+    for (const m of [...refs.current, leaves.current]) {
       if (!m) continue;
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
       m.computeBoundingSphere();
     }
-    barks.current.forEach((b, v) => {
-      if (!b) return;
-      b.instanceMatrix = refs.current[v]!.instanceMatrix;
-      b.computeBoundingSphere();
-    });
-    state.current.original = refs.current.map(
-      (m) => new Float32Array(m!.instanceMatrix.array),
-    );
-    state.current.x = Infinity;
-    state.current.hidden.clear();
-  }, [points, layout]);
-
-  // Pedestrian level of detail: swap the nearest crowns for branching meshes.
-  useFrame(({ camera }) => {
-    if (!models || !closeA.current || !closeB.current) return;
-    const { x, z } = camera.position,
-      cache = state.current;
-    if (Math.hypot(x - cache.x, z - cache.z) < 3) return;
-    cache.x = x;
-    cache.z = z;
-    const ids = points
-      .map(([px, pz], i) => ({ i, d: (x - px) ** 2 + (z - pz) ** 2 }))
-      .filter((v) => v.d < 65 ** 2)
-      .sort((a, b) => a.d - b.d)
-      .slice(0, NEAR)
-      .map((v) => v.i);
-    const next = new Set(ids),
-      obj = new Object3D(),
-      hidden = new Matrix4().makeScale(0, 0, 0);
-    for (const i of new Set([...cache.hidden, ...next])) {
-      if (cache.hidden.has(i) === next.has(i)) continue;
-      const { variant, index } = layout.slots[i];
-      refs.current[variant]!.setMatrixAt(
-        index,
-        next.has(i)
-          ? hidden
-          : obj.matrix.fromArray(cache.original[variant], index * 16),
-      );
-    }
-    cache.hidden = next;
-    refs.current.forEach((m) => {
-      if (m) m.instanceMatrix.needsUpdate = true;
-    });
-    const close = [closeA.current, closeB.current],
-      counts = [0, 0];
-    for (const i of ids) {
-      const [px, pz] = points[i],
-        w = 6.2 + (i % 11) * 0.57,
-        h = w * (0.76 + (i % 3) * 0.09) + 1.7 + (i % 5) * 0.24;
-      obj.position.set(px, getElevation(px, pz), pz);
-      obj.scale.set(w, h, w);
-      obj.rotation.set(0, i, 0);
-      obj.updateMatrix();
-      close[i % 2].setMatrixAt(counts[i % 2]++, obj.matrix);
-    }
-    close.forEach((m, i) => {
-      m.count = counts[i];
-      m.instanceMatrix.needsUpdate = true;
-    });
-  });
+  }, [points, layout, clumps, sprites]);
 
   return (
     <group visible={visible}>
-      {crowns.map((crown, v) => (
-        <instancedMesh
-          key={VARIANTS[v]}
-          ref={(m) => {
-            refs.current[v] = m;
-          }}
-          args={[crown.geometry, undefined, Math.max(1, layout.counts[v])]}
-          castShadow
-          receiveShadow
-        >
-          {/* 활엽수 잎은 삼각형 한 장이라 양면을 그린다. */}
-          <meshStandardMaterial
-            vertexColors
-            roughness={0.88}
-            flatShading
-            side={v < 2 ? DoubleSide : FrontSide}
-          />
-        </instancedMesh>
-      ))}
-      {[0, 1].map((v) => (
-        <instancedMesh
-          key={"bark-" + v}
-          ref={(m) => {
-            barks.current[v] = m;
-          }}
-          args={[bark.geometry, undefined, Math.max(1, layout.counts[v])]}
-          castShadow
-          receiveShadow
-        >
-          <meshStandardMaterial color="#6e4a30" roughness={0.9} flatShading />
-        </instancedMesh>
-      ))}
-      {models && (
-        <>
-          <instancedMesh
-            ref={closeA}
-            args={[models[0].geometry, models[0].material, NEAR]}
-            frustumCulled={false}
-            castShadow
-            receiveShadow
-          />
-          <instancedMesh
-            ref={closeB}
-            args={[models[1].geometry, models[1].material, NEAR]}
-            frustumCulled={false}
-            castShadow
-            receiveShadow
-          />
-        </>
-      )}
+      <instancedMesh
+        ref={(m) => {
+          refs.current[0] = m;
+        }}
+        args={[wood.geometry, undefined, Math.max(1, layout.counts[0])]}
+        castShadow
+        receiveShadow
+      >
+        <meshStandardMaterial map={barkMap} roughness={0.92} />
+      </instancedMesh>
+      <instancedMesh
+        ref={(m) => {
+          refs.current[1] = m;
+        }}
+        args={[
+          (nodes.crown_pine as Mesh).geometry,
+          undefined,
+          Math.max(1, layout.counts[1]),
+        ]}
+        castShadow
+        receiveShadow
+      >
+        <meshStandardMaterial vertexColors roughness={0.88} flatShading />
+      </instancedMesh>
+      {/* 잎 뭉치는 그림자를 드리우기만 한다. 화면과 빛을 향하는 방향이 달라 스스로 받으면 얼룩이 진다. */}
+      <instancedMesh
+        key={sprites.count}
+        ref={leaves}
+        args={[sprites.geometry, sprites.material, sprites.count]}
+        customDepthMaterial={sprites.depth}
+        castShadow
+      />
     </group>
   );
 }
 
 useGLTF.preload(CROWNS);
-useGLTF.preload(STAGE_TREE);
