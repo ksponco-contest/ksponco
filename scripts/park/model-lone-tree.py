@@ -1,7 +1,7 @@
 """나홀로나무 (Standing Alone Tree), the park landmark on the north-west meadow.
 
 The foliage is photographic: leaf-clump sprites cut from a reference photo
-(data/park/lone-tree-reference.webp, transparent background) are packed into a 2x2
+(data/park/leaf-reference.webp, transparent background) are packed into a 2x2
 atlas. The web scene draws each clump as a camera-facing sprite over a broad
 egg-shaped crown, so the photo's leaves read from any angle without flat cards turning
 edge-on. A dark inner mass fills the gaps between clumps, the way shadowed foliage
@@ -24,7 +24,7 @@ import numpy as np
 from mathutils import Vector, Matrix
 from pathlib import Path
 
-PHOTO = Path("data/park/lone-tree-reference.webp")
+PHOTO = Path("data/park/leaf-reference.webp")
 DEST = Path("public/models/park/lone-tree.glb")
 ATLAS = Path("public/models/park/lone-tree-leaves.webp")
 CLUMPS = Path("public/models/park/lone-tree.json")
