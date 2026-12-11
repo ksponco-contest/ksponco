@@ -5,6 +5,7 @@ import "./globals.css";
 import "./atlas.css";
 import type { Metadata } from "next";
 import { BrandFavicon } from "@/components/ui/Brand";
+import { Analytics } from "@/components/analytics/Analytics";
 import { brandIcon } from "@/lib/brand";
 export const metadata: Metadata = {
   title: "올팍-올림픽공원의 모든것",
@@ -32,6 +33,7 @@ export default function Layout({
         <BrandFavicon />
         {children}
         {modal}
+        <Analytics />
       </body>
     </html>
   );
