@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { Board, Comment, Post, Topic } from "@/lib/community/post";
+import { track } from "@/lib/analytics";
 
 const AUTHOR = "park-author",
   MINE = "park-mine";
@@ -156,6 +157,7 @@ export const useCommunity = create<State>((set, get) => ({
   },
   async write(draft, proof) {
     const { post } = await call("POST", "", { ...draft, ...proof });
+    track("community_post", { board: post.board });
     remember([...mine(), post.id]);
     set({
       board: post.board,
