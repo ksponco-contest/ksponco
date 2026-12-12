@@ -13,8 +13,21 @@ export const postPath = (id: string) => `/community/${encodeURIComponent(id)}`;
  */
 export function authorToken() {
   let token = localStorage.getItem(AUTHOR);
-  if (!token) localStorage.setItem(AUTHOR, (token = crypto.randomUUID()));
+  if (!token) localStorage.setItem(AUTHOR, (token = randomUUID()));
   return token;
+}
+
+/**
+ * crypto.randomUUID는 HTTPS(보안 컨텍스트)에서만 있다. 같은 Wi-Fi의 아이패드에서
+ * http://<맥 IP>:3000으로 dev 서버를 열 때도 글을 쓸 수 있게 getRandomValues로 같은 형식을 만든다.
+ */
+function randomUUID(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const hex = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 /** 내가 쓴 글 id. 지우기 단추를 어디에 보일지 정할 뿐, 권한은 서버가 본다. */
