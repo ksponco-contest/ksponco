@@ -27,7 +27,7 @@ import { seoulDate, type Entry } from "./types";
 const number = new Intl.NumberFormat("ko-KR");
 
 /** 오늘 실제 공연이 있는 공연장 → 그 관객이 쓰는 주차장 POI id와 공연장 이름. */
-function todaysLots(events: Entry[]) {
+export function todaysLots(events: Entry[]) {
   const today = seoulDate();
   const out = new Map<string, string>();
   for (const e of events) {
@@ -53,7 +53,7 @@ function nowAdvice(rate: number) {
  * 맨 앞 카드: "지금 들어갈 수 있나"에 바로 답한다.
  * 남은 자리 = 주차 가능 대수(공단 화면) − 실시간 입차 대수. 둘 다 이미 받는 값이라 호출이 늘지 않는다.
  */
-function ParkingStatus() {
+export function ParkingStatus() {
   const summary = useVisit((s) => s.data["parking-summary"]);
   const live = summary?.state === "live" ? summary.items[0]?.reportedCount : undefined;
   const forecast = useParkingForecast();
@@ -143,7 +143,7 @@ export function ParkingStrip({ hidden, pois }: { hidden: boolean; pois: Poi[] })
  * 주차장 카드. 처음 온 사람은 P5 같은 번호를 모르니 가려는 곳 이름을 크게 쓰고,
  * 번호와 진입 출입문은 그 아래에 둔다. 고정 면수는 남은 자리로 오해받아 상세 카드에만 둔다.
  */
-function ParkingCard({
+export function ParkingCard({
   id,
   lot,
   poi,
