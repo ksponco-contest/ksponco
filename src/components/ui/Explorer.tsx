@@ -25,8 +25,7 @@ import { RunningPerson } from "./RunningPerson";
 import { EgressPlanner } from "@/features/visit/Egress";
 import { ParkingStrip } from "@/features/visit/ParkingStrip";
 import { seoulDate } from "@/features/visit/types";
-import { useCrowdScenario } from "@/features/visit/crowdScenario";
-import { describeGathering } from "@/lib/park/crowd-scenario";
+import { CrowdSummary } from "@/features/visit/CrowdSummary";
 import { WalkPanel } from "./WalkPanel";
 import type { PickDeparture } from "../scene/WalkPickSurface";
 import { Input } from "./Input";
@@ -90,12 +89,6 @@ const modes = [
   ["혼잡도", AudioLines],
   ["커뮤니티", MessagesSquare],
 ] as const;
-const crowdLevels: Record<string, { position: number; color: string }> = {
-  여유: { position: 12, color: "var(--crowd-teal)" },
-  보통: { position: 38, color: "var(--crowd-yellow)" },
-  "약간 붐빔": { position: 62, color: "var(--crowd-orange)" },
-  붐빔: { position: 88, color: "var(--crowd-red)" },
-};
 type Popup = "status" | "layers" | null;
 
 /**
@@ -167,20 +160,6 @@ function Atlas({ park, data, initialMode }: { park: ParkData; data: FacilityData
   const shownEvent = feeds.events?.items.find((e) => e.id === event);
   const detail = Boolean(selected || event || interior);
   const crowd = feeds.crowd;
-  const population = crowd?.state === "live" ? crowd.items[0] : undefined;
-  const crowdLevel = crowdLevels[population?.value ?? ""];
-  const { populationMin, populationMax } = population ?? {};
-  const populationRange =
-    populationMin !== undefined && populationMax !== undefined
-      ? `${populationMin.toLocaleString("ko-KR")}~${populationMax.toLocaleString("ko-KR")}명`
-      : null;
-  const visitors =
-    populationRange && population?.visitorShare !== undefined
-      ? Math.round((((populationMin! + populationMax!) / 2) * population.visitorShare) / 100) * 100
-      : null;
-  const peak = crowd?.items.find((i) => i.id === "ksponco_prediction");
-  // 범례에 붙이는 추정 근거. 혼잡도 탭을 볼 때만 계산한다(네트워크 없음).
-  const heatBasis = useCrowdScenario(mode === "혼잡도" && Boolean(populationRange));
   const search = useRef<HTMLInputElement>(null);
   const pickDeparture = useRef<PickDeparture | null>(null);
   const walkButton = useRef<HTMLButtonElement>(null);
@@ -261,7 +240,12 @@ function Atlas({ park, data, initialMode }: { park: ParkData; data: FacilityData
     />
   );
   return (
-    <main className={"atlas view-" + view} data-night={night || undefined}>
+    <main
+      className={"atlas view-" + view}
+      data-night={night || undefined}
+      // 레이어 스위치 같은 SEED 컴포넌트도 다크 토큰을 쓰게 한다(html은 light-only로 고정).
+      data-seed-color-mode={night ? "dark-only" : undefined}
+    >
       <Scene night={night} park={park} pickDeparture={pickDeparture} />
       {view !== "map" ? (
         <WalkPanel park={park} view={view} pickDeparture={pickDeparture} />
@@ -304,59 +288,7 @@ function Atlas({ park, data, initialMode }: { park: ParkData; data: FacilityData
           )}
           {mode === "혼잡도" && !detail && (
             <>
-              <section
-                className="modeSummary crowdSummary surface"
-                aria-label="올림픽공원 실시간 인파"
-              >
-                <strong>올림픽공원 인파 혼잡도</strong>
-                <b style={populationRange && crowdLevel ? {
-                  color: `color-mix(in srgb, ${crowdLevel.color} 45%, #18251f)`,
-                } : undefined}>
-                  {populationRange
-                    ? population?.value
-                    : crowd ? "현재 정보 미제공" : "조회 중…"}
-                </b>
-                {populationRange && (
-                  <small>
-                    구역 인구 {populationRange}
-                    {visitors !== null && ` · 방문객 약 ${visitors.toLocaleString("ko-KR")}명`}
-                  </small>
-                )}
-                {populationRange && (
-                  <div className="heatLegend">
-                    <div
-                      className="heatScale"
-                      role="img"
-                      aria-label={"지도 색: 한산에서 붐빔까지, 현재 " + population?.value}
-                    >
-                      <i
-                        style={{ left: (crowdLevel?.position ?? 50) + "%" }}
-                      />
-                    </div>
-                    <span>한산</span>
-                    <span>붐빔</span>
-                    <p>
-                      단계는 공원 전체 밀도 기준 · 지도 분포는 공연 시각·동선 기반 추정
-                    </p>
-                    {peak?.peakHour !== undefined && (
-                      <p className="heatPeak">
-                        공단 예측 · 오늘 남은 시간 중 가장 붐빌 때 {peak.peakHour}시
-                        {peak.peakVisitors !== undefined &&
-                          ` (약 ${(Math.round(peak.peakVisitors / 100) * 100).toLocaleString("ko-KR")}명)`}
-                      </p>
-                    )}
-                    {heatBasis.gatherings.length > 0 && (
-                      <ul className="heatBasis">
-                        {heatBasis.gatherings.map((g) => (
-                          <li key={g.venue + g.startsAt}>
-                            {describeGathering(g, heatBasis.routes)}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                )}
-              </section>
+              <CrowdSummary enabled />
               <div className="feedCredit">
                 <Metadata name="crowd" feed={crowd} timeLabel="조회" />
               </div>
