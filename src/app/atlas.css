@@ -344,6 +344,15 @@
   left: var(--edge);
   right: calc(var(--edge) + 62px);
   pointer-events: none;
+  /* 아래 .eventTrack은 터치 스크롤을 받으려고 그림자 여백까지 누를 수 있게 둔다.
+     그 투명 여백이 하단 메뉴·보행 시점·지도 단추(z-index 12) 위를 덮지 않게 한 단계 아래에 둔다. */
+  z-index: 11;
+}
+/* iPad·폰 사파리는 가로 스크롤을 스크롤 상자 자체가 터치를 받을 때만 넘긴다.
+   상자가 pointer-events: none이면 카드를 밀어도 줄이 움직이지 않으므로 상자는 받게 한다.
+   (카드 줄은 내용 폭만큼만 차지해 지도를 가리는 범위는 카드와 그 그림자 여백뿐이다.) */
+.eventStrip .eventTrack {
+  pointer-events: auto;
 }
 /* 그림자 여백은 투명하니 아래 메뉴와 지도를 가리지 않게 카드만 누를 수 있게 한다. */
 .eventStrip button,
