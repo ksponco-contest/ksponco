@@ -76,11 +76,139 @@ function cardOffset(width: number, height: number): [number, number] {
   return [-CARD_SHIFT * perPixel, 0];
 }
 
+/** 두 손가락을 이만큼(라디안, 약 10°) 비틀어야 회전을 시작한다. 핀치 중 손 떨림으로 지도가 돌지 않게. */
+const TWIST_START = 0.17;
+/** 두 손가락 제스처를 기울기인지 핀치·회전인지 가르는 이동 거리(px). */
+const GESTURE_DECIDE = 12;
+
+/**
+ * 터치 조작을 구글 어스처럼 맞춘다.
+ * - 한 손가락 드래그: 지도 이동
+ * - 두 손가락 핀치: 확대·축소(벌린 채 끌면 이동도 함께)
+ * - 두 손가락 비틀기: 방위 회전
+ * - 두 손가락을 나란히 위아래로 끌기: 기울기
+ * camera-controls는 손가락 수에 맞는 동작을 포인터가 움직일 때마다 touches에서 다시 읽으므로,
+ * 제스처가 기울기로 정해지면 touches.two를 잠시 꺼서 핀치와 섞이지 않게 한다.
+ */
+function useTouchGestures(
+  ref: React.RefObject<CameraControls | null>,
+  dom: HTMLElement,
+) {
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    const { ACTION } = CameraControlsImpl;
+    // 핀치 줌 + 두 손가락 끌기 이동. 런타임은 지원하지만 타입 정의(3.1.2)에서 빠져 있어 맞춰 준다.
+    const PINCH = ACTION.TOUCH_DOLLY_SCREEN_PAN as typeof c.touches.two;
+    c.touches.one = ACTION.TOUCH_SCREEN_PAN;
+    c.touches.two = PINCH;
+    c.touches.three = ACTION.NONE;
+
+    const points = new Map<number, { x: number; y: number }>();
+    let gesture: {
+      mode: "pending" | "pinch" | "tilt";
+      start: { x: number; y: number }[];
+      startDistance: number;
+      angle: number;
+      twist: number;
+      twisting: boolean;
+      centerY: number;
+    } | null = null;
+    const pair = () => [...points.values()].slice(0, 2);
+    const begin = () => {
+      const [a, b] = pair();
+      gesture = {
+        mode: "pending",
+        start: [{ ...a }, { ...b }],
+        startDistance: Math.hypot(b.x - a.x, b.y - a.y),
+        angle: Math.atan2(b.y - a.y, b.x - a.x),
+        twist: 0,
+        twisting: false,
+        centerY: (a.y + b.y) / 2,
+      };
+      c.touches.two = PINCH;
+    };
+    const end = () => {
+      gesture = null;
+      c.touches.two = PINCH;
+    };
+
+    const down = (e: PointerEvent) => {
+      if (e.pointerType !== "touch") return;
+      points.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (points.size === 2) begin();
+      else if (points.size > 2) end();
+    };
+    const move = (e: PointerEvent) => {
+      const p = points.get(e.pointerId);
+      if (!p) return;
+      p.x = e.clientX;
+      p.y = e.clientY;
+      if (points.size !== 2 || !gesture) return;
+      const g = gesture;
+      const [a, b] = pair();
+      const angle = Math.atan2(b.y - a.y, b.x - a.x);
+      let turn = angle - g.angle;
+      if (turn > Math.PI) turn -= 2 * Math.PI;
+      if (turn < -Math.PI) turn += 2 * Math.PI;
+      g.angle = angle;
+      const centerY = (a.y + b.y) / 2;
+      const lift = centerY - g.centerY;
+      g.centerY = centerY;
+
+      if (g.mode === "pending") {
+        const moves = [a, b].map((q, i) => ({
+          dx: q.x - g.start[i].x,
+          dy: q.y - g.start[i].y,
+        }));
+        const spread = Math.abs(Math.hypot(b.x - a.x, b.y - a.y) - g.startDistance);
+        const vertical = moves.every(
+          (m) => Math.abs(m.dy) > GESTURE_DECIDE && Math.abs(m.dy) > Math.abs(m.dx) * 1.5,
+        );
+        if (vertical && Math.sign(moves[0].dy) === Math.sign(moves[1].dy) && spread < GESTURE_DECIDE * 2) {
+          g.mode = "tilt";
+          c.touches.two = ACTION.NONE;
+        } else if (
+          spread > GESTURE_DECIDE ||
+          moves.some((m) => Math.hypot(m.dx, m.dy) > GESTURE_DECIDE * 2)
+        ) {
+          g.mode = "pinch";
+        }
+      }
+      if (g.mode === "tilt") {
+        // 손가락을 올리면 지평선 쪽으로 눕는다(구글 어스와 같은 방향).
+        c.rotate(0, (-lift * Math.PI) / (dom.clientHeight || 1), true);
+        return;
+      }
+      g.twist += turn;
+      if (!g.twisting && Math.abs(g.twist) > TWIST_START) g.twisting = true;
+      // 손가락을 돌린 방향으로 지도가 따라 돈다.
+      if (g.twisting) c.rotate(turn, 0, true);
+    };
+    const up = (e: PointerEvent) => {
+      if (!points.delete(e.pointerId)) return;
+      if (points.size === 2) begin();
+      else end();
+    };
+    dom.addEventListener("pointerdown", down);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    return () => {
+      dom.removeEventListener("pointerdown", down);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+    };
+  }, [ref, dom]);
+}
+
 export function Camera({ park }: { park: ParkData }) {
   const ref = useRef<CameraControls>(null);
   const command = usePark((s) => s.cameraCommand),
     orbit = usePark((s) => s.orbit);
   const size = useThree((s) => s.size);
+  const dom = useThree((s) => s.gl.domElement);
   const initial = useRef(true);
   const stations = useMemo(
     () => park.pois.filter((p) => p.subwayLines && !p.stationId).map((p) => p.position),
@@ -154,8 +282,6 @@ export function Camera({ park }: { park: ParkData }) {
       c.mouseButtons.left = CameraControlsImpl.ACTION.SCREEN_PAN;
       c.mouseButtons.right = CameraControlsImpl.ACTION.ROTATE;
     }
-    c.touches.three = 0;
-    c.touches.two = CameraControlsImpl.ACTION.TOUCH_DOLLY;
     if (command.kind === "home") {
       c.setLookAt(
         x + direction.x * distance,
@@ -199,6 +325,7 @@ export function Camera({ park }: { park: ParkData }) {
     else c.dolly(c.distance * (command.kind === "in" ? 0.3 : -0.42), true);
     initial.current = false;
   }, [command, park, size, stations]);
+  useTouchGestures(ref, dom);
   // 장소 카드를 닫으면 카드 자리만큼 밀어 두었던 화면을 되돌린다.
   const carded = usePark((s) => Boolean(s.selectedId && places[s.selectedId]));
   useEffect(() => {
