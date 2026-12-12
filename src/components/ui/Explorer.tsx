@@ -133,6 +133,17 @@ function Atlas({ park, data, initialMode }: { park: ParkData; data: FacilityData
   const [mode, setMode] = useState<Mode>(initialMode);
   const [night, setNight] = useState(false);
   const brand = useBrandKind();
+  // 지도에서 연 커뮤니티 글·글쓰기 페이지는 .atlas 밖(app/@modal)에 그려진다. 그쪽도 다크 모드를 따르도록
+  // 문서 루트에 같은 표시를 단다.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.toggleAttribute("data-night", night);
+    root.dataset.seedColorMode = night ? "dark-only" : "light-only";
+    return () => {
+      root.removeAttribute("data-night");
+      root.dataset.seedColorMode = "light-only";
+    };
+  }, [night]);
   // 주소로 바로 연 탭도 그 탭의 지도 레이어를 켜고, 알 수 없는 ?mode= 값은 주소에서 지운다.
   useEffect(() => {
     syncLayers(initialMode);

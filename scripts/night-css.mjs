@@ -4,7 +4,7 @@
 // 규칙마다 직접 적어 두어, .atlas[data-night]의 변수만으로는 다크 모드가 적용되지 않는다.
 // 이 스크립트는 globals.css·atlas.css에서 그런 색만 골라 `.atlas[data-night]` 아래 짝 규칙을 만든다.
 //   - 어두운 회색 글자 → 밝은 글자 (투명도 유지)
-//   - 흰색·밝은 배경 → 어두운 남색 면 (투명도 유지, 옅은 색조는 어둡게 섞어 남긴다)
+//   - 흰색·밝은 배경 → 어두운 회색 면 (투명도 유지, 옅은 색조는 어둡게 섞어 남긴다)
 //   - 밝은/어두운 테두리 → 다크 모드 테두리
 // 생성 결과(src/app/night.generated.css)는 atlas.css보다 먼저 불러, atlas.css 끝의
 // 손으로 다듬은 다크 모드 블록이 언제나 마지막에 이긴다. 생성 파일은 직접 고치지 않는다.
@@ -14,10 +14,12 @@ import postcss from "postcss";
 const SOURCES = ["src/app/globals.css", "src/app/atlas.css"];
 const OUT = "src/app/night.generated.css";
 const ROOT = ".atlas[data-night]";
+const PAGE_ROOT = ":root[data-night]";
+const PAGE = /^\.(?:communityPage|communityCompose|communityArticle|communityComments|communityManage|communityEdit|communityForm|communityBody|compose)/;
 
 const INK = [237, 242, 247];
-const SURFACE = [34, 50, 68];
-const RIM = [145, 173, 196];
+const SURFACE = [40, 43, 52];
+const RIM = [160, 166, 178];
 
 const NAMED = { white: [255, 255, 255, 1], black: [0, 0, 0, 1] };
 const COLOR = /#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|\b(?:white|black)\b/gi;
@@ -96,6 +98,8 @@ function scope(selector) {
   if (/^(?::root|html|body)\b/.test(s) || s.includes("[data-night]")) return null;
   // `.atlas.view-map > footer`처럼 루트 자신에 붙은 규칙은 루트 자리에 조건을 끼운다.
   if (/^\.atlas(?![\w-])/.test(s)) return ROOT + s.slice(".atlas".length);
+  // 커뮤니티 글·글쓰기 페이지는 .atlas 밖(app/@modal)에 그려져서, Explorer가 문서 루트에 단 표시를 본다.
+  if (PAGE.test(s)) return `${PAGE_ROOT} ${s}`;
   return `${ROOT} ${s}`;
 }
 

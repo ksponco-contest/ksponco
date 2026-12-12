@@ -1,52 +1,52 @@
 /* 자동 생성: node scripts/night-css.mjs. 직접 고치지 말고 atlas.css 끝 다크 모드 블록에서 덮어쓴다. */
 .atlas[data-night] .eventThumb {
-    background: rgb(34, 50, 68)
+    background: rgb(40, 43, 52)
 }
 .atlas[data-night] .contextScroll p {
     color: rgb(237, 242, 247)
 }
 .atlas[data-night] .segments [aria-pressed="true"] {
-    background: rgb(34, 50, 68)
+    background: rgb(40, 43, 52)
 }
 .atlas[data-night] .egressTime select:hover {
-    border-color: rgba(145, 173, 196, 0.53)
+    border-color: rgba(160, 166, 178, 0.53)
 }
 .atlas[data-night] .egressField input[type="date"]:hover, .atlas[data-night] .egressField input[type="time"]:hover {
-    border-color: rgba(145, 173, 196, 0.53)
+    border-color: rgba(160, 166, 178, 0.53)
 }
 .atlas[data-night] .egressTimeline li::before {
-    background: rgb(34, 50, 68)
+    background: rgb(40, 43, 52)
 }
 .atlas[data-night] .egressTimeline li::after {
-    border-left: 2px dotted rgba(145, 173, 196, 0.53)
+    border-left: 2px dotted rgba(160, 166, 178, 0.53)
 }
 .atlas[data-night] .egressWarning {
-    background: rgb(34, 50, 68);
+    background: rgb(40, 43, 52);
     color: rgb(199, 165, 118)
 }
 .atlas[data-night] .maplabel {
-    background: rgb(34, 50, 68);
-    border: 1px solid rgba(145, 173, 196, 0.53)
+    background: rgb(40, 43, 52);
+    border: 1px solid rgba(160, 166, 178, 0.53)
 }
 .atlas[data-night] .overlayLabel {
     color: rgb(127, 166, 208)
 }
 .atlas[data-night] .maplabel:hover {
-    background: rgb(34, 50, 68)
+    background: rgb(40, 43, 52)
 }
 .atlas[data-night] footer {
-    background: rgba(34, 50, 68, 0.918);
+    background: rgba(40, 43, 52, 0.918);
     color: rgb(237, 242, 247)
 }
 .atlas[data-night] .debug, .atlas[data-night] .status {
-    background: rgb(34, 50, 68)
+    background: rgb(40, 43, 52)
 }
 .atlas[data-night] .walkBar, .atlas[data-night] .walkHint, .atlas[data-night] .locator, .atlas[data-night] .walkPad button {
-    background: rgba(34, 50, 68, 0.949);
+    background: rgba(40, 43, 52, 0.949);
     border: 1px solid rgba(237, 242, 247, 0.128)
 }
 .atlas[data-night] .walkBar, .atlas[data-night] .walkHint, .atlas[data-night] .locator, .atlas[data-night] .walkPad button {
-    background: rgb(34, 50, 68)
+    background: rgb(40, 43, 52)
 }
 .atlas[data-night] .maplabel[aria-pressed="true"] {
     color: rgb(129, 166, 210)
@@ -55,7 +55,7 @@
     color: rgb(237, 242, 247)
 }
 .atlas[data-night] .surface {
-    background: rgba(34, 50, 68, 0.969);
+    background: rgba(40, 43, 52, 0.969);
     color: rgb(237, 242, 247);
     border: 1px solid rgba(237, 242, 247, 0.096)
 }
@@ -79,41 +79,41 @@
     color: rgb(237, 242, 247)
 }
 .atlas[data-night] .atlasNav i {
-    background: rgba(34, 50, 68, 0.941)
+    background: rgba(40, 43, 52, 0.941)
 }
 .atlas[data-night] .heatLegend {
     color: rgb(237, 242, 247)
 }
 .atlas[data-night] .heatScale i {
-    border: 3px solid rgba(145, 173, 196, 0.53)
+    border: 3px solid rgba(160, 166, 178, 0.53)
 }
 .atlas[data-night] .heatLegend p.heatPeak {
     color: rgb(237, 242, 247)
 }
 .atlas[data-night] .heatBasis {
-    border-top: 1px solid rgba(145, 173, 196, 0.53);
+    border-top: 1px solid rgba(160, 166, 178, 0.53);
     color: rgb(237, 242, 247)
 }
 .atlas[data-night] .feedCredit {
-    background: rgba(34, 50, 68, 0.941)
+    background: rgba(40, 43, 52, 0.941)
 }
 .atlas[data-night] .stripHead {
-    background: rgba(34, 50, 68, 0.941)
+    background: rgba(40, 43, 52, 0.941)
 }
 .atlas[data-night] .eventStrip .notice, .atlas[data-night] .eventStrip .meta {
-    background: rgb(34, 50, 68)
+    background: rgb(40, 43, 52)
 }
 @media (pointer: coarse), (prefers-reduced-transparency: reduce) {
     .atlas[data-night] .glass, .atlas[data-night] .atlasTools .controls {
-        background: rgba(34, 50, 68, 0.949)
+        background: rgba(40, 43, 52, 0.949)
     }
 }
 .atlas[data-night] .eventCard {
-    border: 1px solid rgba(145, 173, 196, 0.418)
+    border: 1px solid rgba(160, 166, 178, 0.418)
 }
 .atlas[data-night] .eventCardMeta b, .atlas[data-night] .eventStatus {
     color: rgb(237, 242, 247);
-    background: rgba(34, 50, 68, 0.7)
+    background: rgba(40, 43, 52, 0.7)
 }
 .atlas[data-night] .eventCardMeta small {
     color: rgba(237, 242, 247, 0.78)
@@ -122,63 +122,63 @@
     color: rgba(237, 242, 247, 0.78)
 }
 .atlas[data-night] .eventStrip .stripHead {
-    border: 1px solid rgba(145, 173, 196, 0.44)
+    border: 1px solid rgba(160, 166, 178, 0.44)
 }
 .atlas[data-night] .eventDetail {
-    border: 1px solid rgba(145, 173, 196, 0.44)
+    border: 1px solid rgba(160, 166, 178, 0.44)
 }
 .atlas[data-night] .eventDetailPoster {
-    background: rgba(34, 50, 68, 0.22);
-    border-right: 1px solid rgba(145, 173, 196, 0.35)
+    background: rgba(40, 43, 52, 0.22);
+    border-right: 1px solid rgba(160, 166, 178, 0.35)
 }
 .atlas[data-night] .eventClose {
-    background: rgba(34, 50, 68, 0.72)
+    background: rgba(40, 43, 52, 0.72)
 }
 .atlas[data-night] .eventDetail .lead {
     color: rgba(237, 242, 247, 0.78)
 }
 .atlas[data-night] .eventDetail dl {
-    background: rgba(34, 50, 68, 0.55)
+    background: rgba(40, 43, 52, 0.55)
 }
 .atlas[data-night] .eventDetail dt {
     color: rgba(237, 242, 247, 0.66)
 }
 .atlas[data-night] .eventDetail .secondaryAction, .atlas[data-night] .eventDetail .secondaryAction:hover {
-    background: rgba(34, 50, 68, 0.72)
+    background: rgba(40, 43, 52, 0.72)
 }
 .atlas[data-night] .eventDetail .contextScroll section, .atlas[data-night] .eventDetailBody section {
     border-color: rgba(237, 242, 247, 0.096)
 }
 .atlas[data-night] .eventLinks :is(a, button) {
     color: rgb(237, 242, 247);
-    background: rgba(34, 50, 68, 0.62)
+    background: rgba(40, 43, 52, 0.62)
 }
 @media (max-width: 767px) {
     .atlas[data-night] .eventDetailPoster {
-        border-bottom: 1px solid rgba(145, 173, 196, 0.35)
+        border-bottom: 1px solid rgba(160, 166, 178, 0.35)
     }
 }
 .atlas[data-night] .walkPickTarget:focus-visible {
     outline: 2px solid rgba(237, 242, 247, 0.8)
 }
 .atlas[data-night] .walkPickPin {
-    border: 2px solid rgba(145, 173, 196, 0.53)
+    border: 2px solid rgba(160, 166, 178, 0.53)
 }
 .atlas[data-night] .walkPickPin::after {
-    border-top: 9px solid rgba(145, 173, 196, 0.53)
+    border-top: 9px solid rgba(160, 166, 178, 0.53)
 }
 .atlas[data-night] .egressModal {
-    border: 1px solid rgba(145, 173, 196, 0.44)
+    border: 1px solid rgba(160, 166, 178, 0.44)
 }
 .atlas[data-night] .egressAside {
-    background: rgba(34, 50, 68, 0.22);
-    border-right: 1px solid rgba(145, 173, 196, 0.35)
+    background: rgba(40, 43, 52, 0.22);
+    border-right: 1px solid rgba(160, 166, 178, 0.35)
 }
 .atlas[data-night] .egressBrand small {
     color: rgba(237, 242, 247, 0.78)
 }
 .atlas[data-night] .egressSummary {
-    background: rgba(34, 50, 68, 0.5)
+    background: rgba(40, 43, 52, 0.5)
 }
 .atlas[data-night] .egressSummary > div + div {
     border-top: 1px solid rgba(237, 242, 247, 0.064)
@@ -191,30 +191,30 @@
 }
 .atlas[data-night] .egressHead small {
     color: rgb(237, 242, 247);
-    background: rgba(34, 50, 68, 0.7)
+    background: rgba(40, 43, 52, 0.7)
 }
 .atlas[data-night] .egressSteps {
-    background: rgba(34, 50, 68, 0.45)
+    background: rgba(40, 43, 52, 0.45)
 }
 .atlas[data-night] .egressSteps button {
     color: rgba(237, 242, 247, 0.66)
 }
 .atlas[data-night] .egressFoot {
     border-top: 1px solid rgba(237, 242, 247, 0.064);
-    background: rgba(34, 50, 68, 0.28)
+    background: rgba(40, 43, 52, 0.28)
 }
 .atlas[data-night] .egressBack {
-    background: rgba(34, 50, 68, 0.72)
+    background: rgba(40, 43, 52, 0.72)
 }
 .atlas[data-night] .egressBack:hover {
-    background: rgba(34, 50, 68, 0.9)
+    background: rgba(40, 43, 52, 0.9)
 }
 .atlas[data-night] .egressBack:active {
-    background: rgba(34, 50, 68, 0.6)
+    background: rgba(40, 43, 52, 0.6)
 }
 .atlas[data-night] .egressPrimary:disabled {
     color: rgba(237, 242, 247, 0.62);
-    background: rgba(34, 50, 68, 0.6)
+    background: rgba(40, 43, 52, 0.6)
 }
 .atlas[data-night] .egressLead {
     color: rgba(237, 242, 247, 0.78)
@@ -227,14 +227,14 @@
 }
 .atlas[data-night] .egressVenueIcon {
     color: rgb(237, 242, 247);
-    background: rgba(34, 50, 68, 0.7)
+    background: rgba(40, 43, 52, 0.7)
 }
 .atlas[data-night] .egressPosterEmpty {
     color: rgb(237, 242, 247);
-    background: rgba(34, 50, 68, 0.7)
+    background: rgba(40, 43, 52, 0.7)
 }
 .atlas[data-night] .egressCard {
-    background: rgba(34, 50, 68, 0.5)
+    background: rgba(40, 43, 52, 0.5)
 }
 .atlas[data-night] .egressLink {
     color: rgb(237, 242, 247)
@@ -244,20 +244,20 @@
 }
 .atlas[data-night] .egressBadge {
     color: rgb(237, 242, 247);
-    background: rgba(34, 50, 68, 0.7)
+    background: rgba(40, 43, 52, 0.7)
 }
 .atlas[data-night] .egressInput input, .atlas[data-night] .egressClock {
     border: 1px solid rgba(237, 242, 247, 0.112);
-    background: rgba(34, 50, 68, 0.85)
+    background: rgba(40, 43, 52, 0.85)
 }
 .atlas[data-night] .egressInput input:focus-visible, .atlas[data-night] .egressClock:focus-within {
     border-color: rgba(237, 242, 247, 0.8)
 }
 .atlas[data-night] .egressClock select:hover {
-    background: rgba(34, 50, 68, 0.7)
+    background: rgba(40, 43, 52, 0.7)
 }
 .atlas[data-night] .egressClock select:focus-visible {
-    background: rgba(34, 50, 68, 0.7)
+    background: rgba(40, 43, 52, 0.7)
 }
 .atlas[data-night] .egressClock b {
     color: rgb(237, 242, 247)
@@ -275,16 +275,16 @@
     color: rgba(237, 242, 247, 0.78)
 }
 .atlas[data-night] .egressClockStatic {
-    background: rgba(34, 50, 68, 0.5)
+    background: rgba(40, 43, 52, 0.5)
 }
 .atlas[data-night] .egressModal .egressFieldHelp {
     color: rgba(237, 242, 247, 0.66)
 }
 .atlas[data-night] .egressModal .egressHint {
-    background: rgba(34, 50, 68, 0.55)
+    background: rgba(40, 43, 52, 0.55)
 }
 .atlas[data-night] .egressSlack {
-    background: rgba(34, 50, 68, 0.2)
+    background: rgba(40, 43, 52, 0.2)
 }
 .atlas[data-night] .egressModal .egressRouteIntro {
     color: rgba(237, 242, 247, 0.66)
@@ -293,34 +293,34 @@
     color: rgba(237, 242, 247, 0.66)
 }
 .atlas[data-night] .egressModal .egressMore {
-    background: rgba(34, 50, 68, 0.55);
+    background: rgba(40, 43, 52, 0.55);
     color: rgba(237, 242, 247, 0.78)
 }
 .atlas[data-night] .egressModal .egressTimeline {
-    background: rgba(34, 50, 68, 0.55)
+    background: rgba(40, 43, 52, 0.55)
 }
 .atlas[data-night] .egressModal .egressMethod {
     color: rgba(237, 242, 247, 0.78)
 }
 @media (max-width: 767px) {
     .atlas[data-night] .egressAside {
-        border-bottom: 1px solid rgba(145, 173, 196, 0.35)
+        border-bottom: 1px solid rgba(160, 166, 178, 0.35)
     }
 }
 .atlas[data-night] .egressNav {
-    border: 1px solid rgba(145, 173, 196, 0.463)
+    border: 1px solid rgba(160, 166, 178, 0.463)
 }
 .atlas[data-night] .egressNavText small {
     color: rgb(130, 170, 235)
 }
 .atlas[data-night] .egressNavIcon {
-    background: rgba(34, 50, 68, 0.8)
+    background: rgba(40, 43, 52, 0.8)
 }
 .atlas[data-night] .egressNavTrack b {
-    background: rgb(34, 50, 68)
+    background: rgb(40, 43, 52)
 }
 .atlas[data-night] .egressNavTrack span {
-    background: rgb(34, 50, 68)
+    background: rgb(40, 43, 52)
 }
 .atlas[data-night] .egressNavTimes small {
     color: rgba(237, 242, 247, 0.66)
@@ -329,82 +329,82 @@
     color: rgb(130, 170, 235)
 }
 .atlas[data-night] .egressNavActions button {
-    background: rgba(34, 50, 68, 0.75)
+    background: rgba(40, 43, 52, 0.75)
 }
 .atlas[data-night] .egressNavActions button:hover {
-    background: rgba(34, 50, 68, 0.92)
+    background: rgba(40, 43, 52, 0.92)
 }
 .atlas[data-night] .egressNavActions button:active {
-    background: rgba(34, 50, 68, 0.6)
+    background: rgba(40, 43, 52, 0.6)
 }
 .atlas[data-night] .navWalker {
-    border: 3px solid rgba(145, 173, 196, 0.53)
+    border: 3px solid rgba(160, 166, 178, 0.53)
 }
 .atlas[data-night] .navPinFrom {
-    background: rgb(34, 50, 68)
+    background: rgb(40, 43, 52)
 }
 .atlas[data-night] .communityModal {
-    border: 1px solid rgba(145, 173, 196, 0.44)
+    border: 1px solid rgba(160, 166, 178, 0.44)
 }
 .atlas[data-night] .communityAside {
-    background: rgba(34, 50, 68, 0.22);
-    border-right: 1px solid rgba(145, 173, 196, 0.35)
+    background: rgba(40, 43, 52, 0.22);
+    border-right: 1px solid rgba(160, 166, 178, 0.35)
 }
 .atlas[data-night] .communityBrand small {
     color: rgba(237, 242, 247, 0.78)
 }
 .atlas[data-night] .communityHead small {
-    background: rgba(34, 50, 68, 0.7)
+    background: rgba(40, 43, 52, 0.7)
 }
 .atlas[data-night] .communityHead > button {
-    background: rgba(34, 50, 68, 0.72)
+    background: rgba(40, 43, 52, 0.72)
 }
-.atlas[data-night] .communityHead > button:hover, .atlas[data-night] .communityForm > header button:hover {
-    background: rgba(34, 50, 68, 0.94)
+.atlas[data-night] .communityHead > button:hover, :root[data-night] .communityForm > header button:hover {
+    background: rgba(40, 43, 52, 0.94)
 }
 .atlas[data-night] .communityTabs button {
     color: rgba(237, 242, 247, 0.7);
-    background: rgba(34, 50, 68, 0.45)
+    background: rgba(40, 43, 52, 0.45)
 }
 .atlas[data-night] .communityTabs button:hover {
-    background: rgba(34, 50, 68, 0.65)
+    background: rgba(40, 43, 52, 0.65)
 }
 .atlas[data-night] .communityTabs button[aria-current] {
     color: rgb(237, 242, 247);
-    background: rgba(34, 50, 68, 0.94)
+    background: rgba(40, 43, 52, 0.94)
 }
 .atlas[data-night] .communityChips {
-    background: rgba(34, 50, 68, 0.45)
+    background: rgba(40, 43, 52, 0.45)
 }
 .atlas[data-night] .communityChips button {
     color: rgba(237, 242, 247, 0.66)
 }
 .atlas[data-night] .communityChips button[aria-current] {
     color: rgb(237, 242, 247);
-    background: rgba(34, 50, 68, 0.94)
+    background: rgba(40, 43, 52, 0.94)
 }
 .atlas[data-night] .communityCard {
-    border: 1px solid rgba(145, 173, 196, 0.418);
-    background: rgba(34, 50, 68, 0.58)
+    border: 1px solid rgba(160, 166, 178, 0.418);
+    background: rgba(40, 43, 52, 0.58)
 }
 .atlas[data-night] .communityCard:hover, .atlas[data-night] .communityCard:focus-visible {
-    background: rgba(34, 50, 68, 0.88)
+    background: rgba(40, 43, 52, 0.88)
 }
 .atlas[data-night] .communityCardTop b {
-    background: rgba(34, 50, 68, 0.72)
+    background: rgba(40, 43, 52, 0.72)
 }
 .atlas[data-night] .communityMain > .notice {
-    background: rgba(34, 50, 68, 0.55)
+    background: rgba(40, 43, 52, 0.55)
 }
-.atlas[data-night] .communityForm {
-    border: 1px solid rgba(145, 173, 196, 0.44)
+:root[data-night] .communityForm {
+    border: 1px solid rgba(160, 166, 178, 0.44)
 }
-.atlas[data-night] .communityForm > header button {
-    background: rgba(34, 50, 68, 0.72)
+:root[data-night] .communityForm > header button {
+    background: rgba(40, 43, 52, 0.72)
 }
-.atlas[data-night] .communityFormFoot {
-    border-top: 1px solid rgba(145, 173, 196, 0.359);
-    background: rgba(34, 50, 68, 0.24)
+:root[data-night] .communityFormFoot {
+    border-top: 1px solid rgba(160, 166, 178, 0.359);
+    background: rgba(40, 43, 52, 0.24)
 }
 .atlas[data-night] .communityError {
     color: rgb(204, 141, 132)
@@ -412,151 +412,151 @@
 .atlas[data-night] .communityDelete {
     color: rgb(204, 141, 132)
 }
-.atlas[data-night] .communityFormBody :is(input, select, textarea) {
+:root[data-night] .communityFormBody :is(input, select, textarea) {
     border: 1px solid rgba(237, 242, 247, 0.113);
-    background: rgba(34, 50, 68, 0.78)
+    background: rgba(40, 43, 52, 0.78)
 }
-.atlas[data-night] .composeRestored {
-    background: rgb(83, 93, 100)
+:root[data-night] .composeRestored {
+    background: rgb(87, 88, 88)
 }
-.atlas[data-night] .composeSection {
-    background: rgba(34, 50, 68, 0.66)
+:root[data-night] .composeSection {
+    background: rgba(40, 43, 52, 0.66)
 }
-.atlas[data-night] .composeSection label small, .atlas[data-night] .composeWhen small {
+:root[data-night] .composeSection label small, :root[data-night] .composeWhen small {
     color: rgba(237, 242, 247, 0.62)
 }
-.atlas[data-night] .composeSection :is(input:not([type="checkbox"]), textarea) {
+:root[data-night] .composeSection :is(input:not([type="checkbox"]), textarea) {
     border: 1px solid rgba(237, 242, 247, 0.113);
-    background: rgba(34, 50, 68, 0.9)
+    background: rgba(40, 43, 52, 0.9)
 }
-.atlas[data-night] .composeBoards button {
-    background: rgba(34, 50, 68, 0.85)
+:root[data-night] .composeBoards button {
+    background: rgba(40, 43, 52, 0.85)
 }
-.atlas[data-night] .composeBoards small {
+:root[data-night] .composeBoards small {
     color: rgba(237, 242, 247, 0.62)
 }
-.atlas[data-night] .composeChips > button {
-    background: rgba(34, 50, 68, 0.9)
+:root[data-night] .composeChips > button {
+    background: rgba(40, 43, 52, 0.9)
 }
-.atlas[data-night] .composeChips > button small {
+:root[data-night] .composeChips > button small {
     color: rgba(237, 242, 247, 0.62)
 }
-.atlas[data-night] .composeEvent {
-    background: rgba(34, 50, 68, 0.9)
+:root[data-night] .composeEvent {
+    background: rgba(40, 43, 52, 0.9)
 }
-.atlas[data-night] .composeEvent small {
+:root[data-night] .composeEvent small {
     color: rgba(237, 242, 247, 0.62)
 }
-.atlas[data-night] .composeGroup {
-    background: rgba(34, 50, 68, 0.6)
+:root[data-night] .composeGroup {
+    background: rgba(40, 43, 52, 0.6)
 }
-.atlas[data-night] .composeGroup > summary small {
+:root[data-night] .composeGroup > summary small {
     color: rgba(237, 242, 247, 0.62)
 }
-.atlas[data-night] .composeSearch {
+:root[data-night] .composeSearch {
     border: 1px solid rgba(237, 242, 247, 0.113);
-    background: rgba(34, 50, 68, 0.9)
+    background: rgba(40, 43, 52, 0.9)
 }
-.atlas[data-night] .composeNote {
+:root[data-night] .composeNote {
     color: rgba(237, 242, 247, 0.62)
 }
-.atlas[data-night] .composeFoot {
-    background: rgba(34, 50, 68, 0.96)
+:root[data-night] .composeFoot {
+    background: rgba(40, 43, 52, 0.96)
 }
-.atlas[data-night] .composeMissing {
+:root[data-night] .composeMissing {
     color: rgba(237, 242, 247, 0.62)
 }
-.atlas[data-night] .communityPage {
+:root[data-night] .communityPage {
     color: rgb(237, 242, 247);
-    background: radial-gradient(circle at 12% 8%, rgba(34, 50, 68, 0.76), transparent 28rem),
-    radial-gradient(circle at 88% 28%, rgba(34, 50, 68, 0.28), transparent 32rem),
-    rgb(34, 50, 68)
+    background: radial-gradient(circle at 12% 8%, rgba(40, 43, 52, 0.76), transparent 28rem),
+    radial-gradient(circle at 88% 28%, rgba(40, 43, 52, 0.28), transparent 32rem),
+    rgb(40, 43, 52)
 }
-.atlas[data-night] .communityPageHeader {
-    border: 1px solid rgba(145, 173, 196, 0.449);
-    background: rgba(34, 50, 68, 0.85)
+:root[data-night] .communityPageHeader {
+    border: 1px solid rgba(160, 166, 178, 0.449);
+    background: rgba(40, 43, 52, 0.85)
 }
-.atlas[data-night] .communityPageHeader span {
+:root[data-night] .communityPageHeader span {
     color: rgb(237, 242, 247)
 }
-.atlas[data-night] .communityArticle {
-    border: 1px solid rgba(145, 173, 196, 0.449);
-    background: rgba(34, 50, 68, 0.9)
+:root[data-night] .communityArticle {
+    border: 1px solid rgba(160, 166, 178, 0.449);
+    background: rgba(40, 43, 52, 0.9)
 }
-.atlas[data-night] .communityPageNav :is(a, button) {
-    background: rgba(34, 50, 68, 0.66)
+:root[data-night] .communityPageNav :is(a, button) {
+    background: rgba(40, 43, 52, 0.66)
 }
-.atlas[data-night] .communityArticleHead > b {
-    background: rgba(34, 50, 68, 0.72)
+:root[data-night] .communityArticleHead > b {
+    background: rgba(40, 43, 52, 0.72)
 }
-.atlas[data-night] .communityArticleHead > small {
+:root[data-night] .communityArticleHead > small {
     color: rgb(237, 242, 247)
 }
-.atlas[data-night] .communityArticleHead p {
+:root[data-night] .communityArticleHead p {
     color: rgba(237, 242, 247, 0.62)
 }
-.atlas[data-night] .communityArticle .communityBody {
-    background: rgba(34, 50, 68, 0.56)
+:root[data-night] .communityArticle .communityBody {
+    background: rgba(40, 43, 52, 0.56)
 }
-.atlas[data-night] .communityArticle dl {
-    background: rgba(34, 50, 68, 0.54)
+:root[data-night] .communityArticle dl {
+    background: rgba(40, 43, 52, 0.54)
 }
-.atlas[data-night] .communityArticle .dlrow {
+:root[data-night] .communityArticle .dlrow {
     border-top: 1px solid rgba(237, 242, 247, 0.056)
 }
-.atlas[data-night] .communityArticle .dlrow dt {
+:root[data-night] .communityArticle .dlrow dt {
     color: rgb(237, 242, 247)
 }
-.atlas[data-night] .communityArticle .dlrow a {
+:root[data-night] .communityArticle .dlrow a {
     color: rgb(237, 242, 247)
 }
-.atlas[data-night] .communityManage {
-    background: rgba(34, 50, 68, 0.5)
+:root[data-night] .communityManage {
+    background: rgba(40, 43, 52, 0.5)
 }
-.atlas[data-night] .communityManagePassword input, .atlas[data-night] .communityEdit :is(input, textarea), .atlas[data-night] .communityComments :is(input, textarea) {
+:root[data-night] .communityManagePassword input, :root[data-night] .communityEdit :is(input, textarea), :root[data-night] .communityComments :is(input, textarea) {
     border: 1px solid rgba(237, 242, 247, 0.113);
-    background: rgb(34, 50, 68)
+    background: rgb(40, 43, 52)
 }
-.atlas[data-night] .communityComments h2 small {
+:root[data-night] .communityComments h2 small {
     color: rgb(237, 242, 247)
 }
-.atlas[data-night] .communityComments li {
-    border: 1px solid rgba(145, 173, 196, 0.431);
-    background: rgba(34, 50, 68, 0.6)
+:root[data-night] .communityComments li {
+    border: 1px solid rgba(160, 166, 178, 0.431);
+    background: rgba(40, 43, 52, 0.6)
 }
-.atlas[data-night] .communityComments form {
-    border: 1px solid rgba(145, 173, 196, 0.431);
-    background: rgba(34, 50, 68, 0.46)
+:root[data-night] .communityComments form {
+    border: 1px solid rgba(160, 166, 178, 0.431);
+    background: rgba(40, 43, 52, 0.46)
 }
-.atlas[data-night] .communityComments .communityCommentEdit {
-    background: rgba(34, 50, 68, 0.58)
+:root[data-night] .communityComments .communityCommentEdit {
+    background: rgba(40, 43, 52, 0.58)
 }
 @media (max-width: 767px) {
     .atlas[data-night] .communityAside {
-        border-bottom: 1px solid rgba(145, 173, 196, 0.35)
+        border-bottom: 1px solid rgba(160, 166, 178, 0.35)
     }
 }
 @media (max-width: 767px) {
-    .atlas[data-night] .communityPageHeader {
-        border: 1px solid rgba(145, 173, 196, 0.449)
+    :root[data-night] .communityPageHeader {
+        border: 1px solid rgba(160, 166, 178, 0.449)
     }
 }
 @media (max-width: 767px) {
-    .atlas[data-night] .communityArticle {
-        border: 1px solid rgba(145, 173, 196, 0.449)
+    :root[data-night] .communityArticle {
+        border: 1px solid rgba(160, 166, 178, 0.449)
     }
 }
 .atlas[data-night] .placeCard {
-    border: 1px solid rgba(145, 173, 196, 0.431)
+    border: 1px solid rgba(160, 166, 178, 0.431)
 }
 .atlas[data-night] .placeClose {
-    background: rgba(34, 50, 68, 0.88)
+    background: rgba(40, 43, 52, 0.88)
 }
 .atlas[data-night] .placeDots button {
-    background: rgba(34, 50, 68, 0.6)
+    background: rgba(40, 43, 52, 0.6)
 }
 .atlas[data-night] .placeDots button[aria-pressed="true"] {
-    background: rgb(34, 50, 68)
+    background: rgb(40, 43, 52)
 }
 .atlas[data-night] .placeTags span {
     color: rgba(237, 242, 247, 0.68)
@@ -565,7 +565,7 @@
     color: rgb(237, 242, 247)
 }
 .atlas[data-night] .placeCard :is(.secondaryAction, .interiorAction), .atlas[data-night] .placeCard :is(.secondaryAction, .interiorAction):hover {
-    background: rgba(34, 50, 68, 0.74)
+    background: rgba(40, 43, 52, 0.74)
 }
 .atlas[data-night] .placeCard .routeInput p {
     color: rgb(237, 242, 247)
@@ -583,19 +583,19 @@
     color: rgb(237, 242, 247)
 }
 .atlas[data-night] .placeNow {
-    background: rgba(34, 50, 68, 0.66)
+    background: rgba(40, 43, 52, 0.66)
 }
 .atlas[data-night] .placeNow[data-tone="idle"] b {
     color: rgb(237, 242, 247)
 }
 .atlas[data-night] .zoneCard {
-    border: 1px solid rgba(145, 173, 196, 0.418)
+    border: 1px solid rgba(160, 166, 178, 0.418)
 }
 .atlas[data-night] .zoneCardHead small {
     color: rgba(237, 242, 247, 0.62)
 }
 .atlas[data-night] .parkingStatus {
-    border: 1px solid rgba(145, 173, 196, 0.418)
+    border: 1px solid rgba(160, 166, 178, 0.418)
 }
 .atlas[data-night] .parkingStatus > small {
     color: rgba(237, 242, 247, 0.62)
@@ -634,7 +634,7 @@
     color: rgba(237, 242, 247, 0.72)
 }
 .atlas[data-night] .parkingForecast {
-    background: rgba(34, 50, 68, 0.72)
+    background: rgba(40, 43, 52, 0.72)
 }
 .atlas[data-night] .parkingForecastNone {
     color: rgba(237, 242, 247, 0.62)

@@ -108,7 +108,7 @@ export function Surroundings({ night }: { night: boolean }) {
     <group>
       {geo.ground && (
         <mesh geometry={geo.ground} receiveShadow raycast={none}>
-          <meshStandardMaterial color={night ? "#596778" : "#c8c5bd"} roughness={1} />
+          <meshStandardMaterial color={night ? "#676261" : "#c8c5bd"} roughness={1} />
         </mesh>
       )}
       {geo.green && (
