@@ -10,6 +10,7 @@
     "test": "node --test scripts/park/*.test.mjs",
     "data": "node scripts/park/build-park.mjs && node scripts/park/egress.mjs && node scripts/park/transit.mjs && node scripts/park/lasttrain-api.mjs",
     "data:lasttrain": "node scripts/park/lasttrain-api.mjs",
+    "css:night": "node scripts/night-css.mjs",
     "start": "next start"
   },
   "dependencies": {

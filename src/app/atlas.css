@@ -4195,6 +4195,11 @@
   --surface: #192a3b;
   --muted: #b1bfcc;
   --line: #425468;
+  /* 공연·주차·탐색 카드와 막차런·커뮤니티 창의 유리 색과 그 위 글자색 */
+  --tint: 30, 45, 62;
+  --tint-ink: #edf2f7;
+  --place-line: rgba(237, 242, 247, 0.12);
+  --place-muted: rgba(237, 242, 247, 0.62);
   color: var(--ink);
   background: #101e35;
 }
@@ -4206,6 +4211,20 @@
   color: var(--ink);
 }
 .atlas[data-night] .atlasNav i { background: #41556b; }
+/* 막차런 선택 상태(공연장·귀가 수단·칩): 흰 유리 대신 밝기 차이로 구분한다. */
+.atlas[data-night] :is(.egressModal, .egressNav) {
+  --sel-rest: rgba(255, 255, 255, 0.06);
+  --sel-rest-edge: inset 0 0 0 1px rgba(145, 173, 196, 0.22);
+  --sel-hover: rgba(255, 255, 255, 0.11);
+  --sel-press: rgba(255, 255, 255, 0.08);
+  --sel-on: rgba(255, 255, 255, 0.17);
+  --sel-on-edge: inset 0 0 0 1px rgba(174, 201, 223, 0.42);
+}
+/* 단계 번호: 지금 단계는 밝은 원에 어두운 숫자, 끝난 단계는 남색 원으로. */
+.atlas[data-night] .egressSteps [aria-current] i { color: #101e35; }
+.atlas[data-night] .egressSteps [data-done] i { background: #41556b; }
+/* 만차 빨강은 남색 위에서 어두워 보여 한 단계 밝힌다. */
+.atlas[data-night] [data-level="만차"] { --level: #ff6b5e; }
 .atlas[data-night] .atlasBrand {
   color: #f3f7fa;
   text-shadow: 0 1px 5px #08101d;
