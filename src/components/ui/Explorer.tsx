@@ -44,13 +44,14 @@ import { ParkStatus } from "./ParkStatus";
 import { PlaceCard } from "./PlaceCard";
 import { places } from "@/lib/park/places";
 import { ZoneStrip } from "./ZoneStrip";
+import { PcSkeleton, PcSkeletonMap } from "@/components/PcSkeleton";
 import { useBrandKind } from "./Brand";
 import { brandIcon } from "@/lib/brand";
 import type { ParkData, FacilityData } from "@/types/park";
 const Scene = memo(
   dynamic(() => import("../scene/ParkCanvas"), {
     ssr: false,
-    loading: () => <p className="status">지도 준비 중…</p>,
+    loading: () => <PcSkeletonMap />,
   }),
 );
 
@@ -462,25 +463,20 @@ export default function Explorer() {
       });
     return () => controller.abort();
   }, []);
+  // 불러오는 동안은 진짜 화면과 같은 자리의 뼈대를, 실패하면 다시 시도 안내를 보인다.
   return state ? (
     <Atlas
       {...state}
       initialMode={modeFromUrl()}
     />
-  ) : (
+  ) : error ? (
     <main className="loading">
       <Map />
       <h1>올팍</h1>
-      <p role="status">
-        {error
-          ? "지도 데이터를 불러오지 못했습니다."
-          : "공원 지도를 불러오는 중…"}
-      </p>
-      {error ? (
-        <button onClick={() => location.reload()}>다시 시도</button>
-      ) : (
-        <progress />
-      )}
+      <p role="status">지도 데이터를 불러오지 못했습니다.</p>
+      <button onClick={() => location.reload()}>다시 시도</button>
     </main>
+  ) : (
+    <PcSkeleton />
   );
 }

@@ -6,6 +6,7 @@ import "./globals.css";
 import "./night.generated.css";
 import "./atlas.css";
 import "./mobile.css";
+import "./pc-skeleton.css";
 import type { Metadata } from "next";
 import { BrandFavicon } from "@/components/ui/Brand";
 import { Analytics } from "@/components/analytics/Analytics";

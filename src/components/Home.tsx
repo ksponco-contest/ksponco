@@ -2,17 +2,12 @@
 import dynamic from "next/dynamic";
 import { useSyncExternalStore } from "react";
 import { MobileApp } from "@/features/mobile/MobileApp";
+import { PcSkeleton } from "@/components/PcSkeleton";
 import type { LitePark } from "@/lib/park/lite";
 
 const Explorer = dynamic(() => import("@/components/ui/Explorer"), {
   ssr: false,
-  loading: () => (
-    <main className="loading">
-      <h1>올팍</h1>
-      <p role="status">공원 지도를 불러오는 중…</p>
-      <progress />
-    </main>
-  ),
+  loading: () => <PcSkeleton />,
 });
 
 /**
@@ -40,7 +35,14 @@ function subscribe(change: () => void) {
 const snapshot = (): Ui =>
   forced() ?? (matchMedia(LARGE).matches ? "3d" : "mobile");
 
-export function Home({ lite }: { lite: LitePark }) {
+export function Home({
+  lite,
+  skeleton,
+}: {
+  lite: LitePark;
+  /** 휴대폰에서 화면을 넘겨받기 전까지 덮어 두는 뼈대(서버에서 그린다) */
+  skeleton?: React.ReactNode;
+}) {
   // 서버는 화면 크기를 모르므로 모바일 화면을 그려 보낸다. 큰 화면에서는 CSS가
   // 이 첫 화면을 가리고(data-ui="pending"), 브라우저가 3D 지도로 바꾼다.
   const ui = useSyncExternalStore(subscribe, snapshot, () => null);
@@ -48,6 +50,8 @@ export function Home({ lite }: { lite: LitePark }) {
   return (
     <div className="mRoot" data-ui={ui ?? "pending"}>
       <MobileApp lite={lite} />
+      {skeleton}
+      <PcSkeleton />
     </div>
   );
 }

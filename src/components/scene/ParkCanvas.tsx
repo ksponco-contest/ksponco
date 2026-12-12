@@ -32,6 +32,22 @@ import { Interior } from "./Interior";
 import { usePark } from "@/stores/parkStore";
 import { isSoftwareRenderer } from "@/lib/softwareRenderer";
 import type { ParkData } from "@/types/park";
+import { PcSkeletonMap } from "@/components/PcSkeleton";
+
+/**
+ * 3D 장면을 처음 그리는 순간 알린다. 하늘빛(HDR) 같은 자원을 받는 동안에는
+ * 장면 전체가 멈춰 있어 이 부품도 뜨지 않으므로, 이게 불리면 진짜로 지도가 보이는 것이다.
+ * 뼈대를 보여 주려고 더 기다리지 않는다: 첫 프레임에서 바로 알린다.
+ */
+function FirstFrames({ onReady }: { onReady: () => void }) {
+  const told = useRef(false);
+  useFrame(() => {
+    if (told.current) return;
+    told.current = true;
+    onReady();
+  });
+  return null;
+}
 class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
@@ -122,6 +138,8 @@ export default function ParkCanvas({
   );
   // GPU 가속 없이(CPU로) 그리는 환경이면 지도가 느릴 수 있다고 알려 준다. 렌더링 방식은 그대로다.
   const [notice, setNotice] = useState(isSoftwareRenderer);
+  // 첫 장면을 그리기 전까지 지도 자리를 뼈대 화면으로 덮어 둔다.
+  const [drawn, setDrawn] = useState(false);
   const view = usePark((s) => s.view);
   // 커뮤니티 글 페이지가 지도를 덮고 있는 동안(/community/…)은 장면을 그리지 않는다.
   // 지도는 그대로 남아 있어 돌아오면 다시 불러오지 않고 바로 이어 그린다.
@@ -234,9 +252,11 @@ export default function ParkCanvas({
           )}
           {view === "pick" && <WalkPickSurface park={park} resolveRef={pickDeparture} />}
           <Quality />
+          {!drawn && <FirstFrames onReady={() => setDrawn(true)} />}
           {debug && <Stats report={setStats} />}
         </Canvas>
       </Boundary>
+      <PcSkeletonMap done={drawn} />
       {debug && <output className="debug">{stats}</output>}
       {notice && (
         <p className="gpuNotice" role="status">

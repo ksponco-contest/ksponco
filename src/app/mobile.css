@@ -1281,3 +1281,159 @@ main.mApp {
 .mApp :is(.parkingStatus, .parkingCard, .crowdSummary) .posterTint {
   display: none;
 }
+
+/* ── 처음 열 때 뼈대 화면 ─────────────────────────────────────────
+ * 스크립트를 받는 동안(.mRoot[data-ui="pending"]) 진짜 화면 위를 덮고,
+ * 화면을 넘겨받으면 부드럽게 사라진다. 진짜 화면과 같은 자리·크기로 그린다.
+ */
+.mSkel {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  overflow: hidden;
+  background: var(--l-bg);
+  transition:
+    opacity 0.3s var(--l-ease),
+    visibility 0s linear 0.3s;
+}
+.mRoot:not([data-ui="pending"]) .mSkel {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.mSkelBox {
+  display: block;
+  border-radius: 8px;
+  background: #e6e8e4;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mSkelBox {
+    animation: mSkelBreathe 1.4s ease-in-out infinite;
+  }
+}
+@keyframes mSkelBreathe {
+  50% {
+    opacity: 0.55;
+  }
+}
+.mSkel[data-view="landing"] .mSkelFeature,
+.mSkel[data-view="feature"] .mSkelLanding {
+  display: none;
+}
+.mSkelGroup {
+  display: grid;
+  gap: 8px;
+}
+.mSkelLine {
+  height: 14px;
+}
+.mSkelText {
+  height: 16px;
+}
+
+/* 소개 첫 화면과 같은 배치 */
+.mSkelLanding {
+  height: 100svh;
+  min-height: 600px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  padding: calc(40px + env(safe-area-inset-top)) 24px 24px;
+}
+.mSkelMascot {
+  width: 56px;
+  height: 56px;
+  margin-bottom: 8px;
+  border-radius: 14px;
+}
+.mSkelTitle {
+  height: min(10.4vw, 5.6svh, 44px);
+  border-radius: 10px;
+}
+.mSkelLanding .mSkelGroup {
+  margin-top: 8px;
+}
+.mSkelDevice {
+  align-self: center;
+  width: min(100%, 560px, 60svh);
+  margin: clamp(12px, 3svh, 28px) 0;
+}
+.mSkelScreen {
+  aspect-ratio: 16 / 10;
+  border-radius: 14px 14px 4px 4px;
+}
+.mSkelBase {
+  display: block;
+  height: clamp(8px, 2.6vw, 12px);
+  margin: 0 -6.5%;
+  border-radius: 0 0 12px 12px;
+  background: #dcdedb;
+}
+.mSkelCtas {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.mSkelButton {
+  width: 132px;
+  height: 48px;
+  border-radius: 12px;
+}
+
+/* 기능 화면과 같은 배치: 머리줄, 제목, 카드 목록, 아래 탭 */
+.mSkelFeature {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 0 16px;
+}
+.mSkelBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: calc(56px + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) 0 0 8px;
+  margin: 0 -16px 8px;
+  border-bottom: 1px solid var(--l-line);
+}
+.mSkelIcon {
+  width: 28px;
+  height: 28px;
+  margin-left: 20px;
+}
+.mSkelHeading {
+  width: 96px;
+  height: 18px;
+  margin: 8px 4px 4px;
+}
+.mSkelCard {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 16px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid var(--l-line);
+  border-radius: 16px;
+  background: var(--l-card);
+}
+.mSkelThumb {
+  width: 64px;
+  height: 88px;
+}
+.mSkelChip {
+  width: 96px;
+  height: 28px;
+  border-radius: 6px;
+}
+.mSkelTabs {
+  position: fixed;
+  left: 50%;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  width: min(420px, calc(100% - 24px));
+  height: 64px;
+  translate: -50% 0;
+  border: 1px solid var(--l-line);
+  border-radius: 20px;
+  background: var(--l-card);
+}

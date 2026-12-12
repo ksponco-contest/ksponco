@@ -1,0 +1,287 @@
+/* ── PC·태블릿 3D 지도 뼈대 화면 ───────────────────────────────────
+ * 자리와 크기는 atlas.css의 진짜 화면 규칙(--edge, --dock, 검색창 폭, 메뉴 크기)을 그대로 따른다.
+ * 휴대폰 뼈대(mobile.css의 .mSkel)는 따로 있다.
+ */
+.pcSkel,
+.pcSkelMap {
+  --edge: clamp(16px, 2vw, 32px);
+  --dock: calc(24px + env(safe-area-inset-bottom));
+  --ground: #e8e9e5;
+  --box: rgba(26, 28, 26, 0.07);
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  background: var(--ground);
+}
+/* 3D 장면만 받는 중일 때: 단추들 아래(z-index 12)에 깔리는 지도 바탕 */
+.pcSkelMap {
+  position: absolute;
+  z-index: 1;
+}
+
+/* 지도 자리: 주변은 비워 두고 공원 잔디와 호수·공연장 자리만 옅게 그린다. */
+.pcSkelSketch {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.pcSkelParkShape {
+  fill: #dae3d3;
+}
+.pcSkelWater {
+  fill: #d4dee2;
+}
+.pcSkelVenues > * {
+  fill: #e8ece4;
+}
+/* 잔디 위로만 빛 띠가 왼쪽에서 오른쪽으로 지나간다(공원 모양 밖으로는 나가지 않는다). */
+.pcSkelShine {
+  transform: translateX(80px) skewX(-14deg);
+}
+
+/* 가운데 로딩 표시: 공원 위에 뜨는 흰 판 하나 */
+.pcSkelNote {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+.pcSkelNoteCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 6px 24px rgba(27, 27, 27, 0.08);
+  color: #1a1c1a;
+}
+.pcSkelNote b {
+  font-size: 15px;
+  font-weight: 650;
+}
+.pcSkelNote small {
+  font-size: 12px;
+  font-weight: 500;
+  color: #5d655d;
+}
+.pcSkelSpinner {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2.5px solid #dfe6dc;
+  border-top-color: #2a7a49;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pcSkelShine {
+    animation: pcSkelShine 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+  .pcSkelVenues > * {
+    animation: pcSkelBreathe 1.6s ease-in-out infinite;
+  }
+  .pcSkelVenues > :nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .pcSkelVenues > :nth-child(3) {
+    animation-delay: 0.3s;
+  }
+  .pcSkelVenues > :nth-child(4) {
+    animation-delay: 0.45s;
+  }
+  .pcSkelVenues > :nth-child(5) {
+    animation-delay: 0.6s;
+  }
+  .pcSkelSpinner {
+    animation: pcSkelSpin 0.9s linear infinite;
+  }
+  /* 오래 걸릴 때만 보이도록 기다려 달라는 줄은 4초 뒤에 나타난다. */
+  .pcSkelNote small {
+    animation: pcSkelLate 0.4s ease-out 4s both;
+  }
+}
+@keyframes pcSkelShine {
+  from {
+    transform: translateX(80px) skewX(-14deg);
+  }
+  to {
+    transform: translateX(1000px) skewX(-14deg);
+  }
+}
+@keyframes pcSkelSpin {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes pcSkelLate {
+  from {
+    opacity: 0;
+  }
+}
+
+/* 3D 장면을 처음 그리고 나면 지도 뼈대가 사라진다. */
+.pcSkelMap {
+  transition:
+    opacity 0.4s ease,
+    visibility 0s linear 0.4s;
+}
+.pcSkelMap[data-done] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.pcSkelMap[data-done] * {
+  animation: none !important;
+}
+
+.pcSkelBox {
+  display: block;
+  border-radius: 8px;
+  background: var(--box);
+}
+/* 지도 위에 떠 있는 유리 단추 자리: 진짜 화면처럼 흰 판으로 */
+.pcSkelGlass {
+  border-radius: 15px;
+  background: rgba(249, 251, 247, 0.9);
+  box-shadow: 0 2px 9px rgba(27, 27, 27, 0.08);
+}
+.pcSkel > *,
+.pcSkelTools > * {
+  position: absolute;
+}
+.pcSkelTools > * {
+  position: static;
+}
+
+.pcSkelBrand {
+  top: calc(var(--edge) + env(safe-area-inset-top));
+  left: var(--edge);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 60px;
+}
+.pcSkelLogo {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+}
+.pcSkelWord {
+  width: 46px;
+  height: 24px;
+}
+.pcSkelSearch {
+  top: calc(var(--edge) + env(safe-area-inset-top));
+  left: 50%;
+  translate: -50% 0;
+  width: min(32vw, 365px);
+  height: 44px;
+}
+.pcSkelStatus {
+  top: calc(var(--edge) + env(safe-area-inset-top));
+  right: var(--edge);
+  width: 276px;
+  height: 44px;
+}
+.pcSkelWalk {
+  left: var(--edge);
+  bottom: var(--dock);
+  width: 110px;
+  height: 44px;
+}
+.pcSkelNav {
+  bottom: var(--dock);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  width: min(360px, 50vw);
+  height: 52px;
+  padding: 4px;
+}
+.pcSkelTab {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 5px;
+}
+.pcSkelTab > :first-child {
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+}
+.pcSkelTab > :last-child {
+  width: 24px;
+  height: 8px;
+  border-radius: 4px;
+}
+.pcSkelTools {
+  right: var(--edge);
+  bottom: var(--dock);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.pcSkelRound {
+  width: 44px;
+  height: 44px;
+}
+.pcSkelControls {
+  width: 50px;
+  height: 188px;
+}
+
+/* 흰 판 위 회색 칸은 숨 쉬듯 옅어졌다 짙어진다. 움직임 줄이기를 켜면 멈춘다. */
+@media (prefers-reduced-motion: no-preference) {
+  .pcSkelBox {
+    animation: pcSkelBreathe 1.4s ease-in-out infinite;
+  }
+}
+@keyframes pcSkelBreathe {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* 좁은 태블릿·창: atlas.css의 767px 규칙과 같게 */
+@media (max-width: 767px) {
+  .pcSkel {
+    --dock: calc(20px + env(safe-area-inset-bottom));
+    --edge: 12px;
+  }
+  .pcSkelSearch {
+    top: calc(80px + env(safe-area-inset-top));
+    width: calc(100% - 24px);
+  }
+  .pcSkelNav {
+    left: calc(var(--edge) + 50px);
+    right: 64px;
+    translate: none;
+    width: auto;
+    height: 46px;
+  }
+  .pcSkelWalk {
+    width: 44px;
+  }
+  .pcSkelStatus {
+    width: 150px;
+  }
+}
+
+/* 서버가 보낸 첫 화면: 큰 화면이면 휴대폰 화면 대신 이 뼈대를 보인다. */
+.mRoot > .pcSkel {
+  display: none;
+}
+@media (pointer: fine), (min-width: 600px) and (min-height: 600px) {
+  .mRoot[data-ui="pending"] > .pcSkel {
+    display: block;
+    visibility: visible;
+  }
+}
