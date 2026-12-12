@@ -2,7 +2,11 @@ import "@seed-design/css/base.css";
 import "@seed-design/css/recipes/switch.css";
 import "@seed-design/css/recipes/switchmark.css";
 import "./globals.css";
+// 다크 모드 보정(npm run css:night로 생성). atlas.css 끝의 손본 다크 모드 규칙이 이기도록 그보다 먼저 둔다.
+import "./night.generated.css";
 import "./atlas.css";
+import "./mobile.css";
+import "./pc-skeleton.css";
 import type { Metadata } from "next";
 import { BrandFavicon } from "@/components/ui/Brand";
 import { Analytics } from "@/components/analytics/Analytics";

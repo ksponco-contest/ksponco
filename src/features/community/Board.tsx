@@ -110,15 +110,18 @@ export function CommunityBoard({
   places,
   events,
   close,
+  embedded = false,
 }: {
   hidden: boolean;
   places: Poi[];
   events: Entry[];
   close: () => void;
+  /** 지도 없이 페이지로 그린다(휴대폰). 대화상자 포커스 가두기를 뺀다. */
+  embedded?: boolean;
 }) {
   const { board, topic, items, state, message } = useCommunity();
   const show = useCommunity((s) => s.show);
-  const dialog = useDialogFocus<HTMLElement>(!hidden, close);
+  const dialog = useDialogFocus<HTMLElement>(!hidden && !embedded, close);
   const namedPlaces = useMemo(() => places.filter(hasPlaceName), [places]);
   useEffect(() => {
     show(board, topic);
@@ -131,8 +134,8 @@ export function CommunityBoard({
         <section
           ref={dialog}
           className="communityModal"
-          role="dialog"
-          aria-modal="true"
+          role={embedded ? "region" : "dialog"}
+          aria-modal={embedded ? undefined : true}
           aria-label="올림픽공원 커뮤니티"
           tabIndex={-1}
         >

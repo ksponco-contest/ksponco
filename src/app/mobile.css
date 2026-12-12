@@ -1,0 +1,1439 @@
+/* ── 휴대폰 화면 ──────────────────────────────────────────────────
+ * .mRoot  : 서버가 먼저 그리는 휴대폰 화면 전체(Home.tsx)
+ * .lPage  : 올팍 소개(랜딩)
+ * .mApp   : 지도 없이 쓰는 다섯 기능. 3D 화면의 카드를 그대로 쓰고 자리만 바꾼다
+ *
+ * 화면 틀(배경·단추·글자)은 회색 한 계열과 공원 초록 하나로 조용히 두고,
+ * 색은 PC 화면 캡처와 공연 포스터, 실시간 숫자에만 맡긴다.
+ * 간격은 4px 단위, 모서리는 단추 10 · 카드 16 · 시트 20.
+ */
+
+/* 큰 화면은 브라우저가 3D 지도로 바꾸기 전까지 이 첫 화면을 보이지 않는다. */
+@media (pointer: fine), (min-width: 600px) and (min-height: 600px) {
+  .mRoot[data-ui="pending"] {
+    visibility: hidden;
+  }
+}
+html:has(.mRoot) {
+  background: #f6f7f5;
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+html[data-sheet] body {
+  overflow: hidden;
+}
+.mRoot {
+  --l-ink: #1a1c1a;
+  --l-text2: #535953;
+  --l-muted: #6f766f;
+  --l-line: rgba(26, 28, 26, 0.08);
+  --l-bg: #f6f7f5;
+  --l-card: #ffffff;
+  --l-raised: #eef0ec;
+  --l-green: #2a7a49;
+  --l-deep: #131714;
+  --l-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --tabs: calc(64px + 12px + env(safe-area-inset-bottom));
+  color: var(--l-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+.mRoot :is(h1, h2, h3, p) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.lPage button {
+  font: inherit;
+  color: inherit;
+}
+/* globals.css의 button:hover 회색 바탕이 이 화면 단추의 바탕을 덮지 않게 같은 색으로 되돌린다. */
+.mRoot :is(.lText, .mHome, .mTabs button):hover {
+  background-color: transparent;
+}
+.mRoot .lCard:hover {
+  background-color: var(--l-card);
+}
+.mRoot .lTile:hover {
+  background-color: rgba(255, 255, 255, 0.05);
+}
+.mRoot .lButton:hover {
+  background-color: var(--l-ink);
+}
+.mRoot .lButtonGhost:hover {
+  background-color: var(--l-raised);
+}
+.mRoot :is(.mChips button, .mLinks button):hover {
+  background-color: var(--l-card);
+}
+.mRoot .mChips button[aria-pressed="true"]:hover {
+  background-color: var(--l-ink);
+}
+.mRoot .mTonightCard:hover {
+  background-color: var(--l-card);
+}
+.mRoot :focus-visible {
+  outline: 2px solid var(--l-green);
+  outline-offset: 2px;
+}
+
+/* ── 아래 탭 ─────────────────────────────────────────────────────── */
+.mTabs {
+  position: fixed;
+  z-index: 30;
+  left: 50%;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  width: min(420px, calc(100% - 24px));
+  height: 64px;
+  display: flex;
+  padding: 4px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--l-line);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+  translate: -50% 0;
+  transition:
+    translate 0.4s var(--l-ease),
+    opacity 0.3s var(--l-ease);
+}
+.mTabs:not([data-shown]) {
+  translate: -50% calc(100% + 32px);
+  opacity: 0;
+}
+.mTabs i {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  bottom: 4px;
+  width: calc((100% - 8px) / 5);
+  border-radius: 16px;
+  background: var(--l-raised);
+  transition: transform 0.3s var(--l-ease);
+}
+.mTabs button {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--l-muted);
+  transition: color 0.15s var(--l-ease);
+}
+.mTabs button svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.75;
+}
+.mTabs button[aria-current] {
+  font-weight: 600;
+  color: var(--l-ink);
+}
+.mTabs button:active {
+  scale: 0.97;
+}
+
+/* ── 소개(랜딩) ─────────────────────────────────────────────────── */
+.lPage {
+  background: var(--l-bg);
+  overflow-x: clip;
+  padding-bottom: calc(var(--tabs) + 8px);
+}
+.lPage h1,
+.lPage h2,
+.lPage h3 {
+  margin: 0;
+  font-weight: 700;
+  text-wrap: balance;
+}
+.lEyebrow {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--l-muted);
+}
+.lLead {
+  margin: 12px 0 0;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--l-text2);
+}
+.lButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--l-ink);
+  color: #fff !important;
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: scale 0.15s var(--l-ease);
+}
+.lButton:active {
+  scale: 0.98;
+}
+.lButtonGhost {
+  background: var(--l-card);
+  box-shadow: inset 0 0 0 1px var(--l-line);
+  color: var(--l-ink) !important;
+}
+.lText {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--l-green) !important;
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.lSmall {
+  min-height: 32px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--l-muted) !important;
+}
+
+/* 노트북 틀. 화면 안 그림이 PC 캡처다. */
+.lLaptop {
+  width: 100%;
+}
+.lScreen {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  padding: 2.4% 2.4% 2.8%;
+  border-radius: 14px 14px 4px 4px;
+  background: #0d0e0d;
+  box-shadow:
+    inset 0 0 0 1px #2a2c2a,
+    0 16px 40px -12px rgba(0, 0, 0, 0.28);
+}
+.lScreen img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.lBase {
+  position: relative;
+  height: clamp(8px, 2.6vw, 12px);
+  margin: 0 -6.5%;
+  border-radius: 0 0 12px 12px;
+  background: linear-gradient(#dcdedb, #b4b6b3);
+  box-shadow: 0 8px 16px -8px rgba(0, 0, 0, 0.25);
+}
+.lBase::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 16%;
+  height: 45%;
+  translate: -50% 0;
+  border-radius: 0 0 8px 8px;
+  background: #a4a6a3;
+}
+
+/* 첫 화면: 내려갈수록(--p 0→1) 기울어진 노트북이 서며 커지고 글은 물러난다. */
+.lHero {
+  --p: 0;
+  position: relative;
+  height: 160svh;
+}
+.lHeroStick {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  min-height: 600px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(24px, 4svh, 40px);
+  padding: calc(40px + env(safe-area-inset-top)) 24px 24px;
+  overflow: hidden;
+  background: var(--l-bg);
+}
+.lHeroCopy {
+  opacity: calc(1 - var(--p) * 1.6);
+  translate: 0 calc(var(--p) * -48px);
+}
+.lMascot {
+  display: block;
+  width: 56px;
+  height: 56px;
+  margin: 0 0 20px;
+  border-radius: 14px;
+}
+.lHero h1 {
+  font-size: min(10.4vw, 5.6svh, 44px);
+  line-height: 1.16;
+  letter-spacing: -0.02em;
+}
+.lHero .lLead {
+  font-size: 16px;
+}
+.lHeroDevice {
+  align-self: center;
+  width: min(100%, 560px, 60svh);
+  perspective: 1100px;
+}
+.lHeroDevice .lLaptop {
+  transform-origin: 50% 100%;
+  transform: translateY(calc(var(--p) * -14svh))
+    rotateX(calc((1 - var(--p)) * 20deg)) scale(calc(0.96 + var(--p) * 0.2));
+}
+.lHeroCtas {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  opacity: calc(1 - var(--p) * 2.2);
+}
+/* 처음 열 때 한 번만 짧게 떠오른다. */
+@media (prefers-reduced-motion: no-preference) {
+  .lHeroCopy,
+  .lHeroDevice,
+  .lHeroCtas {
+    animation: lRise 0.5s var(--l-ease) both;
+  }
+  .lHeroDevice {
+    animation-delay: 0.06s;
+  }
+  .lHeroCtas {
+    animation-delay: 0.12s;
+  }
+}
+@keyframes lRise {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+
+/* 화면에 들어오면 한 번 떠오르는 요소 */
+@media (prefers-reduced-motion: no-preference) {
+  [data-reveal] {
+    opacity: 0;
+    translate: 0 12px;
+    transition:
+      opacity 0.5s var(--l-ease),
+      translate 0.5s var(--l-ease);
+    transition-delay: calc(min(var(--i, 0), 5) * 50ms);
+  }
+  [data-reveal][data-in] {
+    opacity: 1;
+    translate: none;
+  }
+}
+/* 기능 화면에서 돌아왔을 때: 보던 자리 그대로, 등장 효과 없이 바로 보인다. */
+.lPage[data-return] :is(.lHeroCopy, .lHeroDevice, .lHeroCtas) {
+  animation: none;
+}
+.lPage[data-return] [data-reveal] {
+  opacity: 1;
+  translate: none;
+  transition: none;
+}
+
+.lSectionHead {
+  padding: 0 24px;
+}
+.lSectionHead h2 {
+  font-size: clamp(26px, 7.4vw, 32px);
+  line-height: 1.28;
+  letter-spacing: -0.01em;
+}
+
+/* 지금 올림픽공원: 실제 값이 이 화면의 색을 맡는다. */
+.lLive {
+  position: relative;
+  z-index: 1;
+  padding: 64px 0;
+  color: #eef0ec;
+  background: var(--l-deep);
+}
+.lLive .lSectionHead {
+  display: grid;
+  gap: 8px;
+}
+.lLiveNote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  color: #9aa29a;
+}
+.lLiveDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #5fc27e;
+}
+.lTiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 24px 16px 0;
+}
+.lTile {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 128px;
+  padding: 16px;
+  text-align: left;
+  border: 1px solid rgba(238, 240, 236, 0.08);
+  border-radius: 16px;
+  background: #1b201c;
+  color: inherit;
+  transition: background-color 0.15s var(--l-ease);
+}
+button.lTile:active {
+  scale: 0.98;
+}
+.lTile small {
+  font-size: 13px;
+  font-weight: 500;
+  color: #a3aba3;
+}
+.lTile strong {
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.lTile em {
+  font-style: normal;
+  font-size: 16px;
+  font-weight: 500;
+  margin: 0 2px;
+  color: #c9cfc9;
+}
+.lTile > span {
+  font-size: 13px;
+  line-height: 1.4;
+  color: #a3aba3;
+}
+
+/* 둘러보기: 위에 붙은 노트북 + 아래로 흐르는 이야기 */
+.lStory {
+  position: relative;
+  background: var(--l-card);
+  padding-bottom: 48px;
+}
+/* 노트북은 화면 위에 붙어 있고, 아래 글은 선 없이 흰 바탕 속으로 스며들며 지나간다. */
+.lStage {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  padding: calc(16px + env(safe-area-inset-top)) 24px 48px;
+  background: linear-gradient(
+    to bottom,
+    var(--l-card) calc(100% - 48px),
+    rgba(255, 255, 255, 0)
+  );
+}
+.lStageDevice {
+  width: min(100%, 520px);
+  margin: 0 auto;
+}
+.lView {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 4px;
+}
+.lStageDevice .lScreen img {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  border-radius: 0;
+  transform-origin: var(--o, 50% 50%);
+  transition:
+    opacity 0.4s var(--l-ease),
+    scale 0.4s var(--l-ease);
+}
+.lStageDevice .lScreen img[data-active] {
+  opacity: 1;
+}
+/* 화면이 바뀌면 전체를 잠깐 보여 준 뒤 그 기능 자리로 다가간다. */
+@media (prefers-reduced-motion: no-preference) {
+  .lStageDevice .lScreen img[data-active] {
+    scale: var(--z, 1);
+    transition:
+      opacity 0.4s var(--l-ease),
+      scale 1.2s var(--l-ease) 0.5s;
+  }
+}
+.lDots {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.lDots li {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: #d5d8d4;
+  transition: background-color 0.3s var(--l-ease);
+}
+.lDots li[data-active] {
+  width: 16px;
+  background: var(--l-ink);
+}
+.lSteps {
+  position: relative;
+  z-index: 1;
+}
+.lStoryHead {
+  padding-top: 64px;
+  padding-bottom: 8px;
+}
+.lStep {
+  min-height: 56svh;
+  padding: 32px 24px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.lStep h3 {
+  font-size: 24px;
+  line-height: 1.33;
+  letter-spacing: -0.01em;
+  white-space: pre-line;
+}
+/* 지금 노트북에 보이는 이야기만 또렷하게, 나머지는 옅게 */
+.lStep > * {
+  transition: opacity 0.4s var(--l-ease);
+}
+.lStep:not([data-current]) > * {
+  opacity: 0.32;
+}
+.lStep p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--l-text2);
+}
+/* 이야기마다 붙는 기능 이름. 바탕 없이 아이콘과 글자만. */
+.mRoot .lChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--l-green);
+}
+.lOnly {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+  color: var(--l-muted);
+}
+
+/* 다섯 기능: 한 덩어리 목록 */
+.lFeatures {
+  padding: 80px 0 64px;
+  background: var(--l-bg);
+}
+.lCards {
+  display: grid;
+  margin: 24px 16px 0;
+  border: 1px solid var(--l-line);
+  border-radius: 16px;
+  background: var(--l-card);
+  overflow: hidden;
+}
+.lCard {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px 1fr 16px;
+  grid-template-rows: auto auto;
+  column-gap: 16px;
+  row-gap: 4px;
+  align-items: center;
+  padding: 16px;
+  border: 0;
+  border-radius: 0;
+  background: var(--l-card);
+  text-align: left;
+  transition:
+    background-color 0.15s var(--l-ease),
+    opacity 0.5s var(--l-ease),
+    translate 0.5s var(--l-ease) !important;
+}
+.lCard + .lCard::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 72px;
+  right: 0;
+  border-top: 1px solid var(--l-line);
+}
+.lCard:active {
+  background: var(--l-raised) !important;
+}
+.lCardIcon {
+  grid-row: 1 / 3;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  color: var(--l-green);
+  background: var(--l-raised);
+}
+.lCardIcon svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.75;
+}
+.lCard strong {
+  font-size: 17px;
+  font-weight: 600;
+}
+.lCard small {
+  grid-column: 2;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--l-muted);
+  word-break: keep-all;
+}
+.lCardGo {
+  grid-column: 3;
+  grid-row: 1 / 3;
+  color: #b3b8b2;
+}
+
+/* 큰 화면에서 보기 */
+.lBig {
+  padding: 80px 0 48px;
+  background: var(--l-card);
+}
+.lDuo {
+  position: relative;
+  width: min(calc(100% - 48px), 520px);
+  margin: 40px auto 0;
+  padding-right: 9%;
+}
+.lTablet {
+  position: absolute;
+  right: 0;
+  bottom: -4%;
+  width: 40%;
+  aspect-ratio: 3 / 4;
+  padding: 2.4%;
+  border-radius: 14px;
+  background: #0d0e0d;
+  box-shadow:
+    inset 0 0 0 1px #2a2c2a,
+    0 16px 32px -12px rgba(0, 0, 0, 0.3);
+}
+.lTablet img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.lBigCtas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 48px 24px 8px;
+}
+.lBig > .lSmall {
+  margin: 0 24px;
+}
+.lFoot {
+  position: static;
+  padding: 32px 24px 24px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--l-muted);
+  border-top: 1px solid var(--l-line);
+  background: var(--l-bg);
+}
+.lFoot p {
+  margin: 0 0 4px;
+}
+.lFoot b {
+  font-weight: 600;
+  color: var(--l-text2);
+}
+
+/* ── 기능 화면 ───────────────────────────────────────────────────── */
+main.mApp {
+  height: auto;
+  min-height: 100dvh;
+  overflow: visible;
+  padding-bottom: calc(var(--tabs) + 16px);
+  background: var(--l-bg);
+  --edge: 16px;
+  --dock: calc(12px + env(safe-area-inset-bottom));
+}
+.mBar {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  align-items: center;
+  min-height: calc(56px + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) 16px 0 8px;
+  background: rgba(246, 247, 245, 0.96);
+  border-bottom: 1px solid var(--l-line);
+}
+.mHome {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--l-ink);
+}
+.mHome img {
+  border-radius: 8px;
+}
+.atlas.mApp .mBarTitle h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.mBarLead {
+  display: none;
+}
+.mBody {
+  display: grid;
+  gap: 16px;
+  padding: 16px 0 0;
+}
+.mSection {
+  display: grid;
+  gap: 12px;
+  padding: 0 16px;
+  min-width: 0;
+}
+.atlas.mApp .mHeading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 8px 4px 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+.mHeading b {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--l-muted);
+  font-variant-numeric: tabular-nums;
+}
+.mNote {
+  margin: 0 4px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--l-muted);
+}
+.mApp .notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--l-line);
+  border-radius: 16px;
+  background: var(--l-card);
+  color: var(--l-text2);
+  font-size: 14px;
+}
+.mApp .meta {
+  position: static;
+  margin: 0 4px;
+  font-size: 12px;
+  color: var(--l-muted);
+}
+.mChips {
+  display: flex;
+  gap: 8px;
+  margin: 0 -16px;
+  padding: 0 16px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.mChips::-webkit-scrollbar {
+  display: none;
+}
+.mChips button {
+  flex: none;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--l-line);
+  border-radius: 10px;
+  background: var(--l-card);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--l-text2);
+  transition:
+    background-color 0.15s var(--l-ease),
+    color 0.15s var(--l-ease);
+}
+.mChips button[aria-pressed="true"] {
+  border-color: var(--l-ink);
+  background: var(--l-ink);
+  color: #fff;
+}
+.mLinks {
+  display: grid;
+  gap: 8px;
+  padding: 0 16px 8px;
+}
+.mLinks button,
+.mLink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 1px solid var(--l-line);
+  border-radius: 12px;
+  background: var(--l-card);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--l-ink);
+  text-decoration: none;
+}
+.mLinks button svg,
+.mLink svg {
+  color: var(--l-muted);
+}
+
+/* 공연 */
+.mTonight {
+  display: grid;
+  gap: 8px;
+}
+.mTonightCard {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 16px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid var(--l-line);
+  border-radius: 16px;
+  background: var(--l-card);
+  text-align: left;
+  transition: background-color 0.15s var(--l-ease);
+}
+.mTonightCard:active {
+  background: var(--l-raised) !important;
+}
+.mTonightCard .posterTint {
+  display: none;
+}
+.mTonightCard .eventThumb {
+  width: 64px;
+  height: 88px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.mTonightInfo {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.mTonightInfo strong {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.mTonightInfo small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--l-muted);
+}
+/* 회차 시각은 공연 시간표처럼: 바탕 없이 테두리와 같은 폭의 숫자 */
+.mTimes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.mTimes time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--l-line);
+  border-radius: 6px;
+  background: var(--l-bg);
+  color: var(--l-ink);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.mTimes time svg {
+  color: var(--l-muted);
+}
+.mApp .eventCards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 0;
+}
+.mApp .eventBeam {
+  min-width: 0;
+}
+/* 폭이 좁은 2열이라 포스터를 위에 크게, 상태는 포스터 위 표시로 둔다. */
+.mApp .eventCard {
+  width: 100%;
+  height: 100%;
+  grid-template-rows: auto auto 1fr;
+  gap: 8px;
+  padding: 8px 8px 12px;
+  border: 1px solid var(--l-line);
+  border-radius: 16px;
+  background: var(--l-card);
+  box-shadow: none;
+}
+.mApp .eventCardTop {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.mApp .eventCardMeta {
+  display: contents;
+}
+.mApp .eventCardMeta b {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+.mApp .eventCardMeta small {
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--l-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mApp .eventCard .eventThumb {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  border-radius: 8px;
+  object-fit: cover;
+}
+/* 포스터 번짐 바탕과 그림자는 빼고 포스터만 보인다. */
+.mApp .eventCard .posterTint {
+  display: none;
+}
+.mApp .eventCard .eventThumb,
+.mApp .eventCardMeta b {
+  box-shadow: none;
+}
+.mApp .eventCard span.eventThumb {
+  display: grid;
+  place-items: center;
+  background: var(--l-raised);
+}
+.mApp .eventCard strong {
+  align-self: start;
+  padding: 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.mApp .eventCardDate {
+  align-self: end;
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--l-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 막차런: 창을 페이지 카드로 */
+.mApp .egressStage {
+  position: static;
+  display: block;
+  padding: 0 16px;
+  background: none;
+  backdrop-filter: none;
+}
+.mApp .egressBeam {
+  width: 100%;
+  height: auto;
+}
+.mApp .egressModal {
+  height: auto;
+  overflow: clip;
+  border: 1px solid var(--l-line);
+  border-radius: 16px;
+  background: var(--l-card);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.mApp .egressMain {
+  grid-template-rows: auto auto auto auto;
+}
+.mApp .egressBody {
+  overflow: visible;
+}
+.mApp .egressHead .eventClose {
+  display: none;
+}
+.mApp .egressFoot {
+  position: sticky;
+  bottom: calc(var(--tabs) + 4px);
+  z-index: 3;
+  margin: 0 8px 8px;
+  padding: 8px;
+  border: 1px solid var(--l-line);
+  border-radius: 16px;
+  background: var(--l-card);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+  backdrop-filter: none;
+}
+/* 결과 화면은 되돌아가기 단추 하나뿐이라 붙여 두지 않고 글 끝에 둔다. */
+.mApp .egressFoot:has(> .egressBack:only-child) {
+  position: static;
+  justify-content: flex-start;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* 커뮤니티: 창을 페이지로 */
+.mApp .communityStage {
+  position: static;
+  display: block;
+  padding: 0 16px;
+  background: none;
+  backdrop-filter: none;
+}
+.mApp .communityModal {
+  width: 100%;
+  height: auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  overflow: clip;
+  border: 1px solid var(--l-line);
+  border-radius: 16px;
+  background: var(--l-card);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.mApp .communityHead button {
+  display: none;
+}
+
+/* 주차 */
+.mParkingNow .parkingStatus {
+  width: 100%;
+  height: auto;
+}
+.mApp .parkingForecast {
+  padding: 16px;
+  border: 1px solid var(--l-line);
+  border-radius: 16px;
+  background: var(--l-card);
+  box-shadow: none;
+}
+.mLots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.mLots .parkingBeam {
+  min-width: 0;
+}
+.mLots .parkingCard {
+  width: 100%;
+  height: auto;
+  min-height: 136px;
+}
+.mRows {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 4px 16px;
+  border: 1px solid var(--l-line);
+  border-radius: 16px;
+  background: var(--l-card);
+}
+.mRows > div {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 12px;
+  padding: 12px 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.mRows > div + div {
+  border-top: 1px solid var(--l-line);
+}
+.mRows dt {
+  font-weight: 600;
+  color: var(--l-ink);
+}
+.mRows dd {
+  margin: 0;
+  color: var(--l-text2);
+}
+.mRules {
+  margin: 0;
+  padding: 0 4px 0 20px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--l-muted);
+}
+
+/* 혼잡도 */
+.mApp .crowdSummary {
+  position: static;
+  translate: none;
+  width: 100%;
+  max-width: none;
+  border-radius: 16px;
+}
+.mCrowdTimes {
+  display: grid;
+  margin: 0;
+  padding: 0 16px;
+  list-style: none;
+  border: 1px solid var(--l-line);
+  border-radius: 16px;
+  background: var(--l-card);
+}
+.mCrowdTimes li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 12px;
+  padding: 16px 0 16px 16px;
+}
+.mCrowdTimes li + li {
+  border-top: 1px solid var(--l-line);
+}
+/* 지금 붐비는 회차는 주황 점, 지난 회차는 흐리게 */
+.mCrowdTimes li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 24px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #c9cdc8;
+}
+.mCrowdTimes li[data-phase="now"]::before {
+  background: #e07b2a;
+}
+.mCrowdTimes li[data-phase="done"] {
+  opacity: 0.5;
+}
+.mCrowdTimes strong {
+  grid-column: 1 / -1;
+  font-size: 15px;
+  font-weight: 600;
+}
+.mCrowdTimes small {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  color: var(--l-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mCrowdTimes span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--l-text2);
+  font-variant-numeric: tabular-nums;
+}
+.mCrowdTimes span svg {
+  color: var(--l-muted);
+}
+
+/* 상세: 공연·장소는 아래에서 올라오는 시트 */
+.mApp .eventStage {
+  position: fixed;
+  z-index: 40;
+  align-items: end;
+  padding: calc(40px + env(safe-area-inset-top)) 0 0;
+  background: rgba(19, 23, 20, 0.32);
+  backdrop-filter: none;
+}
+.mApp .eventDetailBeam {
+  width: 100%;
+  border-radius: 20px 20px 0 0;
+}
+.mApp .eventDetail {
+  max-height: calc(100dvh - 40px - env(safe-area-inset-top));
+  border-radius: 20px 20px 0 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--l-card);
+  box-shadow: none;
+}
+.mSheet {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+  display: grid;
+  align-items: end;
+  padding-top: calc(40px + env(safe-area-inset-top));
+  background: rgba(19, 23, 20, 0.32);
+}
+.mSheet .placeCard {
+  --place-glass: 1;
+  position: relative;
+  inset: auto;
+  translate: none;
+  width: 100%;
+  max-height: calc(100dvh - 40px - env(safe-area-inset-top));
+  border-radius: 20px 20px 0 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mApp .eventDetailBeam,
+  .mSheet .placeCard {
+    animation: mSheetUp 0.35s var(--l-ease) both;
+  }
+}
+@keyframes mSheetUp {
+  from {
+    translate: 0 48px;
+    opacity: 0;
+  }
+}
+/* 지도가 없으니 지도에서만 의미 있는 단추는 뺀다. 도보 경로는 거리·시간 글로 남는다. */
+.mApp :is(.secondaryAction, .interiorAction) {
+  display: none;
+}
+.lPage section[id] {
+  scroll-margin-top: env(safe-area-inset-top);
+}
+/* 머리말이 이미 "막차런"이라 창 안의 같은 이름표는 뺀다. 공연을 고르면 포스터·요약은 남는다. */
+.mApp .egressAside:has(.egressBrand),
+.mApp .egressHead small {
+  display: none;
+}
+.mApp .communityBrand {
+  display: none;
+}
+/* 키가 낮은 화면(아이폰 SE·듀오 바깥 화면·가로로 눕힌 폰)은 마스코트를 빼고 노트북을 줄인다. */
+@media (max-height: 740px) {
+  .lMascot {
+    display: none;
+  }
+  .lHeroDevice {
+    width: min(100%, 520px, 50svh);
+  }
+}
+/* PC 화면의 유리 카드(번짐·그림자)를 휴대폰에서는 흰 카드와 얇은 테두리로 */
+.mApp :is(.parkingStatus, .parkingCard, .crowdSummary) {
+  border: 1px solid var(--l-line);
+  border-radius: 16px;
+  background: var(--l-card);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.mApp :is(.parkingStatus, .parkingCard, .crowdSummary) .posterTint {
+  display: none;
+}
+
+/* ── 처음 열 때 뼈대 화면 ─────────────────────────────────────────
+ * 스크립트를 받는 동안(.mRoot[data-ui="pending"]) 진짜 화면 위를 덮고,
+ * 화면을 넘겨받으면 부드럽게 사라진다. 진짜 화면과 같은 자리·크기로 그린다.
+ */
+.mSkel {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  overflow: hidden;
+  background: var(--l-bg);
+  transition:
+    opacity 0.3s var(--l-ease),
+    visibility 0s linear 0.3s;
+}
+.mRoot:not([data-ui="pending"]) .mSkel {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.mSkelBox {
+  display: block;
+  border-radius: 8px;
+  background: #e6e8e4;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mSkelBox {
+    animation: mSkelBreathe 1.4s ease-in-out infinite;
+  }
+}
+@keyframes mSkelBreathe {
+  50% {
+    opacity: 0.55;
+  }
+}
+.mSkel[data-view="landing"] .mSkelFeature,
+.mSkel[data-view="feature"] .mSkelLanding {
+  display: none;
+}
+.mSkelGroup {
+  display: grid;
+  gap: 8px;
+}
+.mSkelLine {
+  height: 14px;
+}
+.mSkelText {
+  height: 16px;
+}
+
+/* 소개 첫 화면과 같은 배치 */
+.mSkelLanding {
+  height: 100svh;
+  min-height: 600px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  padding: calc(40px + env(safe-area-inset-top)) 24px 24px;
+}
+.mSkelMascot {
+  width: 56px;
+  height: 56px;
+  margin-bottom: 8px;
+  border-radius: 14px;
+}
+.mSkelTitle {
+  height: min(10.4vw, 5.6svh, 44px);
+  border-radius: 10px;
+}
+.mSkelLanding .mSkelGroup {
+  margin-top: 8px;
+}
+.mSkelDevice {
+  align-self: center;
+  width: min(100%, 560px, 60svh);
+  margin: clamp(12px, 3svh, 28px) 0;
+}
+.mSkelScreen {
+  aspect-ratio: 16 / 10;
+  border-radius: 14px 14px 4px 4px;
+}
+.mSkelBase {
+  display: block;
+  height: clamp(8px, 2.6vw, 12px);
+  margin: 0 -6.5%;
+  border-radius: 0 0 12px 12px;
+  background: #dcdedb;
+}
+.mSkelCtas {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.mSkelButton {
+  width: 132px;
+  height: 48px;
+  border-radius: 12px;
+}
+
+/* 기능 화면과 같은 배치: 머리줄, 제목, 카드 목록, 아래 탭 */
+.mSkelFeature {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 0 16px;
+}
+.mSkelBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: calc(56px + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) 0 0 8px;
+  margin: 0 -16px 8px;
+  border-bottom: 1px solid var(--l-line);
+}
+.mSkelIcon {
+  width: 28px;
+  height: 28px;
+  margin-left: 20px;
+}
+.mSkelHeading {
+  width: 96px;
+  height: 18px;
+  margin: 8px 4px 4px;
+}
+.mSkelCard {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 16px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid var(--l-line);
+  border-radius: 16px;
+  background: var(--l-card);
+}
+.mSkelThumb {
+  width: 64px;
+  height: 88px;
+}
+.mSkelChip {
+  width: 96px;
+  height: 28px;
+  border-radius: 6px;
+}
+.mSkelTabs {
+  position: fixed;
+  left: 50%;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  width: min(420px, calc(100% - 24px));
+  height: 64px;
+  translate: -50% 0;
+  border: 1px solid var(--l-line);
+  border-radius: 20px;
+  background: var(--l-card);
+}

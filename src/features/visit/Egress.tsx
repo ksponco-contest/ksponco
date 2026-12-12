@@ -318,6 +318,7 @@ export function EgressPlanner({
   choose,
   hidden = false,
   close,
+  mapless = false,
 }: {
   venues: Poi[];
   /** 경유 출입문 위치를 찾을 공원 장소 전체. */
@@ -326,6 +327,8 @@ export function EgressPlanner({
   choose: (e: Entry) => void;
   hidden?: boolean;
   close: () => void;
+  /** 지도 없이 페이지로 그린다(휴대폰). 대화상자 포커스 가두기와 지도 길 안내를 뺀다. */
+  mapless?: boolean;
 }) {
   const dialog = useRef<HTMLElement>(null);
   const closeRef = useRef(close);
@@ -361,7 +364,7 @@ export function EgressPlanner({
     closeRef.current = close;
   }, [close]);
   useEffect(() => {
-    if (hidden || collapsed || !dialog.current) return;
+    if (hidden || collapsed || mapless || !dialog.current) return;
     const element = dialog.current;
     const previous = document.activeElement;
     const focusable = () =>
@@ -393,7 +396,7 @@ export function EgressPlanner({
       document.removeEventListener("keydown", keydown, true);
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
     };
-  }, [hidden, collapsed]);
+  }, [hidden, collapsed, mapless]);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -1052,7 +1055,10 @@ export function EgressPlanner({
       <h3 className="egressSubhead">출구 고르기</h3>
       <p className="egressRouteIntro">
         늦게 나와도 되는 순서입니다. 역마다 가장 가까운 출구 하나씩만
-        보여드립니다. 누르면 지도에 공원 안 보행 경로가 나옵니다.
+        보여드립니다.{" "}
+        {mapless
+          ? "누르면 아래 단계별 시각이 그 출구 기준으로 바뀝니다."
+          : "누르면 지도에 공원 안 보행 경로가 나옵니다."}
       </p>
       <div className="egressRoutes">
         {shown.map((plan) => (
@@ -1177,9 +1183,11 @@ export function EgressPlanner({
         <button className="egressBack" onClick={() => setStep(2)}>
           <ArrowLeft size={16} /> 조건 바꾸기
         </button>
-        <button className="egressPrimary" onClick={startNav}>
-          <Navigation size={17} /> 지도에서 길 안내
-        </button>
+        {!mapless && (
+          <button className="egressPrimary" onClick={startNav}>
+            <Navigation size={17} /> 지도에서 길 안내
+          </button>
+        )}
       </>
     );
 
@@ -1190,8 +1198,8 @@ export function EgressPlanner({
           <article
             ref={dialog}
             className="egressModal"
-            role="dialog"
-            aria-modal="true"
+            role={mapless ? "region" : "dialog"}
+            aria-modal={mapless ? undefined : true}
             aria-labelledby="egress-title"
           >
             {event && venue && <PosterTint event={event} />}
