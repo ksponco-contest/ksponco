@@ -4187,16 +4187,16 @@
 }
 
 .atlas[data-night] {
-  --glass-bg: rgb(22 36 52 / 94%);
-  --rim: 1px solid #91adc43d;
-  --depth: inset 0 1px 0 #bfdcff20, 0 3px 12px #07101a66;
-  --bg: #223344;
+  --glass-bg: rgb(36 39 47 / 94%);
+  --rim: 1px solid #a3a8b43d;
+  --depth: inset 0 1px 0 #ffffff18, 0 3px 12px #0a0b0f66;
+  --bg: #2a2d36;
   --ink: #edf2f7;
-  --surface: #192a3b;
-  --muted: #b1bfcc;
-  --line: #425468;
+  --surface: #22252d;
+  --muted: #b4b8c1;
+  --line: #464b57;
   /* 공연·주차·탐색 카드와 막차런·커뮤니티 창의 유리 색과 그 위 글자색 */
-  --tint: 30, 45, 62;
+  --tint: 38, 41, 50;
   --tint-ink: #edf2f7;
   --place-line: rgba(237, 242, 247, 0.12);
   --place-muted: rgba(237, 242, 247, 0.62);
@@ -4210,40 +4210,172 @@
   background: var(--surface);
   color: var(--ink);
 }
-.atlas[data-night] .atlasNav i { background: #41556b; }
+.atlas[data-night] .atlasNav i { background: #444955; }
 /* 막차런 선택 상태(공연장·귀가 수단·칩): 흰 유리 대신 밝기 차이로 구분한다. */
 .atlas[data-night] :is(.egressModal, .egressNav) {
   --sel-rest: rgba(255, 255, 255, 0.06);
-  --sel-rest-edge: inset 0 0 0 1px rgba(145, 173, 196, 0.22);
+  --sel-rest-edge: inset 0 0 0 1px rgba(160, 166, 178, 0.22);
   --sel-hover: rgba(255, 255, 255, 0.11);
   --sel-press: rgba(255, 255, 255, 0.08);
   --sel-on: rgba(255, 255, 255, 0.17);
-  --sel-on-edge: inset 0 0 0 1px rgba(174, 201, 223, 0.42);
+  --sel-on-edge: inset 0 0 0 1px rgba(184, 189, 200, 0.42);
 }
-/* 단계 번호: 지금 단계는 밝은 원에 어두운 숫자, 끝난 단계는 남색 원으로. */
-.atlas[data-night] .egressSteps [aria-current] i { color: #101e35; }
-.atlas[data-night] .egressSteps [data-done] i { background: #41556b; }
-/* 만차 빨강은 남색 위에서 어두워 보여 한 단계 밝힌다. */
+/* 단계 번호: 지금 단계는 밝은 원에 어두운 숫자, 끝난 단계는 회색 원으로. */
+.atlas[data-night] .egressSteps [aria-current] i { color: #1b1d25; }
+.atlas[data-night] .egressSteps [data-done] i { background: #444955; }
+/* 만차 빨강은 어두운 면 위에서 어두워 보여 한 단계 밝힌다. */
 .atlas[data-night] [data-level="만차"] { --level: #ff6b5e; }
 .atlas[data-night] .atlasBrand {
   color: #f3f7fa;
-  text-shadow: 0 1px 5px #08101d;
+  text-shadow: 0 1px 5px #0b0c10;
 }
-.atlas[data-night] .searchField input::placeholder { color: #b5c2d1; }
+.atlas[data-night] .searchField input::placeholder { color: #b8bcc5; }
 .atlas[data-night] .eventCard {
-  background: linear-gradient(135deg, rgba(var(--tint), .15), transparent), #223244;
+  background: linear-gradient(135deg, rgba(var(--tint), .15), transparent), #2a2d36;
   color: var(--ink);
-  border-color: #aec9df45;
+  border-color: #b8bdc845;
   box-shadow: var(--depth);
 }
 .atlas[data-night] .eventCard :is(p, small, time) { color: #dce6ef; }
 .atlas[data-night] .maplabel {
-  background: #223243f2;
-  border-color: #75889c;
+  background: #2a2d36f2;
+  border-color: #80858f;
   color: #f4f6f8;
 }
 .atlas[data-night] .maplabel:hover,
-.atlas[data-night] .maplabel[aria-pressed="true"] { background: #435d73; }
+.atlas[data-night] .maplabel[aria-pressed="true"] { background: #4a4f5b; }
+/* 커뮤니티 게시판 단추·찾는 종류 칩: 라이트 모드의 흰 테두리(inset 그림자)는 어두운 면에서 선으로 보여 지우고,
+   흰 유리의 진하기 차이(쉼 → hover → 선택)를 흰빛 밝기 차이로 옮긴다. */
+.atlas[data-night] .communityTabs button {
+  color: rgba(237, 242, 247, 0.7);
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: none;
+}
+.atlas[data-night] .communityTabs button:hover {
+  color: rgba(237, 242, 247, 0.9);
+  background: rgba(255, 255, 255, 0.1);
+}
+.atlas[data-night] .communityChips {
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: none;
+}
+.atlas[data-night] .communityChips button:hover {
+  color: rgba(237, 242, 247, 0.9);
+  background: rgba(255, 255, 255, 0.07);
+}
+.atlas[data-night] :is(.communityTabs, .communityChips) button[aria-current] {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.2);
+  box-shadow: 0 1px 2px #0000004d, 0 3px 10px #00000033;
+}
+/* 게시글 카드: 같은 방식으로 흰 테두리와 윗면 흰 선을 지우고, hover는 흰빛을 밝혀 뜨게 한다. */
+.atlas[data-night] .communityCard {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: 0 7px 20px #00000040;
+}
+.atlas[data-night] .communityCard:hover,
+.atlas[data-night] .communityCard:focus-visible {
+  background: rgba(255, 255, 255, 0.11);
+  box-shadow: 0 12px 26px #00000059;
+}
+.atlas[data-night] .communityCard:focus-visible {
+  box-shadow: 0 0 0 2px rgba(237, 242, 247, 0.6), 0 12px 26px #00000059;
+}
+.atlas[data-night] .communityCardTop b {
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: none;
+}
+
+/* ── 커뮤니티 글·글쓰기 페이지 다크 모드 ──
+   이 페이지는 .atlas 밖(app/@modal)에 그려져서 Explorer가 문서 루트에 단 [data-night]를 본다.
+   라이트 모드의 흰 테두리·inset 선은 지우고, 흰 유리의 진하기 차이는 흰빛 밝기 차이로,
+   검정으로 칠한 선택 상태는 밝은 면에 어두운 글자로 뒤집어 확실히 보이게 한다. */
+:root[data-night] .communityPage {
+  background: #1b1d25;
+}
+:root[data-night] :is(.communityPageHeader, .communityArticle) {
+  border-color: transparent;
+  background: rgba(36, 39, 47, 0.94);
+  box-shadow: 0 12px 32px #00000059;
+}
+:root[data-night] .communityPageHeader span,
+:root[data-night] .communityArticleHead > small {
+  color: #b4b8c1;
+}
+:root[data-night] :is(.composeSection, .composeGroup, .communityManage, .communityComments .communityCommentEdit) {
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: none;
+}
+:root[data-night] :is(.communityArticle .communityBody, .communityArticle dl, .communityComments li, .communityComments form) {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: none;
+}
+:root[data-night] .communityArticle .dlrow {
+  border-top-color: rgba(237, 242, 247, 0.08);
+}
+/* 쉼 → hover → 선택: 고르는 단추·칩·공연 줄 */
+:root[data-night] :is(.composeBoards button, .composeChips > button, .composeEvent, .communityPageNav :is(a, button)) {
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: none;
+}
+:root[data-night] :is(.composeBoards button, .composeChips > button, .composeEvent, .communityPageNav :is(a, button)):hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+:root[data-night] :is(.composeBoards small, .composeChips > button small) {
+  color: rgba(237, 242, 247, 0.6);
+}
+:root[data-night] :is(
+    .composeBoards button[aria-checked="true"],
+    .composeChips > button:is([aria-pressed="true"], [aria-checked="true"])
+  ) {
+  color: #1b1d25;
+  background: #edf2f7;
+  box-shadow: 0 2px 10px #00000059;
+}
+:root[data-night] :is(
+    .composeBoards button[aria-checked="true"],
+    .composeChips > button:is([aria-pressed="true"], [aria-checked="true"])
+  ) small {
+  color: rgba(27, 29, 37, 0.66);
+}
+:root[data-night] .composeEvent[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 0 0 2px #edf2f7;
+}
+/* 작은 표시(종류·공연 꼬리표)와 옅은 회색 면은 흰빛으로 */
+:root[data-night] :is(.communityArticleHead > b, .composeEvent b, .composeSummary span, .composeClose) {
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: none;
+}
+/* 검정 칠(단계 번호·요약 첫 칸·댓글 남기기)은 밝은 면으로 뒤집는다 */
+:root[data-night] :is(.composeSection h2 span, .composeSummary span:first-child, .communityComments form button) {
+  color: #1b1d25;
+  background: #edf2f7;
+}
+:root[data-night] .communityComments form button:hover {
+  background: #ffffff;
+}
+/* details 기본 밑줄(globals.css, var(--line))은 .atlas 밖이라 밝은 색으로 남는다. */
+:root[data-night] .composeGroup {
+  border-bottom-color: transparent;
+}
+:root[data-night] .composeGroup > summary small {
+  color: rgba(237, 242, 247, 0.5);
+}
+/* 아래에 붙는 올리기 줄: 글 창과 같은 면, 윗선은 아주 옅게 */
+:root[data-night] .composeFoot {
+  background: rgba(36, 39, 47, 0.97);
+  box-shadow: 0 -1px 0 rgba(237, 242, 247, 0.06);
+}
+:root[data-night] .communitySubmit {
+  color: #1b1d25;
+  background: #edf2f7;
+}
+:root[data-night] .communitySubmit:hover:not(:disabled) {
+  background: #ffffff;
+}
 
 .atlas .maplabel.showInProgress {
   display: inline-flex;
