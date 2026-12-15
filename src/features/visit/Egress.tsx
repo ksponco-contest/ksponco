@@ -40,6 +40,13 @@ import {
   type EgressRoute,
   type LastTrainTable,
 } from "@/lib/park/egress";
+import {
+  parkStationName,
+  planLastRun,
+  type Leg,
+  type OfficialSubwayRoute,
+  type TransitTable,
+} from "@/lib/park/plan";
 import { usePark } from "@/stores/parkStore";
 import { useVisit } from "./client";
 import { useEgressNav } from "./egressNav";
@@ -58,58 +65,6 @@ const modes = [
 type Mode = (typeof modes)[number]["id"];
 
 const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])";
-
-/** Rides to the city's departure points, measured by scripts/park/transit.mjs. */
-interface TransitTable {
-  source: string;
-  checkedAt: string;
-  terminals: {
-    id: string;
-    station: string;
-    label: string;
-    note?: string;
-    kind: "train" | "bus";
-  }[];
-  rides: {
-    station: string;
-    terminal: string;
-    minutes: number;
-    transfers: number;
-    transferStations?: string[];
-    via?: "api" | "estimate";
-    legs?: Leg[];
-  }[];
-  stations: string[];
-  journeys: {
-    station: string;
-    destination: string;
-    minutes: number;
-    transfers: 0;
-    line: number;
-    direction: string;
-  }[];
-}
-
-interface Leg {
-  from: string;
-  to: string;
-  line: string;
-  direction: string;
-  train: string;
-  departAt: string;
-  arriveAt: string;
-}
-
-interface OfficialSubwayRoute {
-  from: string;
-  path: {
-    departAt: string;
-    arriveAt: string;
-    minutes: number;
-    transfers: string[];
-    legs: Leg[];
-  };
-}
 
 /**
  * The one line a visitor acts on, step by step. Rides measured at build time
@@ -287,8 +242,6 @@ function fractionNear(points: Vec2[], target?: Vec2) {
   return total ? at / total : null;
 }
 
-/** "올림픽공원역 3번 출구" is a way into 올림픽공원, the station transit names. */
-const parkStationName = (exitName: string) => exitName.split("역")[0];
 const stationLabel = (name: string) => (name.endsWith("역") ? name : name + "역");
 /**
  * The suggestion list covers lines 1 to 9, but the operator's planner answers
@@ -507,99 +460,19 @@ export function EgressPlanner({
     [routes, venue],
   );
 
-  // A route with no deadline to work back from is dropped rather than carried
-  // along half-filled, so everything below has a departure time to show.
-  // The React compiler memoizes this; a manual dependency list here only went
-  // stale as the inputs changed shape.
-  const plans = (() => {
-    if (mode === "지하철" && !destinationStation) return [];
-    return candidates
-      .flatMap((route) => {
-        const subway =
-          mode === "지하철" && route.station
-            ? subwayRoutes?.find(
-                (item) => item.from === parkStationName(route.targetName),
-              )
-            : undefined;
-        const journey =
-          mode === "지하철" && route.station && !subway
-            ? transit?.journeys.find(
-                (item) =>
-                  item.station === parkStationName(route.targetName) &&
-                  item.destination === destinationStation,
-              )
-            : undefined;
-        if (mode === "지하철" && !subway && !journey) return [];
-        const lastTrain =
-          mode === "지하철" && trains && route.station && journey
-            ? lastTrainFor(trains, {
-                station: route.station,
-                day,
-                line: journey.line,
-                direction: journey.direction,
-                destination: journey.destination,
-              })
-            : null;
-        // Train and coach deadlines are at their terminal. A subway deadline
-        // is already the departure time at this park station.
-        const ride =
-          chosen && route.station
-            ? transit?.rides.find(
-                (r) =>
-                  r.terminal === chosen.id &&
-                  parkStationName(route.targetName) === r.station,
-              )
-            : undefined;
-        if (chosen && !ride) return [];
-        const beyondPark = ride?.minutes ?? 0;
-        const due = resolveDeadline({
-          time: mode === "지하철" ? undefined : departure || undefined,
-          lastTrain: subway?.path.departAt ?? lastTrain,
-        });
-        return due
-          ? [
-              {
-                route,
-                due,
-                ride,
-                journey,
-                subway,
-                ...leaveBy({
-                  deadline: due.minutes,
-                  homeMinutes: beyondPark,
-                  route,
-                  endsAt: minutesOf(endsAt),
-                  closes,
-                  // Only a terminal needs crossing; a subway deadline is the
-                  // train leaving the platform they are already standing on.
-                  terminalBuffer: chosen ? TERMINAL_BUFFER : 0,
-                }),
-              },
-            ]
-          : [];
-      })
-      // The exit you can leave latest for is the one with time to spare.
-      .sort((a, b) => b.leaveAt - a.leaveAt);
-  })();
-
-  // Two exits of the same station are the same journey with a different door,
-  // not a choice. One per station makes each suggestion a real alternative,
-  // and a station the journey only rides back through is no alternative at all.
-  const perStation = plans.filter(
-    (plan, index) =>
-      plans.findIndex(
-        (other) =>
-          parkStationName(other.route.targetName) ===
-          parkStationName(plan.route.targetName),
-      ) === index,
-  );
-  const sensible = withoutBacktracks(perStation, (plan) => ({
-    station: parkStationName(plan.route.targetName),
-    stops: (plan.subway?.path.legs ?? plan.ride?.legs ?? []).flatMap((leg) => [
-      leg.from,
-      leg.to,
-    ]),
-  }));
+  const { plans, alternatives: sensible } = planLastRun({
+    mode,
+    candidates,
+    transit,
+    trains,
+    subwayRoutes,
+    terminal: chosen,
+    departure,
+    destinationStation,
+    day,
+    endsAt: minutesOf(endsAt),
+    closes,
+  });
   const shown = showAll ? plans : sensible.slice(0, 2);
   const best = plans[0];
   const selectedPlan =
