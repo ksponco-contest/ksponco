@@ -1,6 +1,7 @@
 import {
   lastTrainFor,
   leaveBy,
+  minutesOf,
   resolveDeadline,
   serviceMinutesOf,
   timetableCovers,
@@ -92,6 +93,30 @@ export const TIGHT_SLACK = 15;
  */
 export type Status = "ok" | "tight" | "early" | "unknown";
 
+export type Binding = "deadline" | "lastSubway";
+/**
+ * Whether the subway to a train or coach terminal was confirmed for the night.
+ * n/a: subway mode, where the subway is the deadline itself · ok: confirmed ·
+ * pending: still asking · failed: the lookup failed · none: the operator found
+ * no evening path from this station · late / midnight: see below.
+ */
+
+/** 공원 역 하나에서 정해진 시각에 탔을 때의 공식 경로 조회 결과. */
+export type Boarding =
+  | { at: string; path: OfficialSubwayRoute["path"] | null }
+  | "pending"
+  | "failed";
+export type SubwayCheck =
+  | "n/a"
+  | "ok"
+  | "pending"
+  | "failed"
+  | "none"
+  /** 표 기준 시각에 타면 터미널에 늦게 닿는다. */
+  | "late"
+  /** 탑승이 자정을 넘어 공식 조회(24시 이후 미지원)로 확인할 수 없다. */
+  | "midnight";
+
 export const statusOf = (slack: number): Exclude<Status, "unknown"> =>
   slack < 0 ? "early" : slack < TIGHT_SLACK ? "tight" : "ok";
 
@@ -109,6 +134,8 @@ export interface PlanInput {
   subwayPending?: boolean;
   /** 공식 경로 조회가 실패했다. */
   subwayFailed?: boolean;
+  /** 기차·버스 모드에서 boardingQueries가 고른 역별 탑승 시각 조회 결과. */
+  boardings?: Record<string, Boarding>;
   /** 기차·고속버스 모드에서 고른 터미널. */
   terminal?: Terminal;
   /** 방문객이 넣은 기차·버스 출발 시각("23:10"). */
@@ -131,6 +158,7 @@ export function planLastRun(input: PlanInput) {
     subwayRoutes,
     subwayPending = false,
     subwayFailed = false,
+    boardings = {},
     terminal,
     departure,
     destinationStation,
@@ -186,37 +214,75 @@ export function planLastRun(input: PlanInput) {
               time: subwayMode ? undefined : departure || undefined,
               lastTrain: subway?.path.departAt ?? lastTrain,
             });
-            return due
-              ? [
-                  {
+            if (!due) return [];
+            const plan = {
+              route,
+              due,
+              ride,
+              journey,
+              subway,
+              /** official: 그 날짜 공식 경로 · snapshot: 유효기간 안 막차표 · ticket: 방문객이 넣은 표 */
+              basis: subway
+                ? ("official" as const)
+                : journey
+                  ? ("snapshot" as const)
+                  : ("ticket" as const),
+              /** 무엇이 나올 시각을 정했나: 표·막차 시각, 또는 터미널행 지하철 막차. */
+              binding: "deadline" as Binding,
+              /** 기차·버스 모드에서 그날 이 역에서 터미널까지 이어지는 가장 늦은 공식 경로. */
+              lastSubway: undefined as OfficialSubwayRoute | undefined,
+              subwayCheck: "n/a" as SubwayCheck,
+              /** 표 기준 탑승 시각에 조회한 공식 경로. */
+              boarded: undefined as
+                | { at: string; path: OfficialSubwayRoute["path"] | null }
+                | undefined,
+              ...leaveBy({
+                deadline: due.minutes,
+                homeMinutes: ride?.minutes ?? 0,
+                route,
+                endsAt,
+                closes,
+                // Only a terminal needs crossing; a subway deadline is the
+                // train leaving the platform they are already standing on.
+                terminalBuffer: terminal ? TERMINAL_BUFFER : 0,
+              }),
+            };
+            if (!terminal || !ride) return [plan];
+            const check = terminalCheck(input, station, ride, due.minutes);
+            if (check.subwayCheck !== "ok" || !check.lastSubway)
+              return [{ ...plan, ...check }];
+            // Standing on the platform by the last connection that still makes
+            // the ticket is enough: an earlier arrival waits for that train.
+            if (check.binding === "lastSubway")
+              return [
+                {
+                  ...plan,
+                  ...check,
+                  ...leaveBy({
+                    deadline: minutesOf(check.lastSubway.path.departAt),
+                    homeMinutes: 0,
                     route,
-                    due,
-                    ride,
-                    journey,
-                    subway,
-                    /** official: 그 날짜 공식 경로 · snapshot: 유효기간 안 막차표 · ticket: 방문객이 넣은 표 */
-                    basis: subway
-                      ? ("official" as const)
-                      : journey
-                        ? ("snapshot" as const)
-                        : ("ticket" as const),
-                    ...leaveBy({
-                      deadline: due.minutes,
-                      homeMinutes: ride?.minutes ?? 0,
-                      route,
-                      endsAt,
-                      closes,
-                      // Only a terminal needs crossing; a subway deadline is the
-                      // train leaving the platform they are already standing on.
-                      terminalBuffer: terminal ? TERMINAL_BUFFER : 0,
-                    }),
-                  },
-                ]
-              : [];
+                    endsAt,
+                    closes,
+                  }),
+                },
+              ];
+            return [{ ...plan, ...check }];
           })
-          .map((plan) => ({ ...plan, status: statusOf(plan.slack) }))
-          // The exit you can leave latest for is the one with time to spare.
-          .sort((a, b) => b.leaveAt - a.leaveAt);
+          .map((plan) => ({
+            ...plan,
+            status:
+              plan.subwayCheck === "n/a" || plan.subwayCheck === "ok"
+                ? statusOf(plan.slack)
+                : ("unknown" as const),
+          }))
+          // Confirmed answers first; among them the exit you can leave latest
+          // for is the one with time to spare.
+          .sort(
+            (a, b) =>
+              Number(a.status === "unknown") - Number(b.status === "unknown") ||
+              b.leaveAt - a.leaveAt,
+          );
 
   // Two exits of the same station are the same journey with a different door,
   // not a choice. One per station makes each suggestion a real alternative,
@@ -241,6 +307,88 @@ export function planLastRun(input: PlanInput) {
     alternatives,
     unconfirmed: plans.length ? null : unconfirmedOf(input, snapshotCovers),
   };
+}
+
+/**
+ * Whether the subway to a train or coach terminal gets there by the ticket.
+ * `need` is when the terminal must be reached. The night's last connection
+ * that arrives by then is a sound deadline on its own; when even it arrives
+ * too late, the train boarded at the measured ride's time is asked about.
+ */
+function terminalCheck(
+  input: PlanInput,
+  station: string,
+  ride: TransitTable["rides"][number],
+  due: number,
+): {
+  subwayCheck: SubwayCheck;
+  binding: Binding;
+  lastSubway?: OfficialSubwayRoute;
+  boarded?: { at: string; path: OfficialSubwayRoute["path"] | null };
+} {
+  const { subwayRoutes, subwayPending, subwayFailed, boardings = {} } = input;
+  const binding = "deadline" as const;
+  const lastSubway = subwayRoutes?.find((item) => item.from === station);
+  if (!lastSubway)
+    return {
+      binding,
+      subwayCheck: subwayPending
+        ? "pending"
+        : subwayFailed || !subwayRoutes
+          ? "failed"
+          : "none",
+    };
+  const need = serviceMinutesOf(due) - TERMINAL_BUFFER;
+  const svc = (clock: string) => serviceMinutesOf(minutesOf(clock));
+  if (svc(lastSubway.path.arriveAt) <= need)
+    return { binding: "lastSubway", subwayCheck: "ok", lastSubway };
+  const query = boardingQuery(station, ride, due);
+  if (query.midnight) return { binding, subwayCheck: "midnight", lastSubway };
+  // Boarding after the night's last connection leaves no train at all.
+  if (query.minutes > svc(lastSubway.path.departAt))
+    return { binding, subwayCheck: "late", lastSubway };
+  const boarded = boardings[station];
+  if (!boarded || boarded === "pending" || boarded.at !== query.at)
+    return { binding, subwayCheck: "pending", lastSubway };
+  if (boarded === "failed") return { binding, subwayCheck: "failed", lastSubway };
+  return {
+    binding,
+    lastSubway,
+    boarded,
+    subwayCheck:
+      boarded.path && svc(boarded.path.arriveAt) <= need ? "ok" : "late",
+  };
+}
+
+/** When a visitor heading for `due` has to stand on this station's platform. */
+function boardingQuery(station: string, ride: { minutes: number }, due: number) {
+  const minutes = Math.floor(serviceMinutesOf(due) - TERMINAL_BUFFER - ride.minutes);
+  const clock = `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+  return { from: station, at: clock, minutes, midnight: minutes >= 1440 };
+}
+
+/**
+ * The boarding-time lookups planLastRun needs before it can confirm a train or
+ * coach plan: one per park station, and only where the night's last connection
+ * does not already settle it. The screen fetches these and hands the answers
+ * back as `boardings`, so what is asked and how it is judged cannot drift.
+ */
+export function boardingQueries(input: PlanInput) {
+  const { mode, terminal, transit, subwayRoutes, departure } = input;
+  if (mode === "지하철" || !terminal || !subwayRoutes || !departure) return [];
+  const due = minutesOf(departure);
+  const need = serviceMinutesOf(due) - TERMINAL_BUFFER;
+  const svc = (clock: string) => serviceMinutesOf(minutesOf(clock));
+  return subwayRoutes.flatMap((last) => {
+    const ride = transit?.rides.find(
+      (r) => r.terminal === terminal.id && r.station === last.from,
+    );
+    if (!ride || svc(last.path.arriveAt) <= need) return [];
+    const query = boardingQuery(last.from, ride, due);
+    return query.midnight || query.minutes > svc(last.path.departAt)
+      ? []
+      : [{ from: query.from, at: query.at }];
+  });
 }
 
 /**

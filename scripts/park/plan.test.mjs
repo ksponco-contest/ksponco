@@ -5,6 +5,7 @@ import {
   EGRESS_DELAY,
   TERMINAL_BUFFER,
   TRAIN_WAIT,
+  clockOf,
   lastTrainFor,
   leaveBy,
   minutesOf,
@@ -14,6 +15,7 @@ import {
   KOREAN_PUBLIC_HOLIDAYS,
 } from "../../src/lib/park/egress.ts";
 import {
+  boardingQueries,
   parkStationName,
   planLastRun,
   statusOf,
@@ -199,9 +201,157 @@ test("확인 불가: 조회 중에는 확인 불가로 단정하지 않는다", 
   assert.equal(result.unconfirmed, null);
 });
 
-test("기차: 방문객이 넣은 표 시각은 그 자체가 근거라 ticket으로 표시된다", () => {
+test("기차: 방문객이 넣은 표 시각이 근거라 ticket으로 표시된다", () => {
   const terminal = transit.terminals.find((t) => t.id === "suseo");
   const { plans } = planLastRun({ ...base, mode: "기차", terminal, departure: "22:10" });
   assert.ok(plans.every((p) => p.basis === "ticket"));
-  assert.equal(plans[0].status, statusOf(plans[0].slack));
+});
+
+// ── 3단계: 터미널행 지하철 막차·환승 마감 ─────────────────────────
+
+const suseo = transit.terminals.find((t) => t.id === "suseo");
+const rideFrom = (station, terminal = "suseo") =>
+  transit.rides.find((r) => r.terminal === terminal && r.station === station);
+const latest = (departAt, arriveAt) =>
+  ["올림픽공원", "몽촌토성", "한성백제"].map((from) => ({
+    from,
+    path: { departAt, arriveAt, minutes: 20, transfers: ["오금"], legs: [] },
+  }));
+const atStation = (plans, name) =>
+  plans.filter((p) => parkStationName(p.route.targetName) === name);
+const boardAt = (ticket, station, terminal = "suseo") =>
+  clockOf(minutesOf(ticket) - TERMINAL_BUFFER - rideFrom(station, terminal).minutes);
+const boardings = (ticket, arriveAt) =>
+  Object.fromEntries(
+    ["올림픽공원", "몽촌토성", "한성백제"].map((from) => [
+      from,
+      { at: boardAt(ticket, from), path: { departAt: boardAt(ticket, from), arriveAt, minutes: 10, transfers: [], legs: [] } },
+    ]),
+  );
+
+test("터미널행: 표 전에 닿는 그날 마지막 연결이 있으면 그 열차가 나올 시각을 정한다", () => {
+  // 수서 SRT 23:50 → 23:43까지 터미널. 22:20 출발 22:35 도착하는 마지막 연결.
+  const { plans } = planLastRun({
+    ...base,
+    mode: "기차",
+    terminal: suseo,
+    departure: "23:50",
+    subwayRoutes: latest("22:20", "22:35"),
+  });
+  for (const plan of atStation(plans, "올림픽공원")) {
+    assert.equal(plan.binding, "lastSubway");
+    assert.equal(plan.subwayCheck, "ok");
+    assert.equal(plan.leaveAt, minutesOf("22:20") - TRAIN_WAIT - walkMinutes(plan.route) - EGRESS_DELAY);
+    assert.notEqual(plan.status, "unknown");
+  }
+});
+
+test("터미널행: 마지막 연결이 늦게 닿으면 표 기준 탑승 시각의 공식 경로로 확인한다", () => {
+  const input = {
+    ...base,
+    mode: "기차",
+    terminal: suseo,
+    departure: "22:30",
+    subwayRoutes: latest("23:17", "00:38"),
+  };
+  // 무엇을 물어야 하는지: 역마다 한 번, 표 기준 탑승 시각.
+  const queries = boardingQueries(input);
+  assert.deepEqual(
+    queries.map((q) => q.from).sort(),
+    ["몽촌토성", "올림픽공원", "한성백제"].filter((s) => rideFrom(s)).sort(),
+  );
+  for (const q of queries) assert.equal(q.at, boardAt("22:30", q.from));
+
+  // 답이 오기 전에는 확인 중.
+  assert.ok(planLastRun(input).plans.every((p) => p.subwayCheck === "pending"));
+
+  // 22:23 전에 닿으면 확인됨, 표 기준 역산 그대로.
+  const ok = planLastRun({ ...input, boardings: boardings("22:30", "22:20") }).plans;
+  for (const plan of ok) {
+    assert.equal(plan.subwayCheck, "ok");
+    assert.equal(plan.binding, "deadline");
+    assert.equal(plan.status, statusOf(plan.slack));
+    assert.equal(
+      plan.leaveAt,
+      minutesOf("22:30") - TERMINAL_BUFFER - plan.ride.minutes - TRAIN_WAIT - walkMinutes(plan.route) - EGRESS_DELAY,
+    );
+  }
+
+  // 그 시각에 타도 늦게 닿으면(빠른 경로가 이미 끊김) 단정하지 않는다.
+  const late = planLastRun({ ...input, boardings: boardings("22:30", "22:40") }).plans;
+  assert.ok(late.every((p) => p.subwayCheck === "late" && p.status === "unknown"));
+});
+
+test("터미널행: 다른 탑승 시각으로 받아 둔 답은 쓰지 않는다", () => {
+  const stale = boardings("22:00", "21:50");
+  const { plans } = planLastRun({
+    ...base,
+    mode: "기차",
+    terminal: suseo,
+    departure: "22:30",
+    subwayRoutes: latest("23:17", "00:38"),
+    boardings: stale,
+  });
+  assert.ok(plans.every((p) => p.subwayCheck === "pending"));
+});
+
+test("터미널행: 자정 넘은 지하철 막차도 그날 밤 막차로 읽는다", () => {
+  const { plans } = planLastRun({
+    ...base,
+    mode: "고속버스",
+    terminal: transit.terminals.find((t) => t.id === "dongseoul"),
+    departure: "00:40",
+    endsAt: minutesOf("23:00"),
+    subwayRoutes: latest("00:05", "00:20"),
+  });
+  assert.ok(plans.length > 0);
+  for (const plan of plans) {
+    assert.equal(plan.binding, "lastSubway");
+    assert.equal(plan.missed, false);
+  }
+});
+
+test("터미널행: 자정 넘어 타야 하는데 마지막 연결이 늦으면 공식 조회가 안 돼 확인 불가", () => {
+  const input = {
+    ...base,
+    mode: "고속버스",
+    terminal: transit.terminals.find((t) => t.id === "dongseoul"),
+    departure: "00:50",
+    endsAt: minutesOf("23:00"),
+    subwayRoutes: latest("00:30", "00:50"),
+  };
+  assert.deepEqual(boardingQueries(input), []);
+  const { plans } = planLastRun(input);
+  assert.ok(plans.length > 0);
+  assert.ok(plans.every((p) => p.subwayCheck === "midnight" && p.status === "unknown"));
+});
+
+test("터미널행: 조회가 실패하거나 진행 중이면 표 기준 시각만 두고 탑승은 확인 불가", () => {
+  for (const flags of [{ subwayFailed: true, subwayRoutes: [] }, { subwayPending: true }]) {
+    const { plans } = planLastRun({ ...base, mode: "기차", terminal: suseo, departure: "23:00", ...flags });
+    assert.ok(plans.length > 0);
+    for (const plan of plans) {
+      assert.equal(plan.status, "unknown");
+      assert.equal(plan.binding, "deadline");
+      assert.equal(
+        plan.leaveAt,
+        minutesOf("23:00") - TERMINAL_BUFFER - plan.ride.minutes - TRAIN_WAIT - walkMinutes(plan.route) - EGRESS_DELAY,
+      );
+    }
+  }
+});
+
+test("터미널행: 확인된 출구가 확인 못 한 출구보다 먼저 추천된다", () => {
+  const { plans } = planLastRun({
+    ...base,
+    mode: "기차",
+    terminal: suseo,
+    departure: "23:00",
+    // 올림픽공원에서만 경로를 찾았다.
+    subwayRoutes: latest("22:30", "22:45").slice(0, 1),
+  });
+  const firstUnknown = plans.findIndex((p) => p.status === "unknown");
+  assert.ok(firstUnknown > 0, "확인된 추천이 앞에 와야 한다");
+  assert.ok(plans.slice(firstUnknown).every((p) => p.status === "unknown"));
+  assert.ok(plans.slice(firstUnknown).every((p) => p.subwayCheck === "none"));
 });

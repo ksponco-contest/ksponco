@@ -82,6 +82,19 @@ async function pathAt(
   return parseSubwayPath(data.body);
 }
 
+/**
+ * The journey a visitor standing on the platform at `time` actually gets: the
+ * operator answers with the first one leaving at or after it, transfers and
+ * all. One call. The API refuses 24:xx, so callers keep `time` before midnight.
+ */
+export function findSubwayPathAt(
+  key: string,
+  input: { from: string; to: string; date: string; time: string },
+  fetcher: typeof fetch = fetch,
+) {
+  return pathAt(key, input, fetcher);
+}
+
 export async function findLatestSubwayPath(
   key: string,
   input: { from: string; to: string; date: string },
