@@ -32,7 +32,6 @@ import {
   ASSUMED_RUN,
   withoutBacktracks,
   validateLastTrains,
-  EGRESS_DELAY,
   KOREAN_PUBLIC_HOLIDAYS,
   PARK_WALK_CLOSES,
   TERMINAL_BUFFER,
@@ -51,6 +50,7 @@ import {
   type Plan,
   type TransitTable,
 } from "@/lib/park/plan";
+import { showingsOn } from "@/lib/park/crowd-scenario";
 import { usePark } from "@/stores/parkStore";
 import { useVisit } from "./client";
 import { useEgressNav } from "./egressNav";
@@ -83,17 +83,17 @@ function timeline({
   absolute,
   destination,
 }: {
-  plan: { leaveAt: number; walk: number; route: EgressRoute; due: { minutes: number } };
+  plan: { leaveAt: number; walk: number; egress: number; route: EgressRoute; due: { minutes: number } };
   legs: Leg[];
   absolute: boolean;
   destination: string;
 }) {
   const { route } = plan;
-  const atExit = plan.leaveAt + EGRESS_DELAY + plan.walk;
+  const atExit = plan.leaveAt + plan.egress + plan.walk;
   const steps = [
-    { at: clockOf(plan.leaveAt), title: "객석에서 나오기", note: `공연장 퇴장 ${EGRESS_DELAY}분` },
+    { at: clockOf(plan.leaveAt), title: "객석에서 나오기", note: `공연장 퇴장 ${plan.egress}분` },
     {
-      at: clockOf(plan.leaveAt + EGRESS_DELAY),
+      at: clockOf(plan.leaveAt + plan.egress),
       title: route.via?.name ?? "공원 출입문",
       note: `${route.meters}m · 오르막 ${route.ascent}m · 도보 ${Math.ceil(plan.walk)}분`,
     },
@@ -496,6 +496,14 @@ export function EgressPlanner({
     [routes, venue],
   );
 
+  // Other shows letting out tonight, from the same feed the heatmap reads. A
+  // saved copy of the schedule cannot know a show added or cancelled since,
+  // so only the live schedule is trusted to move the advice.
+  const schedule = useVisit((s) => s.data.events);
+  const crowd =
+    routes && (schedule?.state === "published" || schedule?.state === "live")
+      ? { routes, showings: showingsOn(schedule.items, date) }
+      : null;
   const planInput: PlanInput | null = endsAt
     ? {
         mode,
@@ -512,6 +520,7 @@ export function EgressPlanner({
         day,
         endsAt: minutesOf(endsAt),
         closes,
+        crowd,
       }
     : null;
   const queries = planInput ? boardingQueries(planInput) : [];
@@ -964,7 +973,7 @@ export function EgressPlanner({
             <span>
               <strong>{exit.route.targetName}</strong>
               <small>
-                퇴장 {EGRESS_DELAY}분 · 도보 {Math.ceil(exit.walk)}분
+                퇴장 {exit.egress}분 · 도보 {Math.ceil(exit.walk)}분
                 {exit.route.via ? ` · ${exit.route.via.name} 경유` : ""}
               </small>
             </span>
@@ -1148,9 +1157,9 @@ export function EgressPlanner({
         <summary>선택 경로의 계산 근거와 정확도</summary>
         <dl>
           <div className="dlrow"><dt>객석 출발</dt><dd>{clockOf(selectedPlan.leaveAt)}</dd></div>
-          <div className="dlrow"><dt>공연장 퇴장</dt><dd>+{EGRESS_DELAY}분</dd></div>
+          <div className="dlrow"><dt>공연장 퇴장</dt><dd>+{selectedPlan.egress}분</dd></div>
           <div className="dlrow"><dt>공원 안 보행</dt><dd>{selectedPlan.route.meters}m · 오르막 {selectedPlan.route.ascent}m · 약 {Math.ceil(selectedPlan.walk)}분</dd></div>
-          <div className="dlrow"><dt>역 출구 도착</dt><dd>{clockOf(selectedPlan.leaveAt + EGRESS_DELAY + selectedPlan.walk)} · {selectedPlan.route.via?.name ?? "연결 산책로"} 경유</dd></div>
+          <div className="dlrow"><dt>역 출구 도착</dt><dd>{clockOf(selectedPlan.leaveAt + selectedPlan.egress + selectedPlan.walk)} · {selectedPlan.route.via?.name ?? "연결 산책로"} 경유</dd></div>
           <div className="dlrow"><dt>승강장 여유</dt><dd>+{TRAIN_WAIT}분</dd></div>
           <div className="dlrow"><dt>{deadlineName}</dt><dd>{clockOf(selectedPlan.due.minutes)}</dd></div>
           {selectedPlan.journey && destinationStation && (
@@ -1319,6 +1328,7 @@ function NavCard({
   plan: {
     leaveAt: number;
     walk: number;
+    egress: number;
     route: EgressRoute;
   };
   via?: Vec2;
@@ -1332,7 +1342,7 @@ function NavCard({
     [route.points, via],
   );
   const done = progress >= 1;
-  const walkStart = plan.leaveAt + EGRESS_DELAY;
+  const walkStart = plan.leaveAt + plan.egress;
   const now = walkStart + plan.walk * progress;
   const left = Math.max(0, Math.ceil(plan.walk * (1 - progress)));
   const meters = Math.round(route.meters * (1 - progress));

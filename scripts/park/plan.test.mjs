@@ -355,3 +355,92 @@ test("터미널행: 확인된 출구가 확인 못 한 출구보다 먼저 추�
   assert.ok(plans.slice(firstUnknown).every((p) => p.status === "unknown"));
   assert.ok(plans.slice(firstUnknown).every((p) => p.subwayCheck === "none"));
 });
+
+// ── 4단계: 동시 퇴장 지연 ────────────────────────────────────────
+
+const showing = (venue, endsAt, attendees) => ({
+  venue,
+  name: venue,
+  title: venue + " 공연",
+  startsAt: minutesOf(endsAt) - 120,
+  endsAt: minutesOf(endsAt) <= 180 ? minutesOf(endsAt) + 1440 : minutesOf(endsAt),
+  attendees,
+  outdoor: false,
+});
+const hallExits = routes.filter((r) => r.venue === "venue_hall" && r.kind === "exit");
+const hallBase = {
+  ...base,
+  candidates: hallExits,
+  mode: "지하철",
+  destinationStation: "강동",
+  endsAt: minutesOf("22:00"),
+};
+const kspoFull = showing("venue_kspodome", "22:00", 12750);
+const hallShow = showing("venue_hall", "22:00", 2508);
+
+test("동시 퇴장: 평상시(우리 공연만)는 기본 퇴장 시간이고 결과가 혼잡 미반영과 같다", () => {
+  const alone = planLastRun({ ...hallBase, crowd: { routes, showings: [hallShow] } }).plans;
+  const without = planLastRun({ ...hallBase, crowd: null }).plans;
+  assert.ok(alone.length > 0);
+  for (const [i, plan] of alone.entries()) {
+    assert.equal(plan.egress, EGRESS_DELAY);
+    assert.deepEqual(plan.crowd.sources, []);
+    assert.equal(plan.leaveAt, without[i].leaveAt);
+  }
+  assert.ok(without.every((p) => p.crowd === null), "일정이 없으면 혼잡 미반영으로 남는다");
+});
+
+test("동시 퇴장: 큰 공연이 같은 시각 같은 역으로 끝나면 더 일찍 나와야 하고 이유가 남는다", () => {
+  const alone = planLastRun({ ...hallBase, crowd: { routes, showings: [hallShow] } }).plans;
+  const busy = planLastRun({ ...hallBase, crowd: { routes, showings: [hallShow, kspoFull] } }).plans;
+  const olympic = (plans) => atStation(plans, "올림픽공원")[0];
+  const a = olympic(alone), b = olympic(busy);
+  assert.ok(b.egress > EGRESS_DELAY, `egress ${b.egress}`);
+  assert.ok(b.egress <= 20, "공연장이 다 비는 시간(EMPTYING)을 넘지 않는다");
+  assert.equal(a.leaveAt - b.leaveAt, b.egress - EGRESS_DELAY);
+  assert.equal(b.crowd.sources[0].name, "venue_kspodome");
+  assert.ok(b.crowd.sources[0].people > 0);
+});
+
+test("동시 퇴장: 종료 시각이 멀어질수록 영향이 줄고, 20분 이상 떨어지면 없다", () => {
+  const egressWith = (end) =>
+    olympicEgress(planLastRun({ ...hallBase, crowd: { routes, showings: [hallShow, showing("venue_kspodome", end, 12750)] } }).plans);
+  const olympicEgress = (plans) => atStation(plans, "올림픽공원")[0].egress;
+  const same = egressWith("22:00"), near = egressWith("22:10"), far = egressWith("22:20");
+  assert.ok(same >= near && near >= far, `${same} ≥ ${near} ≥ ${far}`);
+  assert.equal(far, EGRESS_DELAY);
+});
+
+test("동시 퇴장: 작은 공연이 겹치면 큰 공연 관객은 거의 늦어지지 않는다", () => {
+  const kspoExits = routes.filter((r) => r.venue === "venue_kspodome" && r.kind === "exit");
+  const art = showing("venue_art", "22:00", 1006);
+  const plans = planLastRun({
+    ...hallBase,
+    candidates: kspoExits,
+    crowd: { routes, showings: [kspoFull, art] },
+  }).plans;
+  for (const plan of plans) assert.ok(plan.egress <= EGRESS_DELAY + 1, `egress ${plan.egress}`);
+});
+
+test("동시 퇴장: 자정을 넘겨 끝나는 다른 공연도 같은 운행일로 겹침을 잰다", () => {
+  const late = { ...hallBase, endsAt: minutesOf("00:05") };
+  const plans = planLastRun({
+    ...late,
+    crowd: { routes, showings: [showing("venue_hall", "00:05", 2508), showing("venue_kspodome", "00:05", 12750)] },
+  }).plans;
+  assert.ok(atStation(plans, "올림픽공원")[0].egress > EGRESS_DELAY);
+});
+
+test("동시 퇴장: 확인 불가일 때 보여주는 역 출구 도착 시각에도 같은 퇴장 시간이 쓰인다", () => {
+  const result = planLastRun({
+    ...hallBase,
+    date: "2027-03-02",
+    day: "weekday",
+    subwayFailed: true,
+    subwayRoutes: [],
+    crowd: { routes, showings: [hallShow, kspoFull] },
+  });
+  const exit = result.unconfirmed.exits.find((e) => parkStationName(e.route.targetName) === "올림픽공원");
+  assert.ok(exit.egress > EGRESS_DELAY);
+  assert.equal(exit.reachExitAt, minutesOf("22:00") + exit.egress + walkMinutes(exit.route));
+});

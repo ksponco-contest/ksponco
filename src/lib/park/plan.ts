@@ -13,6 +13,13 @@ import {
   type LastTrainTable,
   type ServiceDay,
 } from "./egress.ts";
+import {
+  EMPTYING,
+  OCCUPANCY,
+  VENUES,
+  routeShares,
+  type Showing,
+} from "./crowd-scenario.ts";
 
 /**
  * 막차런의 판단 전부. 화면(모바일 탭과 3D 창)은 이 함수의 결과를 그리기만 한다.
@@ -146,6 +153,64 @@ export interface PlanInput {
   endsAt: number;
   /** 공원 도보 이용 종료 시각("22:00"). */
   closes: string;
+  /**
+   * 그날 회차 목록과 공원 전체 퇴장 경로. 일정 피드를 믿을 수 없으면 null이고,
+   * 그때는 기본 퇴장 시간으로 계산하고 "혼잡 미반영"으로 알린다.
+   */
+  crowd?: { routes: EgressRoute[]; showings: Showing[] } | null;
+}
+
+/** A show letting out on the same night, and how many of its audience share this station. */
+export interface CrowdSource {
+  name: string;
+  title: string;
+  endsAt: number;
+  people: number;
+}
+
+/**
+ * Minutes from seat to park path for a visitor heading to `station`.
+ *
+ * Built only from the crowd model the heatmap already uses: a full hall takes
+ * EMPTYING minutes to empty at an even rate, so the middle of the audience is
+ * out after EMPTYING / 2 — the planner's own EGRESS_DELAY. Other shows letting
+ * out towards the same station push this visitor back through that crowd; when
+ * they bring as many people as this show does, the visitor leaves like the last
+ * of the audience, EMPTYING minutes on. Two shows overlap fully when they end
+ * together and not at all EMPTYING minutes apart.
+ *
+ * This show's own crowd is already in the base, so only other shows add to it,
+ * and the result is max(base, crowded) rather than a sum, so the same crowd is
+ * never counted twice. Every number here is an untested estimate.
+ */
+export function crowdEgress(
+  crowd: NonNullable<PlanInput["crowd"]>,
+  venue: string,
+  station: string,
+  endsAt: number,
+) {
+  const shareTo = (of: string) =>
+    routeShares(crowd.routes, of)
+      .filter(({ route }) => route.kind === "exit" && parkStationName(route.targetName) === station)
+      .reduce((sum, { share }) => sum + share, 0);
+  const seats = VENUES[venue]?.seats;
+  const own = seats ? seats * OCCUPANCY * shareTo(venue) : 0;
+  if (!own) return null;
+  const end = serviceMinutesOf(endsAt);
+  const sources: CrowdSource[] = crowd.showings.flatMap((show) => {
+    if (show.venue === venue) return [];
+    const overlap = Math.max(0, EMPTYING - Math.abs(serviceMinutesOf(show.endsAt) - end)) / EMPTYING;
+    const people = Math.round(show.attendees * shareTo(show.venue) * overlap);
+    return people > 0
+      ? [{ name: show.name, title: show.title, endsAt: show.endsAt, people }]
+      : [];
+  });
+  const others = sources.reduce((sum, s) => sum + s.people, 0);
+  const crowded = EMPTYING / 2 + (EMPTYING / 2) * Math.min(1, others / own);
+  return {
+    minutes: Math.max(EGRESS_DELAY, Math.round(crowded)),
+    sources: sources.sort((a, b) => b.people - a.people),
+  };
 }
 
 export function planLastRun(input: PlanInput) {
@@ -167,6 +232,15 @@ export function planLastRun(input: PlanInput) {
     closes,
   } = input;
   const subwayMode = mode === "지하철";
+  // How long getting out takes, per station, given who else lets out tonight.
+  const venue = candidates[0]?.venue;
+  const egressCache = new Map<string, ReturnType<typeof crowdEgress>>();
+  const egressAt = (station: string) => {
+    if (!input.crowd || !venue) return null;
+    if (!egressCache.has(station))
+      egressCache.set(station, crowdEgress(input.crowd, venue, station, endsAt));
+    return egressCache.get(station)!;
+  };
   // A stored last train stands for this date only inside its validity window.
   const snapshotCovers = Boolean(trains && timetableCovers(trains.checkedAt, date));
 
@@ -215,6 +289,8 @@ export function planLastRun(input: PlanInput) {
               lastTrain: subway?.path.departAt ?? lastTrain,
             });
             if (!due) return [];
+            const crowd = egressAt(station);
+            const egressDelay = crowd?.minutes ?? EGRESS_DELAY;
             const plan = {
               route,
               due,
@@ -236,12 +312,17 @@ export function planLastRun(input: PlanInput) {
               boarded: undefined as
                 | { at: string; path: OfficialSubwayRoute["path"] | null }
                 | undefined,
+              /** 객석에서 공원 길까지 분. 혼잡 미반영이면 기본값. */
+              egress: egressDelay,
+              /** null이면 혼잡 미반영(일정 피드 불확실 또는 좌석 수 모름). */
+              crowd,
               ...leaveBy({
                 deadline: due.minutes,
                 homeMinutes: ride?.minutes ?? 0,
                 route,
                 endsAt,
                 closes,
+                egressDelay,
                 // Only a terminal needs crossing; a subway deadline is the
                 // train leaving the platform they are already standing on.
                 terminalBuffer: terminal ? TERMINAL_BUFFER : 0,
@@ -264,6 +345,7 @@ export function planLastRun(input: PlanInput) {
                     route,
                     endsAt,
                     closes,
+                    egressDelay,
                   }),
                 },
               ];
@@ -305,7 +387,9 @@ export function planLastRun(input: PlanInput) {
   return {
     plans,
     alternatives,
-    unconfirmed: plans.length ? null : unconfirmedOf(input, snapshotCovers),
+    unconfirmed: plans.length
+      ? null
+      : unconfirmedOf(input, snapshotCovers, (station) => egressAt(station)?.minutes ?? EGRESS_DELAY),
   };
 }
 
@@ -397,7 +481,11 @@ export function boardingQueries(input: PlanInput) {
  * is nothing to say yet (no exits, no destination, the lookup still running),
  * so "cannot confirm" is never shown in place of "still checking".
  */
-function unconfirmedOf(input: PlanInput, snapshotCovers: boolean) {
+function unconfirmedOf(
+  input: PlanInput,
+  snapshotCovers: boolean,
+  egressFor: (station: string) => number,
+) {
   const { mode, candidates, trains, subwayFailed, subwayPending, destinationStation, endsAt } = input;
   if (mode !== "지하철" || !destinationStation || subwayPending || !candidates.length)
     return null;
@@ -413,7 +501,8 @@ function unconfirmedOf(input: PlanInput, snapshotCovers: boolean) {
   const exits = candidates
     .map((route) => {
       const walk = walkMinutes(route);
-      return { route, walk, reachExitAt: end + EGRESS_DELAY + walk };
+      const egress = egressFor(parkStationName(route.targetName));
+      return { route, walk, egress, reachExitAt: end + egress + walk };
     })
     .sort((a, b) => a.reachExitAt - b.reachExitAt)
     .filter(

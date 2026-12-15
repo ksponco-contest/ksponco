@@ -405,6 +405,7 @@ export function leaveBy({
   endsAt,
   closes = PARK_WALK_CLOSES,
   terminalBuffer = 0,
+  egressDelay = EGRESS_DELAY,
 }: {
   /** Minutes past midnight of the train or last service. */
   deadline: number;
@@ -417,6 +418,8 @@ export function leaveBy({
   closes?: string;
   /** Time needed inside the terminal once the subway ride is over. */
   terminalBuffer?: number;
+  /** Minutes from seat to park path; more when other shows let out with this one. */
+  egressDelay?: number;
 }) {
   // Both clocks are read on the same service day: a 00:30 last train comes
   // after a 23:00 curtain, but a 23:40 one before a 23:50 curtain is missed,
@@ -426,7 +429,7 @@ export function leaveBy({
   const end = serviceMinutesOf(endsAt);
   const walk = walkMinutes(route);
   const leaveAt =
-    due - terminalBuffer - homeMinutes - TRAIN_WAIT - walk - EGRESS_DELAY;
+    due - terminalBuffer - homeMinutes - TRAIN_WAIT - walk - egressDelay;
   return {
     leaveAt,
     walk,
@@ -434,6 +437,6 @@ export function leaveBy({
     /** The show runs too late for this train. */
     missed: leaveAt < end,
     /** They would still be in the park after it closes to pedestrians. */
-    afterParkCloses: leaveAt + EGRESS_DELAY + walk > minutesOf(closes),
+    afterParkCloses: leaveAt + egressDelay + walk > minutesOf(closes),
   };
 }
