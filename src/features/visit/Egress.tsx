@@ -26,10 +26,12 @@ import {
   minutesOf,
   resolveDeadline,
   serviceDay,
+  serviceMinutesOf,
   showDates,
   showtimesOn,
   runMinutes,
   ASSUMED_RUN,
+  EGRESS_DELAY,
   withoutBacktracks,
   validateLastTrains,
   KOREAN_PUBLIC_HOLIDAYS,
@@ -52,6 +54,7 @@ import {
 } from "@/lib/park/plan";
 import { showingsOn } from "@/lib/park/crowd-scenario";
 import { usePark } from "@/stores/parkStore";
+import { crowdReading } from "./CrowdSummary";
 import { useVisit } from "./client";
 import { useEgressNav } from "./egressNav";
 import { EventPoster, PosterTint, eventDates } from "./Panel";
@@ -270,6 +273,87 @@ const officialLegs = (plan: Plan) =>
     : plan.binding === "lastSubway"
       ? plan.lastSubway?.path.legs
       : plan.boarded?.path?.legs);
+
+/** 시각 "HH:MM"에 운행일 표기. 자정을 넘기면 "다음날"을 붙인다. */
+const nightClock = (minutes: number) =>
+  clockOf(minutes) + (minutes >= 1440 ? " (다음날)" : "");
+
+/**
+ * 나올 시각을 이루는 항목. 평소와 달라진 줄(혼잡으로 늘어난 퇴장, 표보다 먼저
+ * 끊기는 지하철 막차)은 data-changed로 드러낸다.
+ */
+function Factors({
+  plan,
+  endsAt,
+  endSource,
+  deadlineName,
+  terminal,
+  checkedAt,
+}: {
+  plan: Plan;
+  endsAt: string;
+  endSource: string;
+  deadlineName: string;
+  terminal?: string;
+  checkedAt?: string;
+}) {
+  const crowded = plan.egress - EGRESS_DELAY;
+  const path =
+    plan.subway?.path ??
+    (plan.binding === "lastSubway" ? plan.lastSubway?.path : plan.boarded?.path ?? undefined);
+  const transfers = path?.transfers ?? plan.ride?.transferStations ?? [];
+  const basis =
+    plan.binding === "lastSubway"
+      ? `${terminal ?? "터미널"}행 지하철 막차가 먼저 끊겨요 · 공식 시간표`
+      : plan.basis === "official"
+        ? "그 날짜 공식 시간표"
+        : plan.basis === "snapshot"
+          ? `저장된 막차 시간표(${checkedAt ?? "확인일 미상"} 확인)`
+          : "입력한 표 시각";
+  return (
+    <dl className="egressFactors" aria-label="나올 시각을 정한 항목">
+      <div className="dlrow"><dt>공연 종료</dt><dd>{endsAt} · {endSource}</dd></div>
+      <div className="dlrow" data-changed={crowded > 0 || undefined}>
+        <dt>퇴장</dt>
+        <dd>
+          {plan.egress}분
+          {plan.crowd === null
+            ? " · 다른 공연 혼잡 미반영"
+            : crowded > 0
+              ? ` · 함께 끝나는 공연 때문에 +${crowded}분`
+              : " · 평소"}
+        </dd>
+      </div>
+      <div className="dlrow"><dt>공원 보행</dt><dd>{Math.ceil(plan.walk)}분 · {plan.route.meters}m</dd></div>
+      <div className="dlrow"><dt>역사 안 이동</dt><dd>{TRAIN_WAIT}분 · 개찰구·승강장</dd></div>
+      <div className="dlrow">
+        <dt>환승</dt>
+        <dd>
+          {transfers.length ? `${transfers.length}회 · ${transfers.join(" → ")}` : "없음"}
+          {terminal && ` · ${terminal} 도착 후 ${TERMINAL_BUFFER}분`}
+        </dd>
+      </div>
+      <div className="dlrow" data-changed={plan.binding === "lastSubway" || undefined}>
+        <dt>{plan.binding === "lastSubway" ? "지하철 막차" : deadlineName}</dt>
+        <dd>{nightClock(plan.binding === "lastSubway" && path ? serviceMinutesOf(minutesOf(path.departAt)) : plan.due.minutes)} · {basis}</dd>
+      </div>
+    </dl>
+  );
+}
+
+/** 혼잡 때문에 나올 시각이 당겨졌을 때 그 이유 한 문장. */
+function crowdReason(plan: Plan) {
+  const top = plan.crowd?.sources[0];
+  if (!top || plan.egress <= EGRESS_DELAY) return null;
+  const more = plan.crowd!.sources.length - 1;
+  const station = parkStationName(plan.route.targetName);
+  return (
+    `${top.name}${top.title ? `(${top.title})` : ""} ${clockOf(top.endsAt)} 종료 관객 약 ` +
+    `${(Math.round(top.people / 100) * 100).toLocaleString("ko-KR")}명${more > 0 ? ` 외 ${more}곳` : ""}이 ` +
+    `${station}역으로 함께 나와요. 퇴장을 ${plan.egress}분으로 잡아 평소보다 ` +
+    `${plan.egress - EGRESS_DELAY}분 일찍 나오도록 했어요. 공연 일정과 좌석 수로 낸 추정입니다.`
+  );
+}
 
 /** 기차·버스 계획에서 터미널행 지하철을 확인하지 못한 이유. */
 function terminalNote(plan: Plan, terminal: string) {
@@ -504,6 +588,23 @@ export function EgressPlanner({
     routes && (schedule?.state === "published" || schedule?.state === "live")
       ? { routes, showings: showingsOn(schedule.items, date) }
       : null;
+  // The park-wide count is measured, but only for the park as a whole and only
+  // now. It never becomes an exit's wait; on the night itself it is context.
+  const crowdFeed = useVisit((s) => s.data.crowd);
+  const { population: parkNow } = crowdReading(crowdFeed);
+  const observedFresh =
+    parkNow?.observedAt && crowdFeed?.updatedAt
+      ? Date.parse(crowdFeed.updatedAt) - Date.parse(parkNow.observedAt) <= 15 * 60_000
+      : false;
+  const parkNote =
+    date === seoulDate() && parkNow?.value && observedFresh
+      ? `지금 공원 전체는 ‘${parkNow.value}’이에요(서울시 실시간 ${parkNow.observedAt!.slice(11, 16)} 기준). 공원 전체 값이라 출구 대기시간 계산에는 쓰지 않아요.`
+      : null;
+  const endSource = typed
+    ? "직접 입력"
+    : runAssumed
+      ? `길이 미확인 · ${ASSUMED_RUN}분 가정`
+      : `공연 정보 ${runs}분`;
   const planInput: PlanInput | null = endsAt
     ? {
         mode,
@@ -1008,10 +1109,29 @@ export function EgressPlanner({
           </em>
         )}
       </div>
+      <Factors
+        plan={best}
+        endsAt={endsAt}
+        endSource={endSource}
+        deadlineName={modeInfo.deadline}
+        terminal={chosen?.label}
+        checkedAt={trains?.checkedAt.slice(0, 10)}
+      />
+      {crowdReason(best) && (
+        <p className="egressWarning" role="status">
+          <TriangleAlert size={15} />
+          {crowdReason(best)}
+        </p>
+      )}
+      {parkNote && <p className="egressHint">{parkNote}</p>}
       {best.basis === "snapshot" && trains && (
         <p className="egressHint">
-          공식 경로를 {subwayFailed ? "조회하지 못해" : "찾지 못해"} 저장된 막차
-          시간표({trains.checkedAt.slice(0, 10)} 확인)로 계산했습니다.
+          {subwayLoading
+            ? "공식 경로를 확인하는 중이라 우선"
+            : subwayFailed
+              ? "공식 경로를 조회하지 못해"
+              : "공식 경로를 찾지 못해"}{" "}
+          저장된 막차 시간표({trains.checkedAt.slice(0, 10)} 확인)로 계산했어요.
         </p>
       )}
       {best.binding === "lastSubway" && best.lastSubway && chosen && (

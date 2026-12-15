@@ -24,6 +24,9 @@
     background: rgb(40, 43, 52);
     color: rgb(199, 165, 118)
 }
+.atlas[data-night] .egressFactors [data-changed] :is(dt, dd) {
+    color: rgb(203, 150, 132)
+}
 .atlas[data-night] .maplabel {
     background: rgb(40, 43, 52);
     border: 1px solid rgba(160, 166, 178, 0.53)
