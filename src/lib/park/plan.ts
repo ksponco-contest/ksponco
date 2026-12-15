@@ -2,7 +2,11 @@ import {
   lastTrainFor,
   leaveBy,
   resolveDeadline,
+  serviceMinutesOf,
+  timetableCovers,
+  walkMinutes,
   withoutBacktracks,
+  EGRESS_DELAY,
   TERMINAL_BUFFER,
   type EgressRoute,
   type LastTrainTable,
@@ -74,14 +78,37 @@ export interface OfficialSubwayRoute {
 /** "올림픽공원역 3번 출구" is a way into 올림픽공원, the station transit names. */
 export const parkStationName = (exitName: string) => exitName.split("역")[0];
 
+/**
+ * Slack below which the advice is "leave as soon as it ends". A curtain call or
+ * encore eats the first minutes after the listed end, so a few minutes of slack
+ * on paper is none in the hall.
+ * ponytail: a chosen policy, not a measured one — tune it against real exits.
+ */
+export const TIGHT_SLACK = 15;
+
+/**
+ * ok: time to spare · tight: leave as it ends · early: leave before it ends.
+ * unknown: the timetable for that night cannot be confirmed.
+ */
+export type Status = "ok" | "tight" | "early" | "unknown";
+
+export const statusOf = (slack: number): Exclude<Status, "unknown"> =>
+  slack < 0 ? "early" : slack < TIGHT_SLACK ? "tight" : "ok";
+
 export interface PlanInput {
   mode: Mode;
+  /** 공연 날짜(YYYY-MM-DD). 시간표가 그날을 보증하는지 판단한다. */
+  date: string;
   /** 이 공연장에서 걸어갈 수 있는 역 출구 경로. */
   candidates: EgressRoute[];
   transit: TransitTable | null;
   trains: LastTrainTable | null;
   /** 지하철 모드에서 그 날짜로 조회한 공식 경로. 아직 없거나 실패면 null. */
   subwayRoutes: OfficialSubwayRoute[] | null;
+  /** 공식 경로 조회가 진행 중이다. 끝나기 전에는 확인 불가로 단정하지 않는다. */
+  subwayPending?: boolean;
+  /** 공식 경로 조회가 실패했다. */
+  subwayFailed?: boolean;
   /** 기차·고속버스 모드에서 고른 터미널. */
   terminal?: Terminal;
   /** 방문객이 넣은 기차·버스 출발 시각("23:10"). */
@@ -97,10 +124,13 @@ export interface PlanInput {
 export function planLastRun(input: PlanInput) {
   const {
     mode,
+    date,
     candidates,
     transit,
     trains,
     subwayRoutes,
+    subwayPending = false,
+    subwayFailed = false,
     terminal,
     departure,
     destinationStation,
@@ -109,6 +139,8 @@ export function planLastRun(input: PlanInput) {
     closes,
   } = input;
   const subwayMode = mode === "지하철";
+  // A stored last train stands for this date only inside its validity window.
+  const snapshotCovers = Boolean(trains && timetableCovers(trains.checkedAt, date));
 
   // A route with no deadline to work back from is dropped rather than carried
   // along half-filled, so everything below has a departure time to show.
@@ -132,7 +164,7 @@ export function planLastRun(input: PlanInput) {
                 : undefined;
             if (subwayMode && !subway && !journey) return [];
             const lastTrain =
-              subwayMode && trains && route.station && journey
+              subwayMode && trains && snapshotCovers && route.station && journey
                 ? lastTrainFor(trains, {
                     station: route.station,
                     day,
@@ -162,6 +194,12 @@ export function planLastRun(input: PlanInput) {
                     ride,
                     journey,
                     subway,
+                    /** official: 그 날짜 공식 경로 · snapshot: 유효기간 안 막차표 · ticket: 방문객이 넣은 표 */
+                    basis: subway
+                      ? ("official" as const)
+                      : journey
+                        ? ("snapshot" as const)
+                        : ("ticket" as const),
                     ...leaveBy({
                       deadline: due.minutes,
                       homeMinutes: ride?.minutes ?? 0,
@@ -176,6 +214,7 @@ export function planLastRun(input: PlanInput) {
                 ]
               : [];
           })
+          .map((plan) => ({ ...plan, status: statusOf(plan.slack) }))
           // The exit you can leave latest for is the one with time to spare.
           .sort((a, b) => b.leaveAt - a.leaveAt);
 
@@ -197,7 +236,47 @@ export function planLastRun(input: PlanInput) {
       leg.to,
     ]),
   }));
-  return { plans, alternatives };
+  return {
+    plans,
+    alternatives,
+    unconfirmed: plans.length ? null : unconfirmedOf(input, snapshotCovers),
+  };
+}
+
+/**
+ * When no deadline can be confirmed, what is still known: how soon each
+ * station can be reached on foot after the curtain. Returns null while there
+ * is nothing to say yet (no exits, no destination, the lookup still running),
+ * so "cannot confirm" is never shown in place of "still checking".
+ */
+function unconfirmedOf(input: PlanInput, snapshotCovers: boolean) {
+  const { mode, candidates, trains, subwayFailed, subwayPending, destinationStation, endsAt } = input;
+  if (mode !== "지하철" || !destinationStation || subwayPending || !candidates.length)
+    return null;
+  const checked = trains?.checkedAt.slice(0, 10);
+  const reason = !subwayFailed
+    ? "공식 시간표에서 이 날짜에 목적역까지 이어지는 심야 경로를 찾지 못했습니다."
+    : !trains
+      ? "공식 경로 조회에 실패했고, 저장된 막차 시간표도 없습니다."
+      : !snapshotCovers
+        ? `공식 경로 조회에 실패했고, 저장된 막차 시간표(${checked} 확인)는 이 날짜를 보증하지 못합니다.`
+        : "공식 경로 조회에 실패했고, 저장된 막차 시간표에 이 목적역행 직통 열차가 없습니다.";
+  const end = serviceMinutesOf(endsAt);
+  const exits = candidates
+    .map((route) => {
+      const walk = walkMinutes(route);
+      return { route, walk, reachExitAt: end + EGRESS_DELAY + walk };
+    })
+    .sort((a, b) => a.reachExitAt - b.reachExitAt)
+    .filter(
+      (exit, index, all) =>
+        all.findIndex(
+          (other) =>
+            parkStationName(other.route.targetName) ===
+            parkStationName(exit.route.targetName),
+        ) === index,
+    );
+  return { status: "unknown" as const, reason, exits };
 }
 
 export type Plan = ReturnType<typeof planLastRun>["plans"][number];
