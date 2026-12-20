@@ -124,38 +124,68 @@ function phaseOf(
  * 지금 진행 중인 공연 단계들. 일정 문장에서 그날 시작 시각을 읽지 못한 공연은
  * 추정하지 않는다. 기간만 걸쳐 있고 공연이 없는 요일을 붐비게 그리지 않기 위해서다.
  */
-export function crowdScenario(
-  events: {
-    id?: string;
-    title?: string;
-    facilityId?: string;
-    start?: string;
-    end?: string;
-    time?: string;
-    duration?: string;
-  }[],
-  now: Date,
-): Gathering[] {
-  const { date, minutes } = seoulClock(now);
-  const out: Gathering[] = [];
+type ScheduledEvent = {
+  id?: string;
+  title?: string;
+  facilityId?: string;
+  start?: string;
+  end?: string;
+  time?: string;
+  duration?: string;
+};
+
+/** 한 날짜에 열리는 회차. 시작 시각을 읽은 회차만 있다. */
+export interface Showing {
+  venue: string;
+  name: string;
+  title: string;
+  /** 서울 시각, 자정부터 분 */
+  startsAt: number;
+  endsAt: number;
+  attendees: number;
+  outdoor: boolean;
+}
+
+/**
+ * 그날의 회차 전부. 히트맵과 막차런이 같은 목록을 보도록 한 곳에서 만든다.
+ * 일정 문장에서 그날 시작 시각을 읽지 못한 공연은 넣지 않는다.
+ */
+export function showingsOn(events: ScheduledEvent[], date: string): Showing[] {
+  const out: Showing[] = [];
   for (const event of events) {
     const venue = event.facilityId && VENUES[event.facilityId];
     if (!venue || !event.start || !event.end) continue;
     if (event.start > date || event.end < date) continue;
     const run = runMinutes(event) ?? ASSUMED_RUN;
     const attendees = Math.round(venue.seats * OCCUPANCY);
-    for (const start of showtimesOn(event, date)) {
-      const phase = phaseOf(minutes, start, run, attendees, venue.outdoor);
-      if (phase)
-        out.push({
-          venue: event.facilityId!,
-          name: venue.name,
-          title: event.title ?? "",
-          ...phase,
-        });
-    }
+    for (const start of showtimesOn(event, date))
+      out.push({
+        venue: event.facilityId!,
+        name: venue.name,
+        title: event.title ?? "",
+        startsAt: start,
+        endsAt: start + run,
+        attendees,
+        outdoor: venue.outdoor,
+      });
   }
   return out;
+}
+
+export function crowdScenario(events: ScheduledEvent[], now: Date): Gathering[] {
+  const { date, minutes } = seoulClock(now);
+  return showingsOn(events, date).flatMap((show) => {
+    const phase = phaseOf(
+      minutes,
+      show.startsAt,
+      show.endsAt - show.startsAt,
+      show.attendees,
+      show.outdoor,
+    );
+    return phase
+      ? [{ venue: show.venue, name: show.name, title: show.title, ...phase }]
+      : [];
+  });
 }
 
 /**

@@ -40,8 +40,9 @@ export const PARK_WALK_CLOSES = "22:00";
 export const SERVICE_DAYS = ["weekday", "saturday", "holiday"] as const;
 export type ServiceDay = (typeof SERVICE_DAYS)[number];
 
-// shortcut: the published event feed only reaches 2027, update this list when
-// events for a later year are admitted. Source: KASI 2026·2027 calendar data.
+// Source: 우주항공청 월력요항(2026-06-29 발표), as listed on KASI 천문우주지식정보
+// calendarData?year=2026·2027. 임시공휴일 is not in the 월력요항 and is added
+// by decree later, so a date can still be a holiday this list does not know.
 export const KOREAN_PUBLIC_HOLIDAYS = [
   "2026-01-01",
   "2026-02-16", "2026-02-17", "2026-02-18",
@@ -52,7 +53,41 @@ export const KOREAN_PUBLIC_HOLIDAYS = [
   "2026-09-24", "2026-09-25", "2026-09-26",
   "2026-10-03", "2026-10-05", "2026-10-09", "2026-12-25",
   "2027-01-01",
+  "2027-02-06", "2027-02-07", "2027-02-08", "2027-02-09",
+  "2027-03-01",
+  "2027-05-01", "2027-05-03", "2027-05-05", "2027-05-13",
+  "2027-06-06",
+  "2027-07-17", "2027-07-19",
+  "2027-08-15", "2027-08-16",
+  "2027-09-14", "2027-09-15", "2027-09-16",
+  "2027-10-03", "2027-10-04", "2027-10-09", "2027-10-11",
+  "2027-12-25", "2027-12-27",
 ] as const;
+/** The last date the list above speaks for. Past it, a weekday may be a holiday we cannot see. */
+export const HOLIDAYS_KNOWN_THROUGH = "2027-12-31";
+
+/**
+ * How long a stored timetable snapshot is trusted. Seoul Metro revises its
+ * timetable a few times a year with notice, so a snapshot checked within this
+ * window is taken to still describe the date asked about.
+ * ponytail: a chosen policy, not a measured one; shorten it if revisions bite.
+ */
+export const TIMETABLE_VALID_DAYS = 60;
+
+/**
+ * Whether a snapshot checked at `checkedAt` can stand for the timetable on
+ * `date`: checked no more than TIMETABLE_VALID_DAYS before it, and the date's
+ * weekday-or-holiday status is one the holiday list knows.
+ */
+export function timetableCovers(checkedAt: string, date: string) {
+  const checked = Date.parse(checkedAt.slice(0, 10) + "T00:00:00Z");
+  const day = Date.parse(date + "T00:00:00Z");
+  if (!Number.isFinite(checked) || !Number.isFinite(day)) return false;
+  return (
+    date <= HOLIDAYS_KNOWN_THROUGH &&
+    day - checked <= TIMETABLE_VALID_DAYS * 86_400_000
+  );
+}
 
 export function serviceDay(date: string, holidays: string[] = []): ServiceDay {
   if (holidays.includes(date)) return "holiday";
@@ -81,12 +116,15 @@ type TrainKey = Omit<LastTrain, "time">;
 const identity = (t: TrainKey) =>
   [t.station, t.line, t.direction, t.day, t.destination].join("|");
 
-// A last train at 00:12 belongs to the evening that preceded it, so it runs
-// later than one at 23:49 even though the clock reads a smaller number.
-const serviceMinutes = (clock: string) => {
-  const m = minutesOf(clock);
-  return m < 180 ? m + 1440 : m;
-};
+/**
+ * Minutes on the service day. A clock before 03:00 belongs to the evening that
+ * preceded it — the timetable files a 00:12 last train under the day before —
+ * so it runs later than 23:49 even though the clock reads a smaller number.
+ */
+export const SERVICE_DAY_ROLLOVER = 180;
+export const serviceMinutesOf = (minutes: number) =>
+  minutes < SERVICE_DAY_ROLLOVER ? minutes + 1440 : minutes;
+const serviceMinutes = (clock: string) => serviceMinutesOf(minutesOf(clock));
 
 /**
  * The last train to leave for. Line and direction are optional because the
@@ -367,6 +405,7 @@ export function leaveBy({
   endsAt,
   closes = PARK_WALK_CLOSES,
   terminalBuffer = 0,
+  egressDelay = EGRESS_DELAY,
 }: {
   /** Minutes past midnight of the train or last service. */
   deadline: number;
@@ -379,19 +418,25 @@ export function leaveBy({
   closes?: string;
   /** Time needed inside the terminal once the subway ride is over. */
   terminalBuffer?: number;
+  /** Minutes from seat to park path; more when other shows let out with this one. */
+  egressDelay?: number;
 }) {
-  // Last trains run past midnight, so a deadline before the curtain is tomorrow.
-  const due = deadline < endsAt ? deadline + 1440 : deadline;
+  // Both clocks are read on the same service day: a 00:30 last train comes
+  // after a 23:00 curtain, but a 23:40 one before a 23:50 curtain is missed,
+  // not tomorrow's. Adding a day whenever the deadline reads smaller turned a
+  // missed train into a day of slack.
+  const due = serviceMinutesOf(deadline);
+  const end = serviceMinutesOf(endsAt);
   const walk = walkMinutes(route);
   const leaveAt =
-    due - terminalBuffer - homeMinutes - TRAIN_WAIT - walk - EGRESS_DELAY;
+    due - terminalBuffer - homeMinutes - TRAIN_WAIT - walk - egressDelay;
   return {
     leaveAt,
     walk,
-    slack: leaveAt - endsAt,
+    slack: leaveAt - end,
     /** The show runs too late for this train. */
-    missed: leaveAt < endsAt,
+    missed: leaveAt < end,
     /** They would still be in the park after it closes to pedestrians. */
-    afterParkCloses: leaveAt + EGRESS_DELAY + walk > minutesOf(closes),
+    afterParkCloses: leaveAt + egressDelay + walk > minutesOf(closes),
   };
 }

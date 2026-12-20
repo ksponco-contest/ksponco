@@ -1594,6 +1594,20 @@
 .egressHero[data-missed] {
   background: linear-gradient(140deg, #c2553a, #8e3420);
 }
+.egressHero[data-status="tight"] {
+  background: linear-gradient(140deg, #8a5a12, #6b440a);
+}
+.egressHero[data-status="unknown"] {
+  background: #4a4f57;
+}
+.egressHero[data-status="unknown"] strong {
+  font-size: 32px;
+}
+.egressHero[data-status="unknown"] .egressSlack {
+  border-radius: 10px;
+  font-weight: 500;
+  line-height: 1.5;
+}
 .egressHero small {
   font-size: 13px;
   opacity: 0.85;

@@ -26,13 +26,14 @@ import {
   minutesOf,
   resolveDeadline,
   serviceDay,
+  serviceMinutesOf,
   showDates,
   showtimesOn,
   runMinutes,
   ASSUMED_RUN,
+  EGRESS_DELAY,
   withoutBacktracks,
   validateLastTrains,
-  EGRESS_DELAY,
   KOREAN_PUBLIC_HOLIDAYS,
   PARK_WALK_CLOSES,
   TERMINAL_BUFFER,
@@ -40,7 +41,20 @@ import {
   type EgressRoute,
   type LastTrainTable,
 } from "@/lib/park/egress";
+import {
+  boardingQueries,
+  parkStationName,
+  planLastRun,
+  type Boarding,
+  type PlanInput,
+  type Leg,
+  type OfficialSubwayRoute,
+  type Plan,
+  type TransitTable,
+} from "@/lib/park/plan";
+import { showingsOn } from "@/lib/park/crowd-scenario";
 import { usePark } from "@/stores/parkStore";
+import { crowdReading } from "./CrowdSummary";
 import { useVisit } from "./client";
 import { useEgressNav } from "./egressNav";
 import { EventPoster, PosterTint, eventDates } from "./Panel";
@@ -59,58 +73,6 @@ type Mode = (typeof modes)[number]["id"];
 
 const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])";
 
-/** Rides to the city's departure points, measured by scripts/park/transit.mjs. */
-interface TransitTable {
-  source: string;
-  checkedAt: string;
-  terminals: {
-    id: string;
-    station: string;
-    label: string;
-    note?: string;
-    kind: "train" | "bus";
-  }[];
-  rides: {
-    station: string;
-    terminal: string;
-    minutes: number;
-    transfers: number;
-    transferStations?: string[];
-    via?: "api" | "estimate";
-    legs?: Leg[];
-  }[];
-  stations: string[];
-  journeys: {
-    station: string;
-    destination: string;
-    minutes: number;
-    transfers: 0;
-    line: number;
-    direction: string;
-  }[];
-}
-
-interface Leg {
-  from: string;
-  to: string;
-  line: string;
-  direction: string;
-  train: string;
-  departAt: string;
-  arriveAt: string;
-}
-
-interface OfficialSubwayRoute {
-  from: string;
-  path: {
-    departAt: string;
-    arriveAt: string;
-    minutes: number;
-    transfers: string[];
-    legs: Leg[];
-  };
-}
-
 /**
  * The one line a visitor acts on, step by step. Rides measured at build time
  * carry the clock of the sample journey, so only their gaps between stations
@@ -124,17 +86,17 @@ function timeline({
   absolute,
   destination,
 }: {
-  plan: { leaveAt: number; walk: number; route: EgressRoute; due: { minutes: number } };
+  plan: { leaveAt: number; walk: number; egress: number; route: EgressRoute; due: { minutes: number } };
   legs: Leg[];
   absolute: boolean;
   destination: string;
 }) {
   const { route } = plan;
-  const atExit = plan.leaveAt + EGRESS_DELAY + plan.walk;
+  const atExit = plan.leaveAt + plan.egress + plan.walk;
   const steps = [
-    { at: clockOf(plan.leaveAt), title: "객석에서 나오기", note: `공연장 퇴장 ${EGRESS_DELAY}분` },
+    { at: clockOf(plan.leaveAt), title: "객석에서 나오기", note: `공연장 퇴장 ${plan.egress}분` },
     {
-      at: clockOf(plan.leaveAt + EGRESS_DELAY),
+      at: clockOf(plan.leaveAt + plan.egress),
       title: route.via?.name ?? "공원 출입문",
       note: `${route.meters}m · 오르막 ${route.ascent}m · 도보 ${Math.ceil(plan.walk)}분`,
     },
@@ -287,8 +249,6 @@ function fractionNear(points: Vec2[], target?: Vec2) {
   return total ? at / total : null;
 }
 
-/** "올림픽공원역 3번 출구" is a way into 올림픽공원, the station transit names. */
-const parkStationName = (exitName: string) => exitName.split("역")[0];
 const stationLabel = (name: string) => (name.endsWith("역") ? name : name + "역");
 /**
  * The suggestion list covers lines 1 to 9, but the operator's planner answers
@@ -304,6 +264,114 @@ const destinationName = (value: string, stations: string[] = []) => {
   const bare = input.replace(/역$/, "");
   return /^[가-힣A-Za-z0-9·]{1,20}$/.test(bare) ? bare : undefined;
 };
+
+/** 공식 시간표로 확인된, 이 계획이 실제로 타는 열차의 구간들. */
+const officialLegs = (plan: Plan) =>
+  plan.subway?.path.legs ??
+  (plan.subwayCheck !== "ok"
+    ? undefined
+    : plan.binding === "lastSubway"
+      ? plan.lastSubway?.path.legs
+      : plan.boarded?.path?.legs);
+
+/** 시각 "HH:MM"에 운행일 표기. 자정을 넘기면 "다음날"을 붙인다. */
+const nightClock = (minutes: number) =>
+  clockOf(minutes) + (minutes >= 1440 ? " (다음날)" : "");
+
+/**
+ * 나올 시각을 이루는 항목. 평소와 달라진 줄(혼잡으로 늘어난 퇴장, 표보다 먼저
+ * 끊기는 지하철 막차)은 data-changed로 드러낸다.
+ */
+function Factors({
+  plan,
+  endsAt,
+  endSource,
+  deadlineName,
+  terminal,
+  checkedAt,
+}: {
+  plan: Plan;
+  endsAt: string;
+  endSource: string;
+  deadlineName: string;
+  terminal?: string;
+  checkedAt?: string;
+}) {
+  const crowded = plan.egress - EGRESS_DELAY;
+  const path =
+    plan.subway?.path ??
+    (plan.binding === "lastSubway" ? plan.lastSubway?.path : plan.boarded?.path ?? undefined);
+  const transfers = path?.transfers ?? plan.ride?.transferStations ?? [];
+  const basis =
+    plan.binding === "lastSubway"
+      ? `${terminal ?? "터미널"}행 지하철 막차가 먼저 끊겨요 · 공식 시간표`
+      : plan.basis === "official"
+        ? "그 날짜 공식 시간표"
+        : plan.basis === "snapshot"
+          ? `저장된 막차 시간표(${checkedAt ?? "확인일 미상"} 확인)`
+          : "입력한 표 시각";
+  return (
+    <dl className="egressFactors" aria-label="나올 시각을 정한 항목">
+      <div className="dlrow"><dt>공연 종료</dt><dd>{endsAt} · {endSource}</dd></div>
+      <div className="dlrow" data-changed={crowded > 0 || undefined}>
+        <dt>퇴장</dt>
+        <dd>
+          {plan.egress}분
+          {plan.crowd === null
+            ? " · 다른 공연 혼잡 미반영"
+            : crowded > 0
+              ? ` · 함께 끝나는 공연 때문에 +${crowded}분`
+              : " · 평소"}
+        </dd>
+      </div>
+      <div className="dlrow"><dt>공원 보행</dt><dd>{Math.ceil(plan.walk)}분 · {plan.route.meters}m</dd></div>
+      <div className="dlrow"><dt>역사 안 이동</dt><dd>{TRAIN_WAIT}분 · 개찰구·승강장</dd></div>
+      <div className="dlrow">
+        <dt>환승</dt>
+        <dd>
+          {transfers.length ? `${transfers.length}회 · ${transfers.join(" → ")}` : "없음"}
+          {terminal && ` · ${terminal} 도착 후 ${TERMINAL_BUFFER}분`}
+        </dd>
+      </div>
+      <div className="dlrow" data-changed={plan.binding === "lastSubway" || undefined}>
+        <dt>{plan.binding === "lastSubway" ? "지하철 막차" : deadlineName}</dt>
+        <dd>{nightClock(plan.binding === "lastSubway" && path ? serviceMinutesOf(minutesOf(path.departAt)) : plan.due.minutes)} · {basis}</dd>
+      </div>
+    </dl>
+  );
+}
+
+/** 혼잡 때문에 나올 시각이 당겨졌을 때 그 이유 한 문장. */
+function crowdReason(plan: Plan) {
+  const top = plan.crowd?.sources[0];
+  if (!top || plan.egress <= EGRESS_DELAY) return null;
+  const more = plan.crowd!.sources.length - 1;
+  const station = parkStationName(plan.route.targetName);
+  return (
+    `${top.name}${top.title ? `(${top.title})` : ""} ${clockOf(top.endsAt)} 종료 관객 약 ` +
+    `${(Math.round(top.people / 100) * 100).toLocaleString("ko-KR")}명${more > 0 ? ` 외 ${more}곳` : ""}이 ` +
+    `${station}역으로 함께 나와요. 퇴장을 ${plan.egress}분으로 잡아 평소보다 ` +
+    `${plan.egress - EGRESS_DELAY}분 일찍 나오도록 했어요. 공연 일정과 좌석 수로 낸 추정입니다.`
+  );
+}
+
+/** 기차·버스 계획에서 터미널행 지하철을 확인하지 못한 이유. */
+function terminalNote(plan: Plan, terminal: string) {
+  switch (plan.subwayCheck) {
+    case "pending":
+      return `${terminal}행 지하철 연결을 확인하는 중이에요`;
+    case "none":
+      return `이 역에서 ${terminal}까지 이어지는 저녁 경로를 공식 시간표에서 찾지 못했어요`;
+    case "late":
+      return plan.boarded?.path
+        ? `표 기준 ${plan.boarded.at}에 타도 ${terminal}에 ${plan.boarded.path.arriveAt} 도착이라 늦어요 · 더 일찍 나와야 해요`
+        : `표 기준 시각엔 ${terminal}까지 이어지는 지하철이 없어요 · 더 일찍 나와야 해요`;
+    case "midnight":
+      return "탑승이 자정을 넘어 공식 시간표로 확인할 수 없어요 · 탑승 가능 여부 확인 불가";
+    default:
+      return `${terminal}행 지하철 경로를 조회하지 못해 탑승 가능 여부는 확인 불가예요`;
+  }
+}
 
 /**
  * Works out when to leave a performance to catch a train. The walk across the
@@ -354,6 +422,8 @@ export function EgressPlanner({
     // 화면만의 상태: 보고 있는 단계, 길 안내 중 창을 접었는지.
     [step, setStep] = useState<0 | 1 | 2 | 3>(0),
     [collapsed, setCollapsed] = useState(false);
+  // 기차·버스 표 시각에 맞춰 탄 열차의 공식 경로. 키는 날짜|목적역|출발역|탑승시각.
+  const [boardResults, setBoardResults] = useState<Record<string, Boarding>>({});
   const [subwayResult, setSubwayResult] = useState<{
     key: string;
     routes: OfficialSubwayRoute[];
@@ -452,10 +522,9 @@ export function EgressPlanner({
 
   const venueEvents = upcoming.filter((e) => e.facilityId === venue);
   const event = venueEvents.find((e) => e.id === eventId);
-  // The showtime the feed names for this very date, when it names exactly one.
   // The start the feed names for this date, and how long the show runs. With
-  // several showtimes the visitor picks one; until then the latest is assumed,
-  // since that is the one a last train is most likely to be tight for.
+  // several showtimes nothing is assumed: a wrong showtime is a wrong
+  // departure, so the visitor picks one before anything is worked out.
   const endKey = (eventId ?? "") + "|" + date;
   const runs = event ? runMinutes(event) : null;
   const showDays = event ? showDates(event) : [];
@@ -463,24 +532,28 @@ export function EgressPlanner({
   const start =
     pickedStart?.key === endKey && starts.includes(pickedStart.minutes)
       ? pickedStart.minutes
-      : (starts.at(-1) ?? null);
+      : starts.length === 1
+        ? starts[0]
+        : null;
   const runAssumed = start !== null && !runs;
   const feedEndsAt =
     start === null ? null : clockOf(start + (runs ?? ASSUMED_RUN));
   const typed = typedEndKey === endKey ? typedEnd : "";
-  const endsAt = typed || feedEndsAt || "21:00";
+  // No end time, no advice: an assumed curtain is an assumed departure.
+  const endsAt = typed || feedEndsAt || "";
   const endsFromFeed = Boolean(feedEndsAt) && !typed;
   const day = serviceDay(date, [...KOREAN_PUBLIC_HOLIDAYS]);
   const destinationStation = destinationName(destination, transit?.stations);
-  const subwayKey =
-    mode === "지하철" && destinationStation
-      ? date + "|" + destinationStation
-      : null;
+  // The same official lookup serves both ways home: for the subway it is the
+  // deadline itself, for a train or coach it proves the subway to the terminal
+  // still runs (transfers included) when the visitor reaches the platform.
+  const subwayTo = mode === "지하철" ? destinationStation : chosen?.station;
+  const subwayKey = subwayTo ? date + "|" + subwayTo : null;
   useEffect(() => {
-    if (!subwayKey || !destinationStation) return;
+    if (!subwayKey || !subwayTo) return;
     const ctrl = new AbortController();
     fetch(
-      `/api/park/subway?to=${encodeURIComponent(destinationStation)}&date=${date}`,
+      `/api/park/subway?to=${encodeURIComponent(subwayTo)}&date=${date}`,
       { signal: ctrl.signal },
     )
       .then(async (response) => {
@@ -494,7 +567,7 @@ export function EgressPlanner({
           setSubwayResult({ key: subwayKey, routes: [], failed: true });
       });
     return () => ctrl.abort();
-  }, [subwayKey, destinationStation, date]);
+  }, [subwayKey, subwayTo, date]);
   const subwayRoutes =
       subwayResult?.key === subwayKey ? subwayResult.routes : null,
     subwayLoading = Boolean(subwayKey && subwayResult?.key !== subwayKey),
@@ -507,99 +580,86 @@ export function EgressPlanner({
     [routes, venue],
   );
 
-  // A route with no deadline to work back from is dropped rather than carried
-  // along half-filled, so everything below has a departure time to show.
-  // The React compiler memoizes this; a manual dependency list here only went
-  // stale as the inputs changed shape.
-  const plans = (() => {
-    if (mode === "지하철" && !destinationStation) return [];
-    return candidates
-      .flatMap((route) => {
-        const subway =
-          mode === "지하철" && route.station
-            ? subwayRoutes?.find(
-                (item) => item.from === parkStationName(route.targetName),
-              )
-            : undefined;
-        const journey =
-          mode === "지하철" && route.station && !subway
-            ? transit?.journeys.find(
-                (item) =>
-                  item.station === parkStationName(route.targetName) &&
-                  item.destination === destinationStation,
-              )
-            : undefined;
-        if (mode === "지하철" && !subway && !journey) return [];
-        const lastTrain =
-          mode === "지하철" && trains && route.station && journey
-            ? lastTrainFor(trains, {
-                station: route.station,
-                day,
-                line: journey.line,
-                direction: journey.direction,
-                destination: journey.destination,
-              })
-            : null;
-        // Train and coach deadlines are at their terminal. A subway deadline
-        // is already the departure time at this park station.
-        const ride =
-          chosen && route.station
-            ? transit?.rides.find(
-                (r) =>
-                  r.terminal === chosen.id &&
-                  parkStationName(route.targetName) === r.station,
-              )
-            : undefined;
-        if (chosen && !ride) return [];
-        const beyondPark = ride?.minutes ?? 0;
-        const due = resolveDeadline({
-          time: mode === "지하철" ? undefined : departure || undefined,
-          lastTrain: subway?.path.departAt ?? lastTrain,
-        });
-        return due
-          ? [
-              {
-                route,
-                due,
-                ride,
-                journey,
-                subway,
-                ...leaveBy({
-                  deadline: due.minutes,
-                  homeMinutes: beyondPark,
-                  route,
-                  endsAt: minutesOf(endsAt),
-                  closes,
-                  // Only a terminal needs crossing; a subway deadline is the
-                  // train leaving the platform they are already standing on.
-                  terminalBuffer: chosen ? TERMINAL_BUFFER : 0,
-                }),
-              },
-            ]
-          : [];
-      })
-      // The exit you can leave latest for is the one with time to spare.
-      .sort((a, b) => b.leaveAt - a.leaveAt);
-  })();
-
-  // Two exits of the same station are the same journey with a different door,
-  // not a choice. One per station makes each suggestion a real alternative,
-  // and a station the journey only rides back through is no alternative at all.
-  const perStation = plans.filter(
-    (plan, index) =>
-      plans.findIndex(
-        (other) =>
-          parkStationName(other.route.targetName) ===
-          parkStationName(plan.route.targetName),
-      ) === index,
-  );
-  const sensible = withoutBacktracks(perStation, (plan) => ({
-    station: parkStationName(plan.route.targetName),
-    stops: (plan.subway?.path.legs ?? plan.ride?.legs ?? []).flatMap((leg) => [
-      leg.from,
-      leg.to,
+  // Other shows letting out tonight, from the same feed the heatmap reads. A
+  // saved copy of the schedule cannot know a show added or cancelled since,
+  // so only the live schedule is trusted to move the advice.
+  const schedule = useVisit((s) => s.data.events);
+  const crowd =
+    routes && (schedule?.state === "published" || schedule?.state === "live")
+      ? { routes, showings: showingsOn(schedule.items, date) }
+      : null;
+  // The park-wide count is measured, but only for the park as a whole and only
+  // now. It never becomes an exit's wait; on the night itself it is context.
+  const crowdFeed = useVisit((s) => s.data.crowd);
+  const { population: parkNow } = crowdReading(crowdFeed);
+  const observedFresh =
+    parkNow?.observedAt && crowdFeed?.updatedAt
+      ? Date.parse(crowdFeed.updatedAt) - Date.parse(parkNow.observedAt) <= 15 * 60_000
+      : false;
+  const parkNote =
+    date === seoulDate() && parkNow?.value && observedFresh
+      ? `지금 공원 전체는 ‘${parkNow.value}’이에요(서울시 실시간 ${parkNow.observedAt!.slice(11, 16)} 기준). 공원 전체 값이라 출구 대기시간 계산에는 쓰지 않아요.`
+      : null;
+  const endSource = typed
+    ? "직접 입력"
+    : runAssumed
+      ? `길이 미확인 · ${ASSUMED_RUN}분 가정`
+      : `공연 정보 ${runs}분`;
+  const planInput: PlanInput | null = endsAt
+    ? {
+        mode,
+        date,
+        candidates,
+        transit,
+        trains,
+        subwayRoutes,
+        subwayPending: subwayLoading,
+        subwayFailed,
+        terminal: chosen,
+        departure,
+        destinationStation,
+        day,
+        endsAt: minutesOf(endsAt),
+        closes,
+        crowd,
+      }
+    : null;
+  const queries = planInput ? boardingQueries(planInput) : [];
+  const boardKey = queries.map((q) => q.from + "@" + q.at).join(",");
+  const boardings = Object.fromEntries(
+    queries.map((q) => [
+      q.from,
+      boardResults[[date, subwayTo, q.from, q.at].join("|")] ?? ("pending" as const),
     ]),
-  }));
+  );
+  useEffect(() => {
+    if (!subwayTo || !boardKey) return;
+    const ctrl = new AbortController();
+    for (const query of boardKey.split(",")) {
+      const [from, at] = query.split("@");
+      const key = [date, subwayTo, from, at].join("|");
+      const params = new URLSearchParams({ to: subwayTo, date, from, at });
+      fetch(`/api/park/subway?${params}`, { signal: ctrl.signal })
+        .then((response) => {
+          if (!response.ok) throw Error("subway");
+          return response.json();
+        })
+        .then((data) =>
+          setBoardResults((saved) => ({
+            ...saved,
+            [key]: { at, path: data.routes?.[0]?.path ?? null },
+          })),
+        )
+        .catch(() => {
+          if (!ctrl.signal.aborted)
+            setBoardResults((saved) => ({ ...saved, [key]: "failed" }));
+        });
+    }
+    return () => ctrl.abort();
+  }, [boardKey, subwayTo, date]);
+  const { plans, alternatives: sensible, unconfirmed } = planInput
+    ? planLastRun({ ...planInput, boardings })
+    : { plans: [], alternatives: [], unconfirmed: null };
   const shown = showAll ? plans : sensible.slice(0, 2);
   const best = plans[0];
   const selectedPlan =
@@ -609,7 +669,10 @@ export function EgressPlanner({
 
   const venuePoi = venues.find((v) => v.id === venue);
   const modeInfo = modes.find((m) => m.id === mode) ?? modes[0];
-  const view: 0 | 1 | 2 | 3 = !venue ? 0 : step === 3 && !best ? 2 : step;
+  // A result exists when a deadline was confirmed, or when it could not be and
+  // there is still the walk to the station to tell.
+  const ready = Boolean(best || unconfirmed);
+  const view: 0 | 1 | 2 | 3 = !venue ? 0 : step === 3 && !ready ? 2 : step;
   const destinationLabel = chosen
     ? chosen.label
     : destinationStation
@@ -657,7 +720,11 @@ export function EgressPlanner({
   };
 
   const hint =
-    !candidates.length
+    !endsAt
+      ? starts.length > 1
+        ? "회차를 골라주세요. 끝나는 시각을 알아야 나올 시각을 계산할 수 있어요."
+        : "끝나는 시각을 넣어주세요. 모르는 채로는 계산하지 않아요."
+      : !candidates.length
       ? routes
         ? "걸어갈 수 있는 역 출구가 없습니다."
         : "퇴장 경로를 불러오는 중…"
@@ -685,7 +752,7 @@ export function EgressPlanner({
   ];
   const stepNames = ["공연장", "공연", "귀가", "동선"];
   const canOpen = (n: number) =>
-    n === 0 || (Boolean(venue) && (n < 3 || Boolean(best)));
+    n === 0 || (Boolean(venue) && (n < 3 || ready));
 
   const summary = [
     { step: 0, label: "공연장", value: venuePoi?.name.ko },
@@ -701,7 +768,9 @@ export function EgressPlanner({
       value: venue
         ? start !== null && !typed
           ? `${clockOf(start)}–${endsAt}`
-          : `${endsAt} 종료`
+          : endsAt
+            ? `${endsAt} 종료`
+            : "종료 시각 미정"
         : undefined,
     },
     {
@@ -869,7 +938,7 @@ export function EgressPlanner({
                   ? runAssumed
                     ? `${ASSUMED_RUN}분 가정`
                     : `${runs}분 공연`
-                  : "기본값"
+                  : undefined
             }
             onChange={(next) => {
               setTypedEnd(next);
@@ -880,9 +949,11 @@ export function EgressPlanner({
         {!typed && (
           <p className="egressFieldHelp egressTimesHelp">
             {start === null
-              ? event
-                ? "이 날짜의 시작 시각을 공연 정보에서 찾지 못했어요. 끝나는 시각을 직접 넣어주세요."
-                : "끝나는 시각을 넣어주세요."
+              ? starts.length > 1
+                ? "이 날짜에 회차가 여러 개예요. 보실 회차를 고르거나 끝나는 시각을 직접 넣어주세요."
+                : event
+                  ? "이 날짜의 시작 시각을 공연 정보에서 찾지 못했어요. 끝나는 시각을 직접 넣어주세요."
+                  : "끝나는 시각을 넣어주세요."
               : runAssumed
                 ? `공연 정보에 소요 시간이 없어 ${ASSUMED_RUN}분으로 가정했어요. 다르면 끝나는 시각을 고쳐주세요.`
                 : `${clockOf(start)} 시작 + ${runs}분 공연으로 계산했어요.`}
@@ -984,15 +1055,53 @@ export function EgressPlanner({
         </p>
       )}
     </>
+  ) : !best && unconfirmed ? (
+    <>
+      <div className="egressHero" data-status="unknown" role="status">
+        <small>막차 탑승 가능 여부</small>
+        <strong>확인 불가</strong>
+        <span className="egressSlack">{unconfirmed.reason}</span>
+      </div>
+      <h3 className="egressSubhead">공연이 끝나고 바로 나오면</h3>
+      <p className="egressRouteIntro">
+        확인된 것은 공원 안 이동뿐입니다. 열차 시각은 역 전광판이나 공식
+        앱에서 확인하세요.
+      </p>
+      <ol className="egressTimeline">
+        {unconfirmed.exits.map((exit) => (
+          <li key={exit.route.target}>
+            <time>{clockOf(exit.reachExitAt)}</time>
+            <span>
+              <strong>{exit.route.targetName}</strong>
+              <small>
+                퇴장 {exit.egress}분 · 도보 {Math.ceil(exit.walk)}분
+                {exit.route.via ? ` · ${exit.route.via.name} 경유` : ""}
+              </small>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </>
   ) : best && selectedPlan ? (
     <>
-      <div className="egressHero" data-missed={best.missed || undefined} role="status">
-        <small>객석에서 나올 시각</small>
+      <div
+        className="egressHero"
+        data-status={best.status}
+        data-missed={best.status === "early" || undefined}
+        role="status"
+      >
+        <small>
+          객석에서 나올 시각{best.status === "unknown" && " · 표 기준"}
+        </small>
         <strong>{clockOf(best.leaveAt)}</strong>
         <span className="egressSlack">
-          {best.missed
-            ? `공연이 ${endsAt}에 끝나 ${Math.round(-best.slack)}분 부족`
-            : `공연 후 ${Math.round(best.slack)}분 여유`}
+          {best.status === "unknown"
+            ? terminalNote(best, chosen?.label ?? "터미널")
+            : best.status === "early"
+            ? `공연이 ${endsAt}에 끝나기 ${Math.round(-best.slack)}분 전에 나와야 해요`
+            : best.status === "tight"
+              ? `끝나면 바로 나오세요 · 여유 ${Math.round(best.slack)}분`
+              : `공연 후 ${Math.round(best.slack)}분 여유`}
         </span>
         {best.route.via && (
           <em>
@@ -1000,6 +1109,46 @@ export function EgressPlanner({
           </em>
         )}
       </div>
+      <Factors
+        plan={best}
+        endsAt={endsAt}
+        endSource={endSource}
+        deadlineName={modeInfo.deadline}
+        terminal={chosen?.label}
+        checkedAt={trains?.checkedAt.slice(0, 10)}
+      />
+      {crowdReason(best) && (
+        <p className="egressWarning" role="status">
+          <TriangleAlert size={15} />
+          {crowdReason(best)}
+        </p>
+      )}
+      {parkNote && <p className="egressHint">{parkNote}</p>}
+      {best.basis === "snapshot" && trains && (
+        <p className="egressHint">
+          {subwayLoading
+            ? "공식 경로를 확인하는 중이라 우선"
+            : subwayFailed
+              ? "공식 경로를 조회하지 못해"
+              : "공식 경로를 찾지 못해"}{" "}
+          저장된 막차 시간표({trains.checkedAt.slice(0, 10)} 확인)로 계산했어요.
+        </p>
+      )}
+      {best.binding === "lastSubway" && best.lastSubway && chosen && (
+        <p className="egressHint">
+          <span>
+            <strong>
+              {best.lastSubway.path.departAt} 지하철 막차가 먼저 끊겨요
+            </strong>
+            {departure} {modeInfo.deadline}보다 {best.route.targetName}에서{" "}
+            {chosen.label}까지 이어지는 마지막 지하철
+            {best.lastSubway.path.transfers.length > 0 &&
+              `(${best.lastSubway.path.transfers.join(" → ")} 환승)`}
+            이 먼저 떠나서, 그 열차 기준으로 계산했어요. 공식 시간표의 그날
+            마지막 연결입니다.
+          </span>
+        </p>
+      )}
       {best.ride && chosen && (
         <p className="egressHint">
           {best.route.targetName}에서 {chosen.label}까지 지하철{" "}
@@ -1103,8 +1252,13 @@ export function EgressPlanner({
       <ol className="egressTimeline">
         {timeline({
           plan: selectedPlan,
-          legs: selectedPlan.subway?.path.legs ?? selectedPlan.ride?.legs ?? [],
-          absolute: Boolean(selectedPlan.subway),
+          // The last subway to a terminal is the very train they take when it
+          // binds, so its official clock stands; otherwise the measured ride
+          // is shifted to when they reach the platform.
+          // A train the official planner confirmed for this night keeps its
+          // own clock; only the measured sample ride is shifted.
+          legs: officialLegs(selectedPlan) ?? selectedPlan.ride?.legs ?? [],
+          absolute: Boolean(officialLegs(selectedPlan)),
           destination: destinationLabel,
         }).map((step, index, all) => (
           <li
@@ -1123,9 +1277,9 @@ export function EgressPlanner({
         <summary>선택 경로의 계산 근거와 정확도</summary>
         <dl>
           <div className="dlrow"><dt>객석 출발</dt><dd>{clockOf(selectedPlan.leaveAt)}</dd></div>
-          <div className="dlrow"><dt>공연장 퇴장</dt><dd>+{EGRESS_DELAY}분</dd></div>
+          <div className="dlrow"><dt>공연장 퇴장</dt><dd>+{selectedPlan.egress}분</dd></div>
           <div className="dlrow"><dt>공원 안 보행</dt><dd>{selectedPlan.route.meters}m · 오르막 {selectedPlan.route.ascent}m · 약 {Math.ceil(selectedPlan.walk)}분</dd></div>
-          <div className="dlrow"><dt>역 출구 도착</dt><dd>{clockOf(selectedPlan.leaveAt + EGRESS_DELAY + selectedPlan.walk)} · {selectedPlan.route.via?.name ?? "연결 산책로"} 경유</dd></div>
+          <div className="dlrow"><dt>역 출구 도착</dt><dd>{clockOf(selectedPlan.leaveAt + selectedPlan.egress + selectedPlan.walk)} · {selectedPlan.route.via?.name ?? "연결 산책로"} 경유</dd></div>
           <div className="dlrow"><dt>승강장 여유</dt><dd>+{TRAIN_WAIT}분</dd></div>
           <div className="dlrow"><dt>{deadlineName}</dt><dd>{clockOf(selectedPlan.due.minutes)}</dd></div>
           {selectedPlan.journey && destinationStation && (
@@ -1167,11 +1321,11 @@ export function EgressPlanner({
         </button>
         <button
           className="egressPrimary"
-          disabled={!best}
+          disabled={!ready}
           onClick={() => setStep(3)}
         >
           <RouteIcon size={17} />
-          {best
+          {ready
             ? "추천 동선 보기"
             : mode === "지하철" && subwayLoading
               ? "경로 찾는 중…"
@@ -1183,7 +1337,7 @@ export function EgressPlanner({
         <button className="egressBack" onClick={() => setStep(2)}>
           <ArrowLeft size={16} /> 조건 바꾸기
         </button>
-        {!mapless && (
+        {!mapless && best && (
           <button className="egressPrimary" onClick={startNav}>
             <Navigation size={17} /> 지도에서 길 안내
           </button>
@@ -1294,8 +1448,8 @@ function NavCard({
   plan: {
     leaveAt: number;
     walk: number;
+    egress: number;
     route: EgressRoute;
-    due: { minutes: number };
   };
   via?: Vec2;
   expand: () => void;
@@ -1308,12 +1462,14 @@ function NavCard({
     [route.points, via],
   );
   const done = progress >= 1;
-  const walkStart = plan.leaveAt + EGRESS_DELAY;
+  const walkStart = plan.leaveAt + plan.egress;
   const now = walkStart + plan.walk * progress;
   const left = Math.max(0, Math.ceil(plan.walk * (1 - progress)));
   const meters = Math.round(route.meters * (1 - progress));
   const instruction = done
-    ? `승강장 이동·대기 ${TRAIN_WAIT}분 → ${clockOf(plan.due.minutes)} 출발`
+    ? // The train boarded here, not the KTX or coach at the terminal: in
+      // subway mode this is the last train itself, otherwise the subway ride.
+      `승강장 이동·대기 ${TRAIN_WAIT}분 → ${clockOf(walkStart + plan.walk + TRAIN_WAIT)} 승차`
     : route.via && viaAt !== null && progress < viaAt
       ? `${route.via.name} 방향으로 걸어가세요`
       : `${route.targetName}(으)로 걸어가세요`;

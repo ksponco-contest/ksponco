@@ -576,6 +576,18 @@ summary {
 .egressMethod p {
   font-size: 12px;
 }
+.egressFactors {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+/* 평소와 달라져 나올 시각을 바꾼 항목 */
+.egressFactors [data-changed] :is(dt, dd) {
+  color: #a1401f;
+  font-weight: 700;
+}
 @media (max-width: 420px) {
   .egressField {
     align-items: flex-start;
